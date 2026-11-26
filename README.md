@@ -1,4 +1,4 @@
-# Fixora (PulseGov) 🏛️
+# Fixora 🏛️
 
 > **AI-powered civic feedback and engagement platform.**
 > Citizens report issues, government responds, AI bridges the gap.
@@ -12,7 +12,7 @@
 
 ## Overview
 
-Fixora (originally PulseGov) is a full-stack civic engagement platform that enables:
+Fixora is a full-stack civic engagement platform that enables:
 
 - 📝 **Citizen feedback** — complaints, suggestions, questions, praise
 - 🤖 **AI analysis** — sentiment, urgency, department routing, spam detection

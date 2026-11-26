@@ -28,7 +28,7 @@ export const useAuthStore = create<AuthState>()(
             logout: () => set({ token: null, user: null }),
         }),
         {
-            name: 'pulsegov-auth',
+            name: 'fixora-auth',
         }
     )
 );
