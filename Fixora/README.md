@@ -54,7 +54,7 @@ fixora/
 │   │   └── lib/utils.ts       # Shared helpers
 │   ├── Dockerfile
 │   ├── nginx.conf
-│   └── vite.config.ts         # /api proxy → localhost:8001
+│   └── vite.config.ts         # /api proxy → localhost:8002
 │
 ├── backend/                   # FastAPI application
 │   ├── app/
@@ -109,17 +109,17 @@ python3 -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 
 # Install dependencies
-pip install -e ".[dev]"
+python -m pip install -e ".[dev]"
 
 # Run database migrations
-alembic upgrade head
+python -m alembic upgrade head
 
 # Start the backend
-uvicorn app.main:app --reload --port 8001
+python -m uvicorn app.main:app --reload --port 8002
 ```
 
-Backend available at: **http://localhost:8001**
-API docs: **http://localhost:8001/api/docs**
+Backend available at: **http://localhost:8002**
+API docs: **http://localhost:8002/api/docs**
 
 ### 3. Frontend (React)
 
@@ -129,9 +129,9 @@ npm install
 npm run dev
 ```
 
-Frontend available at: **http://localhost:5173**
+Frontend available at: **http://localhost:5174**
 
-Vite auto-proxies `/api/*` → `http://localhost:8001` (no extra config needed).
+Vite auto-proxies `/api/*` → `http://localhost:8002` (no extra config needed).
 
 ---
 
@@ -164,7 +164,7 @@ docker compose up --build
 DATABASE_URL=sqlite:///./fixora.db
 
 cd backend
-alembic upgrade head
+python -m alembic upgrade head
 ```
 
 ### PostgreSQL (recommended)
@@ -179,16 +179,16 @@ docker run -d --name fixora-pg \
 DATABASE_URL=postgresql+psycopg://fixora:fixora@localhost:5432/fixora
 
 cd backend
-alembic upgrade head
+python -m alembic upgrade head
 ```
 
 ### Alembic commands
 
 ```bash
 cd backend
-alembic upgrade head           # apply all migrations
-alembic downgrade -1           # roll back one step
-alembic revision --autogenerate -m "description"  # create new migration
+python -m alembic upgrade head           # apply all migrations
+python -m alembic downgrade -1           # roll back one step
+python -m alembic revision --autogenerate -m "description"  # create new migration
 ```
 
 ---
@@ -237,7 +237,7 @@ All endpoints are versioned under `/api/v1/`.
 | Chat | `GET/POST /chat/conversations`, `POST /chat/conversations/{id}/messages` |
 | Health | `GET /health` |
 
-Full interactive docs: **http://localhost:8001/api/docs**
+Full interactive docs: **http://localhost:8002/api/docs**
 
 ---
 
@@ -246,7 +246,7 @@ Full interactive docs: **http://localhost:8001/api/docs**
 ```bash
 cd backend
 source .venv/bin/activate
-pytest tests/ -v
+python -m pytest tests/ -v
 ```
 
 Expected output:
@@ -305,11 +305,11 @@ celery -A app.tasks.celery_app worker --loglevel=info --concurrency=2
 
 **Backend fails to start — `DATABASE_URL` error**
 - Verify PostgreSQL is running and credentials match `backend/.env`
-- Run `alembic upgrade head` before starting the backend
+- Run `python -m alembic upgrade head` before starting the backend
 
 **Frontend shows blank or 401 errors**
-- Ensure backend is running on port 8001
-- Vite proxy (`/api` → `localhost:8001`) is configured in `vite.config.ts`
+- Ensure the Fixora backend is running on port 8002
+- Vite proxy (`/api` → `localhost:8002`) is configured in `vite.config.ts`
 
 **AI analysis does nothing / mock responses**
 - Check `AI_PROVIDER` and corresponding API key in `backend/.env`
