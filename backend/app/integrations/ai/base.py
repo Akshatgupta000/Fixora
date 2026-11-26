@@ -1,0 +1,40 @@
+from abc import ABC, abstractmethod
+from typing import Any, Optional
+
+from pydantic import BaseModel, Field
+
+
+class AIAnalysisResult(BaseModel):
+    sentiment: str = "neutral"  # positive | negative | neutral
+    urgency_level: str = "medium"  # low | medium | high | critical
+    feedback_type: str = "suggestion"  # suggestion | problem | praise | complaint | question
+    tags: list[str] = Field(default_factory=list)
+    department: str = "General Services"
+    summary: str = ""
+    is_spam: bool = False
+    is_toxic: bool = False
+    duplicate_of_id: Optional[int] = None
+
+
+from typing import Optional  # noqa: E402
+
+
+class ChatAIResult(BaseModel):
+    content: str
+    token_usage: int = 0
+    model: str = "mock"
+
+
+class AIProvider(ABC):
+    @abstractmethod
+    def analyze_feedback(self, title: str, body: str) -> AIAnalysisResult:
+        """Analyze a single piece of citizen feedback."""
+
+    @abstractmethod
+    def chat(self, messages: list[dict[str, str]], max_tokens: int = 4000, temperature: float = 0.7) -> ChatAIResult:
+        """Generate a chat completion given conversation history."""
+
+    @abstractmethod
+    def generate_analytics(self, summary_data: dict[str, Any]) -> dict[str, Any]:
+        """Generate prioritized topics and strategic recommendations from aggregated feedback."""
+

@@ -1,0 +1,106 @@
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import desc
+from sqlalchemy.orm import Session, joinedload
+
+from app.api.deps import get_current_user
+from app.database.session import get_db
+from app.models.models import Conversation, User
+from app.schemas.chat import ConversationOut, MessageOut, SendMessageRequest, SendMessageResponse
+from app.services.chat_service import ChatService
+
+router = APIRouter(prefix="/chat", tags=["AI Chat"])
+
+
+@router.get("/conversations")
+def list_conversations(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> dict[str, list[ConversationOut]]:
+    items = (
+        db.query(Conversation)
+        .filter(Conversation.user_id == current_user.id, Conversation.is_active.is_(True))
+        .order_by(desc(Conversation.last_activity_at))
+        .limit(20)
+        .all()
+    )
+    return {"conversations": [ConversationOut.model_validate(c) for c in items]}
+
+
+@router.post("/conversations", status_code=status.HTTP_201_CREATED)
+def create_conversation(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> dict[str, ConversationOut]:
+    now = datetime.now(timezone.utc)
+    conv = Conversation(
+        user_id=current_user.id,
+        title=f"New Conversation {now.strftime('%b %d, %Y %I:%M %p')}",
+        is_active=True,
+        last_activity_at=now,
+    )
+    db.add(conv)
+    db.commit()
+    db.refresh(conv)
+    return {"conversation": ConversationOut.model_validate(conv)}
+
+
+@router.get("/conversations/{conversation_id}")
+def get_conversation(
+    conversation_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> dict[str, ConversationOut]:
+    conv = (
+        db.query(Conversation)
+        .options(joinedload(Conversation.messages))
+        .filter(Conversation.id == conversation_id)
+        .first()
+    )
+    if not conv:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    if conv.user_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Unauthorized")
+    return {"conversation": ConversationOut.model_validate(conv)}
+
+
+@router.post("/conversations/{conversation_id}/messages", response_model=SendMessageResponse)
+def send_message(
+    conversation_id: int,
+    payload: SendMessageRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> SendMessageResponse:
+    conv = db.query(Conversation).filter(Conversation.id == conversation_id).first()
+    if not conv:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    if conv.user_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Unauthorized")
+
+    service = ChatService()
+    result = service.process_message(db, conv, payload.message)
+    return SendMessageResponse(
+        success=True,
+        user_message=MessageOut.model_validate(result["user_message"]),
+        assistant_message=MessageOut.model_validate(result["assistant_message"]),
+        token_usage=result["token_usage"],
+    )
+
+
+@router.delete("/conversations/{conversation_id}")
+def delete_conversation(
+    conversation_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> dict[str, bool]:
+    conv = db.query(Conversation).filter(Conversation.id == conversation_id).first()
+    if not conv:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    if conv.user_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Unauthorized")
+
+    conv.is_active = False
+    db.commit()
+    return {"success": True}
+

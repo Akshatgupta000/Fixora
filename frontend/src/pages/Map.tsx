@@ -1,0 +1,89 @@
+import { useEffect, useState } from 'react';
+import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
+import api from '@/services/api';
+import { formatDateTime } from '@/lib/utils';
+import 'leaflet/dist/leaflet.css';
+import L from 'leaflet';
+
+// Fix default marker icons for bundled environments
+// @ts-ignore
+delete L.Icon.Default.prototype._getIconUrl;
+L.Icon.Default.mergeOptions({
+    iconRetinaUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-icon-2x.png',
+    iconUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-icon.png',
+    shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-shadow.png',
+});
+
+interface MapFeedback {
+    id: number;
+    title: string;
+    body: string;
+    latitude: number;
+    longitude: number;
+    feedback_type: string;
+    status: string;
+    urgency_level: string;
+    location: string | null;
+    created_at: string;
+    user: { name: string };
+}
+
+export default function MapPage() {
+    const [points, setPoints] = useState<MapFeedback[]>([]);
+    const [loading, setLoading] = useState(true);
+
+    useEffect(() => {
+        api.get('/api/v1/map/feedback')
+            .then((r) => setPoints(Array.isArray(r.data) ? r.data : []))
+            .catch(console.error)
+            .finally(() => setLoading(false));
+    }, []);
+
+    if (loading) {
+        return (
+            <div className="p-8 flex justify-center items-center h-full">
+                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
+            </div>
+        );
+    }
+
+    return (
+        <div className="flex flex-col h-full">
+            <div className="p-6 border-b">
+                <h1 className="text-2xl font-bold">Feedback Map</h1>
+                <p className="text-muted-foreground text-sm">{points.length} geolocated submissions</p>
+            </div>
+            <div className="flex-1">
+                <MapContainer
+                    center={[42.3833, 20.4333]}
+                    zoom={12}
+                    style={{ height: '100%', width: '100%' }}
+                >
+                    <TileLayer
+                        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+                        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                    />
+                    {points.map((pt) => (
+                        <Marker key={pt.id} position={[pt.latitude, pt.longitude]}>
+                            <Popup>
+                                <div className="max-w-xs">
+                                    <p className="font-semibold text-sm mb-1">{pt.title}</p>
+                                    <p className="text-xs text-gray-600 mb-2 line-clamp-2">{pt.body}</p>
+                                    <div className="flex gap-2 flex-wrap text-xs">
+                                        <span className="bg-blue-100 text-blue-700 px-1.5 py-0.5 rounded">{pt.feedback_type}</span>
+                                        <span className="bg-gray-100 text-gray-700 px-1.5 py-0.5 rounded">{pt.status}</span>
+                                        <span className="bg-orange-100 text-orange-700 px-1.5 py-0.5 rounded">{pt.urgency_level}</span>
+                                    </div>
+                                    <p className="text-xs text-gray-500 mt-1">
+                                        by {pt.user?.name ?? 'Anonymous'} · {formatDateTime(pt.created_at)}
+                                    </p>
+                                </div>
+                            </Popup>
+                        </Marker>
+                    ))}
+                </MapContainer>
+            </div>
+        </div>
+    );
+}
+
