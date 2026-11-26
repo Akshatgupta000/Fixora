@@ -1,0 +1,204 @@
+export interface PriorityFactor {
+    factor: string;
+    name: string;
+    rawValue: string | number | boolean;
+    normalizedScore: number;
+    weight: number;
+    contribution: number;
+    explanation: string;
+}
+
+export interface PriorityAssessment {
+    id: number;
+    feedback_id: number;
+    severity_score: number;
+    population_score: number;
+    urgency_score: number;
+    public_safety_score: number;
+    recurrence_score: number;
+    priority_score: number;
+    recommended_priority: string;
+    factor_breakdown: PriorityFactor[];
+    algorithm_version: string;
+}
+
+export interface PriorityDecision {
+    id: number;
+    feedback_id: number;
+    officer_id: number;
+    original_score: number | null;
+    recommended_priority: string;
+    final_priority: string;
+    decision_type: string;
+    reason: string | null;
+    notes: string | null;
+    created_at: string;
+}
+
+export interface SimilarFeedbackItem {
+    id: number;
+    title: string;
+    tracking_code: string | null;
+    status: string;
+    location: string | null;
+    similarity: number;
+    reasons: string[];
+}
+
+export interface ClusterMember {
+    id: number;
+    cluster_id: number;
+    feedback_id: number;
+    similarity_score: number;
+}
+
+export interface ProblemCluster {
+    id: number;
+    name: string;
+    summary: string | null;
+    domain: string;
+    district: string;
+    department_assigned: string | null;
+    priority: string;
+    status: string;
+    raw_total_population: number;
+    deduplicated_population: number;
+    review_notes: string | null;
+    created_at: string;
+    members: ClusterMember[];
+}
+
+export interface Organization {
+    id: number;
+    name: string;
+    description: string | null;
+    org_type: string;
+    verified_status: string;
+    district: string;
+    state: string;
+    areas_of_expertise: string[];
+    is_sample_data: boolean;
+    departments: Array<{ id: number; name: string; code: string }>;
+    faculty_profiles: Array<{
+        id: number;
+        name: string;
+        designation: string;
+        expertise_areas: string[];
+        publication_count: number;
+        previous_deployment_count: number;
+    }>;
+    laboratories: Array<{
+        id: number;
+        name: string;
+        code: string;
+        capabilities: string[];
+    }>;
+    industry_capability?: {
+        domains: string[];
+        tech_stack: string[];
+        mentorship_available: boolean;
+        funding_available: boolean;
+        equipment_available: boolean;
+        api_access_available: boolean;
+        deployment_support: boolean;
+    } | null;
+}
+
+export interface InnovationChallenge {
+    id: number;
+    reference_number: string;
+    title: string;
+    description: string;
+    problem_statement: string | null;
+    domain: string;
+    department: string | null;
+    district: string;
+    priority: string;
+    status: string;
+    required_expertise: string[];
+    estimated_beneficiaries: number;
+    created_at: string;
+}
+
+export interface UniversityMatch {
+    university_id: number;
+    university_name?: string;
+    rank: number;
+    total_score: number;
+    score_coverage: number;
+    why_recommended: string;
+    factor_breakdown: Array<{ factor: string; name?: string; rawScore: number; weight: number; contribution: number }>;
+}
+
+export interface IndustryMatch {
+    industry_org_id: number;
+    industry_org_name?: string;
+    rank: number;
+    total_score: number;
+    why_recommended: string;
+}
+
+export interface Team {
+    id: number;
+    name: string;
+    university_id: number | null;
+    challenge_id: number | null;
+    members: Array<{ id: number; user_id: number; role: string; status: string }>;
+}
+
+export interface Proposal {
+    id: number;
+    challenge_id: number;
+    team_id: number;
+    title: string;
+    problem_understanding: string;
+    proposed_solution: string;
+    technical_approach: string;
+    implementation_plan: string;
+    expected_beneficiaries: number;
+    status: string;
+    created_at: string;
+}
+
+export interface Project {
+    id: number;
+    challenge_id: number;
+    proposal_id: number | null;
+    team_id: number;
+    title: string;
+    description: string | null;
+    department: string | null;
+    status: string;
+    current_irl: string;
+    created_at: string;
+}
+
+export interface IRLDefinition {
+    level: string;
+    label: string;
+    name: string;
+    order: number;
+}
+
+export interface NotificationItem {
+    id: number;
+    title: string;
+    message: string;
+    type: string;
+    resource_type: string | null;
+    resource_id: string | null;
+    is_read: boolean;
+    created_at: string;
+}
+
+export interface AuditEventItem {
+    id: number;
+    actor_id: number | null;
+    actor_role: string;
+    action: string;
+    resource_type: string;
+    resource_id: string;
+    reason: string | null;
+    created_at: string;
+}
+

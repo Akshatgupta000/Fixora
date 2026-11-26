@@ -1,0 +1,187 @@
+from enum import Enum
+
+
+class UserRole(str, Enum):
+    ADMIN = "admin"
+    CITIZEN = "citizen"
+    GOVERNMENT_OFFICER = "government_officer"
+    UNIVERSITY_ADMIN = "university_admin"
+    FACULTY = "faculty"
+    STUDENT = "student"
+    INDUSTRY_PARTNER = "industry_partner"
+
+
+class FeedbackSentiment(str, Enum):
+    POSITIVE = "positive"
+    NEGATIVE = "negative"
+    NEUTRAL = "neutral"
+
+
+class FeedbackStatusEnum(str, Enum):
+    SUBMITTED = "submitted"
+    UNDER_REVIEW = "under_review"
+    VERIFIED = "verified"
+    ASSIGNED = "assigned"
+    IN_PROGRESS = "in_progress"
+    RESOLVED = "resolved"
+    IMPLEMENTED = "implemented"
+    REJECTED = "rejected"
+    REOPENED = "reopened"
+
+    @property
+    def label(self) -> str:
+        return {
+            self.SUBMITTED: "Submitted",
+            self.UNDER_REVIEW: "Under Review",
+            self.VERIFIED: "Verified",
+            self.ASSIGNED: "Assigned",
+            self.IN_PROGRESS: "In Progress",
+            self.RESOLVED: "Resolved",
+            self.IMPLEMENTED: "Implemented",
+            self.REJECTED: "Rejected",
+            self.REOPENED: "Reopened",
+        }.get(self, self.value.replace("_", " ").title())
+
+
+class FeedbackType(str, Enum):
+    SUGGESTION = "suggestion"
+    PROBLEM = "problem"
+    PRAISE = "praise"
+    COMPLAINT = "complaint"
+    QUESTION = "question"
+    COMPLIMENT = "compliment"
+
+
+class UrgencyLevel(str, Enum):
+    CRITICAL = "critical"
+    HIGH = "high"
+    MEDIUM = "medium"
+    LOW = "low"
+
+
+class SeverityLevel(str, Enum):
+    CRITICAL = "critical"
+    HIGH = "high"
+    MEDIUM = "medium"
+    LOW = "low"
+
+
+class RecurrenceType(str, Enum):
+    ONCE = "once"
+    RECURRING_DAILY = "recurring_daily"
+    RECURRING_WEEKLY = "recurring_weekly"
+    RECURRING_SEASONAL = "recurring_seasonal"
+    CONTINUOUS = "continuous"
+
+
+class VoteType(str, Enum):
+    UPVOTE = "upvote"
+    DOWNVOTE = "downvote"
+
+
+class ClusterStatus(str, Enum):
+    PROPOSED = "proposed"
+    REVIEWED = "reviewed"
+    ACTIVE = "active"
+    RESOLVED = "resolved"
+    ARCHIVED = "archived"
+
+
+class ChallengeStatus(str, Enum):
+    OPEN = "open"
+    MATCHING = "matching"
+    ACCEPTED = "accepted"
+    IN_PROGRESS = "in_progress"
+    PILOT_STAGE = "pilot_stage"
+    DEPLOYED = "deployed"
+    COMPLETED = "completed"
+    CLOSED = "closed"
+
+
+class OrgType(str, Enum):
+    UNIVERSITY = "university"
+    GOVERNMENT_DEPT = "government_dept"
+    INDUSTRY_COMPANY = "industry_company"
+    STARTUP = "startup"
+    CSR_ORG = "csr_org"
+
+
+class TeamRole(str, Enum):
+    STUDENT_LEAD = "student_lead"
+    STUDENT_MEMBER = "student_member"
+    FACULTY_MENTOR = "faculty_mentor"
+
+
+class ProposalStatus(str, Enum):
+    DRAFT = "draft"
+    SUBMITTED = "submitted"
+    UNDER_REVIEW = "under_review"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+    REVISION_REQUESTED = "revision_requested"
+
+
+class ProjectStatus(str, Enum):
+    ACTIVE = "active"
+    ON_HOLD = "on_hold"
+    COMPLETED = "completed"
+    TERMINATED = "terminated"
+
+
+class IRLLevel(str, Enum):
+    IRL_0 = "IRL_0"
+    IRL_1 = "IRL_1"
+    IRL_2 = "IRL_2"
+    IRL_3 = "IRL_3"
+    IRL_4 = "IRL_4"
+    IRL_5 = "IRL_5"
+    IRL_6 = "IRL_6"
+    IRL_7 = "IRL_7"
+    IRL_8 = "IRL_8"
+    IRL_9 = "IRL_9"
+
+
+class MilestoneStatus(str, Enum):
+    PENDING = "pending"
+    IN_PROGRESS = "in_progress"
+    SUBMITTED = "submitted"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+
+
+class CollaborationType(str, Enum):
+    MENTORSHIP = "mentorship"
+    FUNDING = "funding"
+    TECH_APIS = "tech_apis"
+    EQUIPMENT = "equipment"
+    TESTING = "testing"
+    DEPLOYMENT = "deployment"
+
+
+class CollaborationStatus(str, Enum):
+    PROPOSED = "proposed"
+    ACCEPTED = "accepted"
+    DECLINED = "declined"
+    ACTIVE = "active"
+    COMPLETED = "completed"
+
+
+class PilotStatus(str, Enum):
+    PLANNED = "planned"
+    ACTIVE = "active"
+    COMPLETED = "completed"
+    TERMINATED = "terminated"
+
+
+class DeploymentStatus(str, Enum):
+    PROPOSED = "proposed"
+    ACTIVE = "active"
+    SUSPENDED = "suspended"
+    COMPLETED = "completed"
+
+
+class ImpactAssessmentStatus(str, Enum):
+    DRAFT = "draft"
+    SUBMITTED = "submitted"
+    VERIFIED = "verified"
+    REJECTED = "rejected"
