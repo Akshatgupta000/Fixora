@@ -2,15 +2,15 @@ services:
   postgres:
     image: postgres:16-alpine
     environment:
-      POSTGRES_USER: pulsegov
-      POSTGRES_PASSWORD: pulsegov
-      POSTGRES_DB: pulsegov
+      POSTGRES_USER: fixora
+      POSTGRES_PASSWORD: fixora
+      POSTGRES_DB: fixora
     ports:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U pulsegov"]
+      test: ["CMD-SHELL", "pg_isready -U fixora"]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -32,12 +32,13 @@ services:
     env_file:
       - ./backend/.env
     environment:
-      DATABASE_URL: postgresql+psycopg://pulsegov:pulsegov@postgres:5432/pulsegov
+      DATABASE_URL: postgresql+psycopg://fixora:fixora@postgres:5432/fixora
       REDIS_URL: redis://redis:6379/0
       CELERY_BROKER_URL: redis://redis:6379/0
       CELERY_RESULT_BACKEND: redis://redis:6379/0
+      CORS_ORIGINS: "http://localhost:5173,http://localhost:80,http://frontend"
     ports:
-      - "8000:8000"
+      - "8001:8000"
     depends_on:
       postgres:
         condition: service_healthy
@@ -45,19 +46,34 @@ services:
         condition: service_healthy
     volumes:
       - ./backend:/app
-    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+      - /app/.venv        # exclude venv from bind-mount
+    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
 
   frontend:
-    image: node:22-alpine
-    working_dir: /app
-    volumes:
-      - ./frontend:/app
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: ""   # empty = nginx proxy handles /api → backend
     ports:
-      - "5173:5173"
-    command: sh -c "npm install && npm run dev -- --host 0.0.0.0"
-    environment:
-      VITE_API_URL: ""
+      - "5173:80"
+    depends_on:
+      - backend
+
+  # Optional Celery worker for background AI tasks
+  # worker:
+  #   build:
+  #     context: ./backend
+  #     dockerfile: Dockerfile
+  #   env_file:
+  #     - ./backend/.env
+  #   environment:
+  #     DATABASE_URL: postgresql+psycopg://fixora:fixora@postgres:5432/fixora
+  #     REDIS_URL: redis://redis:6379/0
+  #   depends_on:
+  #     - postgres
+  #     - redis
+  #   command: celery -A app.tasks.celery_app worker --loglevel=info --concurrency=2
 
 volumes:
   postgres_data:
-

@@ -1,119 +1,323 @@
-# Fixora
+# Fixora (PulseGov) 🏛️
 
-### From Problems to Progress.
+> **AI-powered civic feedback and engagement platform.**
+> Citizens report issues, government responds, AI bridges the gap.
 
-Fixora is an AI-powered civic intelligence and problem-solving platform that helps citizens report public issues, enables authorities to analyze and resolve them, and connects verified problems with community solutions.
+[![FastAPI](https://img.shields.io/badge/Backend-FastAPI-009688)](https://fastapi.tiangolo.com)
+[![React](https://img.shields.io/badge/Frontend-React_19-61DAFB)](https://react.dev)
+[![TypeScript](https://img.shields.io/badge/Language-TypeScript-3178C6)](https://typescriptlang.org)
+[![PostgreSQL](https://img.shields.io/badge/Database-PostgreSQL_16-336791)](https://postgresql.org)
 
-## Features
+---
 
-- Citizen complaint and feedback submission
-- Complaint status tracking and government updates
-- Community voting and comments
-- Map-based complaint visualization
-- Department assignment and priority classification
-- AI-assisted sentiment, categorization, and urgency analysis
-- Spam and toxicity detection where supported by configured AI services
-- Duplicate complaint detection
-- Analytics dashboards and recent activity
-- AI chat for authorized users
-- Authentication, role-based access, and Sanctum API tokens
+## Overview
 
-## Technology Stack
+Fixora (originally PulseGov) is a full-stack civic engagement platform that enables:
 
-- Laravel 12
-- PHP 8.2+
-- React 19
-- Inertia.js 2
-- TypeScript
-- Tailwind CSS 4
-- Vite 6
-- SQLite for local development
-- PestPHP
-- OpenAI PHP integration
+- 📝 **Citizen feedback** — complaints, suggestions, questions, praise
+- 🤖 **AI analysis** — sentiment, urgency, department routing, spam detection
+- 🗳️ **Community voting** — upvotes/downvotes, threaded comments
+- 🗺️ **Geographic visualization** — interactive map of geolocated feedback
+- 📊 **Government dashboards** — analytics, resolution tracking, status updates
+- 💬 **AI Chat** — conversational interface over civic data
 
-## Architecture
+---
 
-Fixora uses a Laravel monolith with Inertia.js for server-driven routing and React for the SPA interface. Laravel controllers and actions handle application workflows, Eloquent models manage the database, and API routes provide JSON endpoints for application services.
+## Stack
 
-## Local Installation
+| Layer | Technology |
+|---|---|
+| Frontend | React 19 + TypeScript + Vite + Tailwind CSS v4 |
+| Backend | Python 3.12 + FastAPI + Pydantic v2 |
+| Database | PostgreSQL 16 (SQLite supported for local dev) |
+| ORM | SQLAlchemy 2.x + Alembic migrations |
+| Auth | JWT (python-jose + bcrypt, Laravel `$2y$` compatible) |
+| AI | Gemini 2.0 Flash / OpenAI GPT-4o / Mock (configurable) |
+| Cache | In-memory (default) or Redis |
+| Background | FastAPI BackgroundTasks (Celery + Redis optional) |
+| State | Zustand (frontend) |
+| Maps | Leaflet + react-leaflet |
+| Charts | Recharts |
+
+---
+
+## Project Structure
+
+```
+fixora/
+├── frontend/                  # React + TypeScript SPA
+│   ├── src/
+│   │   ├── pages/             # Dashboard, Feedback, Analytics, Chat, Map, Auth
+│   │   ├── layouts/           # AppLayout (sidebar), AuthLayout
+│   │   ├── services/api.ts    # Axios client + interceptors
+│   │   ├── store/auth.ts      # Zustand auth store (persisted)
+│   │   └── lib/utils.ts       # Shared helpers
+│   ├── Dockerfile
+│   ├── nginx.conf
+│   └── vite.config.ts         # /api proxy → localhost:8001
+│
+├── backend/                   # FastAPI application
+│   ├── app/
+│   │   ├── main.py            # FastAPI app + CORS + middleware
+│   │   ├── api/v1/            # Route handlers (auth, feedback, comments, votes, analytics, map, chat)
+│   │   ├── core/              # config.py, security.py, logging.py
+│   │   ├── database/          # SQLAlchemy engine + session factory
+│   │   ├── models/            # SQLAlchemy ORM models
+│   │   ├── schemas/           # Pydantic request/response schemas
+│   │   ├── services/          # Business logic (ai_service, chat_service, cache_service)
+│   │   ├── integrations/ai/   # AIProvider base + Gemini, OpenAI, Mock implementations
+│   │   └── tasks/             # BackgroundTasks + Celery app
+│   ├── migrations/            # Alembic migration scripts
+│   ├── tests/                 # Pytest suite (4 integration tests, all passing)
+│   ├── Dockerfile
+│   ├── alembic.ini
+│   └── pyproject.toml
+│
+├── docker-compose.yml
+├── .env.example               # Template — copy to backend/.env
+└── README.md
+```
+
+---
+
+## Quick Start
 
 ### Prerequisites
 
-- PHP 8.2 or newer
-- Composer
-- Node.js and npm
-- SQLite PHP extension
+- Python 3.12+
+- Node.js 20+
+- PostgreSQL 16+ (or use SQLite for quick dev)
 
-### Setup
+### 1. Clone & configure
 
 ```bash
-composer install
-npm ci
-cp .env.example .env
-touch database/database.sqlite
-php artisan key:generate
-php artisan migrate --seed
-composer run dev
+git clone https://github.com/Akshatgupta000/Fixora.git
+cd Fixora
+
+# Backend env
+cp .env.example backend/.env
+# Edit backend/.env — set DATABASE_URL, SECRET_KEY, AI_PROVIDER + keys
 ```
 
-The application is available at `http://127.0.0.1:8000`, with Vite on `http://127.0.0.1:5173`.
+### 2. Backend (FastAPI)
 
-## Environment Configuration
+```bash
+cd backend
 
-```dotenv
-APP_NAME="Fixora"
-DB_CONNECTION=sqlite
-SESSION_DRIVER=database
-QUEUE_CONNECTION=database
-CACHE_STORE=database
+# Create and activate virtual environment
+python3 -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+
+# Install dependencies
+pip install -e ".[dev]"
+
+# Run database migrations
+alembic upgrade head
+
+# Start the backend
+uvicorn app.main:app --reload --port 8001
 ```
 
-Set `OPENAI_API_KEY` and the relevant AI environment variables to enable external AI capabilities.
+Backend available at: **http://localhost:8001**
+API docs: **http://localhost:8001/api/docs**
 
-## Authentication
+### 3. Frontend (React)
 
-Fixora uses Laravel authentication, role-based application guards, and Sanctum API tokens.
+```bash
+cd frontend
+npm install
+npm run dev
+```
 
-Seeded test account:
+Frontend available at: **http://localhost:5173**
 
-- Email: `test@example.com`
-- Password: `password`
+Vite auto-proxies `/api/*` → `http://localhost:8001` (no extra config needed).
 
-## API Routes
+---
 
-The JSON API is mounted under `/api`. Key groups include:
+## Docker Setup
 
-- `POST /api/auth/token`
-- `POST /api/auth/logout`
-- `/api/feedback`
-- `/api/feedback/{feedback}/comments`
-- `/api/feedback/{feedback}/votes`
-- `/api/dashboard/feedback-stats`
-- `/api/dashboard/recent-activity`
+```bash
+# Copy and configure environment
+cp .env.example backend/.env
+# Edit backend/.env with your values
 
-Route names and behavior are defined in [routes/api.php](./routes/api.php).
+# Build and start all services
+docker compose up --build
+```
+
+| Service | URL |
+|---|---|
+| Frontend | http://localhost:5173 |
+| Backend API | http://localhost:8001 |
+| API Docs | http://localhost:8001/api/docs |
+| PostgreSQL | localhost:5432 |
+
+---
 
 ## Database
 
-Core domains include users, feedback, categories, statuses, comments, votes, conversations, messages, AI analyses and metrics, and Laravel Pulse telemetry tables.
+### SQLite (zero-setup local dev)
 
 ```bash
-php artisan migrate
-php artisan migrate --seed
+# In backend/.env:
+DATABASE_URL=sqlite:///./fixora.db
+
+cd backend
+alembic upgrade head
 ```
 
-Use `php artisan migrate:fresh --seed` only in disposable environments because it removes existing database data.
-
-## Testing
+### PostgreSQL (recommended)
 
 ```bash
-composer test
-npm run types
-npm run build
+# Start Postgres
+docker run -d --name fixora-pg \
+  -e POSTGRES_USER=fixora -e POSTGRES_PASSWORD=fixora -e POSTGRES_DB=fixora \
+  -p 5432:5432 postgres:16-alpine
+
+# In backend/.env:
+DATABASE_URL=postgresql+psycopg://fixora:fixora@localhost:5432/fixora
+
+cd backend
+alembic upgrade head
 ```
 
-The project uses PestPHP for backend tests.
+### Alembic commands
 
-## Deployment
+```bash
+cd backend
+alembic upgrade head           # apply all migrations
+alembic downgrade -1           # roll back one step
+alembic revision --autogenerate -m "description"  # create new migration
+```
 
-Deploy Fixora as a standard Laravel application by configuring a production environment and database, running migrations, building assets, and configuring queues and the scheduler when needed. No hosting credentials or deployment configuration are included in this repository.
+---
+
+## AI Configuration
+
+Set `AI_PROVIDER` in `backend/.env`:
+
+| Value | Description |
+|---|---|
+| `mock` | Deterministic fake responses — no API key needed |
+| `gemini` | Google Gemini 2.0 Flash — requires `GEMINI_API_KEY` |
+| `openai` | OpenAI GPT-4o — requires `OPENAI_API_KEY` |
+
+```bash
+# Example: use Gemini
+AI_PROVIDER=gemini
+GEMINI_API_KEY=AIza...
+```
+
+AI analyzes feedback for: sentiment, urgency, department routing, spam/toxicity detection, keyword extraction, and duplicate detection.
+
+> **Note:** AI suggestions never automatically override government decisions. Human review is always required.
+
+---
+
+## API Endpoints
+
+All endpoints are versioned under `/api/v1/`.
+
+| Resource | Endpoints |
+|---|---|
+| Auth | `POST /auth/register`, `/auth/login`, `/auth/logout`, `GET /auth/me` |
+| Profile | `PATCH /auth/profile`, `PUT /auth/password`, `DELETE /auth/profile` |
+| Feedback | `GET/POST /feedback`, `GET/PUT/DELETE /feedback/{id}` |
+| AI Analysis | `POST /feedback/{id}/analyze`, `GET /feedback/{id}/similar` |
+| Status | `POST /feedback/status` (admin) |
+| Comments | `GET/POST /feedback/{id}/comments`, `PUT/DELETE /feedback/comments/{id}` |
+| Votes | `POST /feedback/vote`, `GET /feedback/{id}/votes` |
+| Dashboard | `GET /dashboard/summary`, `GET /dashboard/feedback-stats` (admin) |
+| Analytics | `GET /analytics`, `POST /analytics/generate-ai`, `POST /analytics/clear-cache` |
+| Map | `GET /map/feedback` |
+| Chat | `GET/POST /chat/conversations`, `POST /chat/conversations/{id}/messages` |
+| Health | `GET /health` |
+
+Full interactive docs: **http://localhost:8001/api/docs**
+
+---
+
+## Running Tests
+
+```bash
+cd backend
+source .venv/bin/activate
+pytest tests/ -v
+```
+
+Expected output:
+```
+tests/test_api.py::test_health_check PASSED
+tests/test_api.py::test_auth_register_login_me_and_laravel_hash PASSED
+tests/test_api.py::test_feedback_crud_comments_votes_and_ai PASSED
+tests/test_api.py::test_analytics_dashboard_and_chat PASSED
+
+4 passed in ~3s
+```
+
+Tests use an in-memory SQLite database and mock AI provider — no external dependencies required.
+
+---
+
+## Frontend Build
+
+```bash
+cd frontend
+npm run build      # production build → dist/
+npm run types      # TypeScript type check
+npm run lint       # ESLint
+```
+
+---
+
+## Background Workers (Optional)
+
+For heavy AI workloads, Redis + Celery workers can be enabled:
+
+```bash
+cd backend
+# Start Redis first
+docker run -d -p 6379:6379 redis:7-alpine
+
+# Start Celery worker
+celery -A app.tasks.celery_app worker --loglevel=info --concurrency=2
+```
+
+Uncomment the `worker` service in `docker-compose.yml` for Docker deployments.
+
+---
+
+## User Roles
+
+| Role | Capabilities |
+|---|---|
+| `citizen` | Submit, view, vote, comment on feedback |
+| `admin` | All citizen actions + status updates, AI analysis triggers, analytics |
+
+---
+
+## Troubleshooting
+
+**Backend fails to start — `DATABASE_URL` error**
+- Verify PostgreSQL is running and credentials match `backend/.env`
+- Run `alembic upgrade head` before starting the backend
+
+**Frontend shows blank or 401 errors**
+- Ensure backend is running on port 8001
+- Vite proxy (`/api` → `localhost:8001`) is configured in `vite.config.ts`
+
+**AI analysis does nothing / mock responses**
+- Check `AI_PROVIDER` and corresponding API key in `backend/.env`
+- With `AI_PROVIDER=mock` all analysis returns deterministic placeholder data
+
+**Tests fail with import errors**
+- Activate the virtual environment: `source backend/.venv/bin/activate`
+- Ensure dependencies are installed: `pip install -e ".[dev]"`
+
+---
+
+## Migration History
+
+This application was migrated from Laravel 12 / PHP to React + TypeScript + FastAPI + PostgreSQL.
+See `MIGRATION_REPORT.md` for the full migration inventory and status.
