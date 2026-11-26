@@ -15,16 +15,6 @@ services:
       timeout: 5s
       retries: 5
 
-  redis:
-    image: redis:7-alpine
-    ports:
-      - "6379:6379"
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 3s
-      retries: 5
-
   backend:
     build:
       context: ./backend
@@ -33,20 +23,15 @@ services:
       - ./backend/.env
     environment:
       DATABASE_URL: postgresql+psycopg://fixora:fixora@postgres:5432/fixora
-      REDIS_URL: redis://redis:6379/0
-      CELERY_BROKER_URL: redis://redis:6379/0
-      CELERY_RESULT_BACKEND: redis://redis:6379/0
       CORS_ORIGINS: "http://localhost:5173,http://localhost:80,http://frontend"
     ports:
       - "8001:8000"
     depends_on:
       postgres:
         condition: service_healthy
-      redis:
-        condition: service_healthy
     volumes:
       - ./backend:/app
-      - /app/.venv        # exclude venv from bind-mount
+      - /app/.venv
     command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
 
   frontend:
@@ -54,26 +39,11 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
       args:
-        VITE_API_URL: ""   # empty = nginx proxy handles /api → backend
+        VITE_API_URL: ""
     ports:
       - "5173:80"
     depends_on:
       - backend
-
-  # Optional Celery worker for background AI tasks
-  # worker:
-  #   build:
-  #     context: ./backend
-  #     dockerfile: Dockerfile
-  #   env_file:
-  #     - ./backend/.env
-  #   environment:
-  #     DATABASE_URL: postgresql+psycopg://fixora:fixora@postgres:5432/fixora
-  #     REDIS_URL: redis://redis:6379/0
-  #   depends_on:
-  #     - postgres
-  #     - redis
-  #   command: celery -A app.tasks.celery_app worker --loglevel=info --concurrency=2
 
 volumes:
   postgres_data:

@@ -280,11 +280,12 @@ cd backend
 # Start Redis first
 docker run -d -p 6379:6379 redis:7-alpine
 
+# Install optional worker dependencies
+pip install -e ".[workers]"
+
 # Start Celery worker
 celery -A app.tasks.celery_app worker --loglevel=info --concurrency=2
 ```
-
-Uncomment the `worker` service in `docker-compose.yml` for Docker deployments.
 
 ---
 
