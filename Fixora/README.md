@@ -54,7 +54,7 @@ fixora/
 │   │   └── lib/utils.ts       # Shared helpers
 │   ├── Dockerfile
 │   ├── nginx.conf
-│   └── vite.config.ts         # /api proxy → localhost:8002
+│   └── vite.config.ts         # /api proxy → localhost:8000
 │
 ├── backend/                   # FastAPI application
 │   ├── app/
@@ -74,7 +74,8 @@ fixora/
 │   └── pyproject.toml
 │
 ├── docker-compose.yml
-├── .env.example               # Template — copy to backend/.env
+├── run_all.ps1                # Windows PowerShell setup & run script
+├── run_all.sh                 # Linux/macOS setup & run script
 └── README.md
 ```
 
@@ -82,40 +83,6 @@ fixora/
 
 ## Quick Start
 
-### One‑click setup (Linux/macOS)
-
-```bash
-cd /mnt/2EF48A35F489FF79/projects/PulseGov-master/Fixora && \
-chmod +x fixora-only-git-setup.sh && \
-./fixora-only-git-setup.sh            # add “--push <remote‑url>” if you want to push automatically
-```
-
-### One‑click setup (Windows PowerShell)
-
-```powershell
-Set-Location "C:\\path\\to\\PulseGov-master\\Fixora"
-bash -c "chmod +x fixora-only-git-setup.sh && ./fixora-only-git-setup.sh"
-```
-
-#### If you already have the repository cloned locally
-
-**Linux/macOS:**
-
-```bash
-# From the repository root (where the .git folder lives)
-chmod +x fixora-only-git-setup.sh   # make sure the script is executable
-./fixora-only-git-setup.sh          # runs the same steps as above
-# Add “--push <remote‑url>” to push after setup
-```
-
-**Windows (PowerShell, via Git Bash / WSL):**
-
-```powershell
-# From the repository root (where the .git folder lives)
-bash -c "chmod +x fixora-only-git-setup.sh && ./fixora-only-git-setup.sh"
-# Add “--push <remote-url>” inside the quotes to push after setup
-```
-
 ### Prerequisites
 
 - Python 3.12+
@@ -124,80 +91,36 @@ bash -c "chmod +x fixora-only-git-setup.sh && ./fixora-only-git-setup.sh"
 
 ### Run the project (single command)
 
-#### Linux/macOS
-
-```bash
-cd /mnt/2EF48A35F489FF79/projects/PulseGov-master/Fixora && \
-chmod +x run_all.sh && \
-./run_all.sh
-```
-
-#### Windows PowerShell
+#### Windows (PowerShell)
 
 ```powershell
-Set-Location "C:\\path\\to\\PulseGov-master\\Fixora"
-bash -c "chmod +x run_all.sh && ./run_all.sh"
+.\run_all.ps1
 ```
 
-*The script will set up a virtual environment, install backend dependencies, run migrations, start the FastAPI backend on **http://localhost:8000**, and launch the Vite React frontend on **http://localhost:5173**.*
+> If PowerShell blocks script execution, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once and retry. Pass `-ReinstallDeps` to force reinstalling backend packages.
 
-### One‑click setup (Linux/macOS)
+#### Linux / macOS
 
 ```bash
-cd /mnt/2EF48A35F489FF79/projects/PulseGov-master/Fixora && \
-chmod +x fixora-only-git-setup.sh && \
-./fixora-only-git-setup.sh            # add “--push <remote‑url>” if you want to push automatically
+chmod +x run_all.sh && ./run_all.sh
 ```
 
-### One‑click setup (Windows PowerShell)
+*The script sets up `.venv`, installs dependencies, ensures `backend/.env` exists, runs database migrations, starts the FastAPI backend on **http://localhost:8000**, and launches the Vite React frontend on **http://localhost:5174**.*
 
-```powershell
-Set-Location "C:\path\to\PulseGov-master\Fixora"
-bash -c "chmod +x fixora-only-git-setup.sh && ./fixora-only-git-setup.sh"
-```
+### Manual Setup (Step-by-Step)
 
-
-### Prerequisites
-
-- Python 3.12+
-- Node.js 20+
-- PostgreSQL 16+ (or use SQLite for quick dev)
-
-### Run the project (single command)
-
-#### Linux/macOS
-
-```bash
-cd /mnt/2EF48A35F489FF79/projects/PulseGov-master/Fixora && \
-chmod +x run_all.sh && \
-./run_all.sh
-```
-
-#### Windows PowerShell
-
-```powershell
-Set-Location "C:\\path\\to\\PulseGov-master\\Fixora"
-bash -c "chmod +x run_all.sh && ./run_all.sh"
-```
-
-*The script will set up a virtual environment, install backend dependencies, run migrations, start the FastAPI backend on **http://localhost:8000**, and launch the Vite React frontend on **http://localhost:5173**.*
-
-- Python 3.12+
-- Node.js 20+
-- PostgreSQL 16+ (or use SQLite for quick dev)
-
-### 1. Clone & configure
+#### 1. Clone & configure
 
 ```bash
 git clone https://github.com/Akshatgupta000/Fixora.git
 cd Fixora
 
 # Backend env
-cp .env.example backend/.env
+cp backend/.env.example backend/.env
 # Edit backend/.env — set DATABASE_URL, SECRET_KEY, AI_PROVIDER + keys
 ```
 
-### 2. Backend (FastAPI)
+#### 2. Backend (FastAPI)
 
 ```bash
 cd backend
@@ -213,13 +136,13 @@ python -m pip install -e ".[dev]"
 python -m alembic upgrade head
 
 # Start the backend
-python -m uvicorn app.main:app --reload --port 8002
+python -m uvicorn app.main:app --reload --port 8000
 ```
 
-Backend available at: **http://localhost:8002**
-API docs: **http://localhost:8002/api/docs**
+Backend available at: **http://localhost:8000**
+API docs: **http://localhost:8000/api/docs**
 
-### 3. Frontend (React)
+#### 3. Frontend (React)
 
 ```bash
 cd frontend
@@ -229,7 +152,7 @@ npm run dev
 
 Frontend available at: **http://localhost:5174**
 
-Vite auto-proxies `/api/*` → `http://localhost:8002` (no extra config needed).
+Vite auto-proxies `/api/*` → `http://localhost:8000` (no extra config needed).
 
 ---
 
@@ -237,7 +160,7 @@ Vite auto-proxies `/api/*` → `http://localhost:8002` (no extra config needed).
 
 ```bash
 # Copy and configure environment
-cp .env.example backend/.env
+cp backend/.env.example backend/.env
 # Edit backend/.env with your values
 
 # Build and start all services
@@ -335,7 +258,7 @@ All endpoints are versioned under `/api/v1/`.
 | Chat | `GET/POST /chat/conversations`, `POST /chat/conversations/{id}/messages` |
 | Health | `GET /health` |
 
-Full interactive docs: **http://localhost:8002/api/docs**
+Full interactive docs: **http://localhost:8000/api/docs**
 
 ---
 
@@ -406,8 +329,8 @@ celery -A app.tasks.celery_app worker --loglevel=info --concurrency=2
 - Run `python -m alembic upgrade head` before starting the backend
 
 **Frontend shows blank or 401 errors**
-- Ensure the Fixora backend is running on port 8002
-- Vite proxy (`/api` → `localhost:8002`) is configured in `vite.config.ts`
+- Ensure the Fixora backend is running on port 8000
+- Vite proxy (`/api` → `localhost:8000`) is configured in `vite.config.ts`
 
 **AI analysis does nothing / mock responses**
 - Check `AI_PROVIDER` and corresponding API key in `backend/.env`
