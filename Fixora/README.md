@@ -99,11 +99,21 @@ bash -c "chmod +x fixora-only-git-setup.sh && ./fixora-only-git-setup.sh"
 
 #### If you already have the repository cloned locally
 
+**Linux/macOS:**
+
 ```bash
 # From the repository root (where the .git folder lives)
 chmod +x fixora-only-git-setup.sh   # make sure the script is executable
 ./fixora-only-git-setup.sh          # runs the same steps as above
 # Add “--push <remote‑url>” to push after setup
+```
+
+**Windows (PowerShell, via Git Bash / WSL):**
+
+```powershell
+# From the repository root (where the .git folder lives)
+bash -c "chmod +x fixora-only-git-setup.sh && ./fixora-only-git-setup.sh"
+# Add “--push <remote-url>” inside the quotes to push after setup
 ```
 
 ### Prerequisites
