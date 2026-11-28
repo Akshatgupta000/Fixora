@@ -108,6 +108,29 @@ chmod +x fixora-only-git-setup.sh   # make sure the script is executable
 
 ### Prerequisites
 
+- Python 3.12+
+- Node.js 20+
+- PostgreSQL 16+ (or use SQLite for quick dev)
+
+### Run the project (single command)
+
+#### Linux/macOS
+
+```bash
+cd /mnt/2EF48A35F489FF79/projects/PulseGov-master/Fixora && \
+chmod +x run_all.sh && \
+./run_all.sh
+```
+
+#### Windows PowerShell
+
+```powershell
+Set-Location "C:\\path\\to\\PulseGov-master\\Fixora"
+bash -c "chmod +x run_all.sh && ./run_all.sh"
+```
+
+*The script will set up a virtual environment, install backend dependencies, run migrations, start the FastAPI backend on **http://localhost:8000**, and launch the Vite React frontend on **http://localhost:5173**.*
+
 ### One‑click setup (Linux/macOS)
 
 ```bash
@@ -125,6 +148,29 @@ bash -c "chmod +x fixora-only-git-setup.sh && ./fixora-only-git-setup.sh"
 
 
 ### Prerequisites
+
+- Python 3.12+
+- Node.js 20+
+- PostgreSQL 16+ (or use SQLite for quick dev)
+
+### Run the project (single command)
+
+#### Linux/macOS
+
+```bash
+cd /mnt/2EF48A35F489FF79/projects/PulseGov-master/Fixora && \
+chmod +x run_all.sh && \
+./run_all.sh
+```
+
+#### Windows PowerShell
+
+```powershell
+Set-Location "C:\\path\\to\\PulseGov-master\\Fixora"
+bash -c "chmod +x run_all.sh && ./run_all.sh"
+```
+
+*The script will set up a virtual environment, install backend dependencies, run migrations, start the FastAPI backend on **http://localhost:8000**, and launch the Vite React frontend on **http://localhost:5173**.*
 
 - Python 3.12+
 - Node.js 20+
