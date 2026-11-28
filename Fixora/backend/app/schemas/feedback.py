@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Any, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class UserBrief(BaseModel):
@@ -142,20 +142,26 @@ class VoteCountsOut(BaseModel):
 class FeedbackCreate(BaseModel):
     title: str = Field(..., min_length=1, max_length=255)
     body: str = Field(..., min_length=10)
-    location: Optional[str] = None
-    service: Optional[str] = None
+    location: Optional[str] = Field(None, max_length=255)
+    service: Optional[str] = Field(None, max_length=255)
     feedback_type: Literal["suggestion", "complaint", "question", "compliment", "problem", "praise"] = "suggestion"
     is_public: bool = False
-    latitude: Optional[float] = None
-    longitude: Optional[float] = None
-    address: Optional[str] = None
-    domain: Optional[str] = None
-    subdomain: Optional[str] = None
-    district: Optional[str] = None
+    latitude: Optional[float] = Field(None, ge=-90.0, le=90.0)
+    longitude: Optional[float] = Field(None, ge=-180.0, le=180.0)
+    address: Optional[str] = Field(None, max_length=255)
+    domain: Optional[str] = Field(None, max_length=120)
+    subdomain: Optional[str] = Field(None, max_length=120)
+    district: Optional[str] = Field(None, max_length=120)
     severity: Optional[Literal["low", "medium", "high", "critical"]] = "medium"
     estimated_affected_population: int = Field(default=0, ge=0)
     public_safety_concern: bool = False
     recurrence: Optional[Literal["once", "recurring_daily", "recurring_weekly", "recurring_seasonal", "continuous"]] = "once"
+
+    @model_validator(mode="after")
+    def validate_coordinates_pair(self) -> "FeedbackCreate":
+        if (self.latitude is None) != (self.longitude is None):
+            raise ValueError("Both latitude and longitude must be provided together.")
+        return self
 
 
 class FeedbackUpdate(BaseModel):
@@ -186,9 +192,9 @@ class FeedbackUpdate(BaseModel):
     estimated_affected_population: Optional[int] = Field(None, ge=0)
     public_safety_concern: Optional[bool] = None
     recurrence: Optional[Literal["once", "recurring_daily", "recurring_weekly", "recurring_seasonal", "continuous"]] = None
-    latitude: Optional[float] = None
-    longitude: Optional[float] = None
-    address: Optional[str] = None
+    latitude: Optional[float] = Field(None, ge=-90.0, le=90.0)
+    longitude: Optional[float] = Field(None, ge=-180.0, le=180.0)
+    address: Optional[str] = Field(None, max_length=255)
 
 
 class FeedbackOut(BaseModel):
@@ -209,13 +215,14 @@ class FeedbackOut(BaseModel):
     intent: Optional[str] = None
     topic_cluster: Optional[str] = None
     department_assigned: Optional[str] = None
-    latitude: Optional[float] = None
-    longitude: Optional[float] = None
-    address: Optional[str] = None
+    latitude: Optional[float] = Field(None, ge=-90.0, le=90.0)
+    longitude: Optional[float] = Field(None, ge=-180.0, le=180.0)
+    address: Optional[str] = Field(None, max_length=255)
     domain: Optional[str] = None
     subdomain: Optional[str] = None
     district: Optional[str] = None
     severity: Optional[str] = None
+    image_url: Optional[str] = None
     estimated_affected_population: int = 0
     public_safety_concern: bool = False
     recurrence: Optional[str] = None

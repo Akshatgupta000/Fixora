@@ -21,6 +21,10 @@ interface FeedbackDetail {
     title: string;
     body: string;
     location: string | null;
+    address: string | null;
+    latitude: number | null;
+    longitude: number | null;
+    image_url: string | null;
     feedback_type: string;
     status: string;
     urgency_level: string;
@@ -29,7 +33,8 @@ interface FeedbackDetail {
     tracking_code: string;
     is_public: boolean;
     created_at: string;
-    votes_count: number;
+    upvotes_count: number;
+    downvotes_count: number;
     comments_count: number;
     user: { name: string };
     comments: Comment[];
@@ -162,15 +167,29 @@ export default function FeedbackShowPage() {
                         </div>
                         <h1 className="text-xl font-bold mb-2">{fb.title}</h1>
                         <p className="text-muted-foreground text-sm whitespace-pre-line">{fb.body}</p>
-                        <div className="flex items-center gap-4 mt-3 text-xs text-muted-foreground">
+                        <div className="flex flex-wrap items-center gap-4 mt-3 text-xs text-muted-foreground">
                             <span>by {fb.user?.name ?? 'Anonymous'}</span>
-                            {fb.location && <span>📍 {fb.location}</span>}
+                            {(fb.location || fb.address) && <span>📍 {fb.address || fb.location}</span>}
+                            {fb.latitude != null && fb.longitude != null && (
+                                <span className="font-mono">
+                                    ({fb.latitude.toFixed(4)}, {fb.longitude.toFixed(4)})
+                                </span>
+                            )}
                             {fb.department_assigned && <span>🏛 {fb.department_assigned}</span>}
                             <span>{formatDateTime(fb.created_at)}</span>
                         </div>
                         <div className="text-xs text-muted-foreground mt-1 font-mono">
                             Tracking: #{fb.tracking_code}
                         </div>
+                        {fb.image_url && (
+                            <div className="mt-4">
+                                <img
+                                    src={fb.image_url}
+                                    alt={`Photo for ${fb.title}`}
+                                    className="max-h-80 w-auto rounded-lg border object-contain bg-muted/30"
+                                />
+                            </div>
+                        )}
                     </div>
 
                     {/* Vote buttons */}
@@ -180,7 +199,7 @@ export default function FeedbackShowPage() {
                             className="flex flex-col items-center gap-1 p-3 rounded-xl border hover:bg-green-50 hover:border-green-300 transition-colors"
                         >
                             <ThumbsUp className="h-5 w-5 text-green-600" />
-                            <span className="text-sm font-bold">{fb.votes_count}</span>
+                            <span className="text-sm font-bold">{fb.upvotes_count ?? 0}</span>
                         </button>
                         <button
                             onClick={() => handleVote('downvote')}

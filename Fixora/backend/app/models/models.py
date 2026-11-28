@@ -64,6 +64,7 @@ class Feedback(Base):
     latitude: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     longitude: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     address: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    image_url: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
     # JanSamadhan civic intelligence fields
     domain: Mapped[Optional[str]] = mapped_column(String(120), nullable=True, index=True)
     subdomain: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)

@@ -51,6 +51,13 @@ class Settings(BaseSettings):
 
     # File storage
     UPLOAD_DIR: str = "uploads"
+    UPLOAD_BASE_URL: str = "/uploads"
+    MAX_IMAGE_UPLOAD_BYTES: int = 5 * 1024 * 1024  # 5 MB
+
+    # Geocoding (configurable provider; defaults to OpenStreetMap Nominatim)
+    GEOCODING_PROVIDER: str = "nominatim"
+    NOMINATIM_BASE_URL: str = "https://nominatim.openstreetmap.org"
+    GEOCODING_USER_AGENT: str = "FixoraCivicPlatform/1.0"
 
     @property
     def cors_origins_list(self) -> List[str]:
