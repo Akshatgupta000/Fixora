@@ -44,5 +44,6 @@ screenshots/
 # Misc documentation that is generated
 MIGRATION_REPORT.md
 
-# SQLite DB generated locally
-backend/fixora.db
+# Uploaded user files (machine-local; use cloud storage for shared access)
+uploads/
+backend/uploads/

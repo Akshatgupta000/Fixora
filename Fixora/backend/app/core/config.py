@@ -1,11 +1,16 @@
 from functools import lru_cache
+from pathlib import Path
 from typing import List
+
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_BACKEND_DIR = Path(__file__).resolve().parents[2]
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=(str(_BACKEND_DIR / ".env"), ".env"),
         env_file_encoding="utf-8",
         extra="ignore",
     )
@@ -58,6 +63,23 @@ class Settings(BaseSettings):
     GEOCODING_PROVIDER: str = "nominatim"
     NOMINATIM_BASE_URL: str = "https://nominatim.openstreetmap.org"
     GEOCODING_USER_AGENT: str = "FixoraCivicPlatform/1.0"
+
+    @field_validator("DATABASE_URL")
+    @classmethod
+    def normalize_database_url(cls, value: str) -> str:
+        url = (value or "").strip()
+        if not url:
+            raise ValueError("DATABASE_URL must be configured in backend/.env")
+        if url.startswith("psql "):
+            raise ValueError(
+                "DATABASE_URL appears to be a psql CLI command. "
+                "Please use a PostgreSQL connection URI: postgresql+psycopg://USER:PASSWORD@HOST:PORT/DBNAME?sslmode=require"
+            )
+        if url.startswith("postgres://"):
+            return "postgresql+psycopg://" + url[len("postgres://"):]
+        if url.startswith("postgresql://"):
+            return "postgresql+psycopg://" + url[len("postgresql://"):]
+        return url
 
     @property
     def cors_origins_list(self) -> List[str]:

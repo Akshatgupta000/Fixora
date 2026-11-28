@@ -42,13 +42,26 @@ if [ ! -f "$ENV_FILE" ]; then
   echo "Creating minimal backend/.env file…"
   SECRET_KEY="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
   cat > "$ENV_FILE" <<EOF
-# Minimal environment for local development
+# -------------------------------------------------------
+# Fixora backend – local development defaults
+# -------------------------------------------------------
+# IMPORTANT: Replace DATABASE_URL with your shared PostgreSQL URI
+# before running migrations or working with teammates.
+# Format: postgresql+psycopg://USER:PASSWORD@HOST:5432/DB?sslmode=require
+#
+# Leave as sqlite:///./fixora.db ONLY for solo offline development.
+# -------------------------------------------------------
 SECRET_KEY=$SECRET_KEY
 DATABASE_URL=sqlite:///./fixora.db
 AUTH_DISABLED=False
 CORS_ORIGINS=http://localhost:5174,http://localhost:5173,http://localhost:3000,http://127.0.0.1:5174,http://127.0.0.1:5173
 AI_PROVIDER=mock
 EOF
+  echo ""
+  echo "⚠️  A default backend/.env was created with SQLite."
+  echo "   For shared team access, update DATABASE_URL in backend/.env"
+  echo "   to your hosted PostgreSQL URI before running migrations."
+  echo ""
 fi
 
 # ---------- 4. migrations ----------

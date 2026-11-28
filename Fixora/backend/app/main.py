@@ -1,12 +1,15 @@
 import time
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy import text
+from sqlalchemy.orm import Session
 
 from app.api.v1.router import api_router
 from app.core.config import get_settings
 from app.core.logging import logger
+from app.database.session import get_db
 from app.services.storage_service import get_upload_root
 
 settings = get_settings()
@@ -47,8 +50,17 @@ async def global_exception_handler(request: Request, exc: Exception):
 
 
 @app.get("/health", tags=["Health"])
-def health_check() -> dict[str, str]:
-    return {"status": "ok", "app": settings.APP_NAME}
+def health_check(db: Session = Depends(get_db)) -> dict[str, str]:
+    """DB-aware health check — returns 503 if the database is unreachable."""
+    try:
+        db.execute(text("SELECT 1"))
+        return {"status": "ok", "app": settings.APP_NAME, "database": "connected"}
+    except Exception as exc:
+        logger.error("Health check – database unreachable: %s", exc)
+        raise HTTPException(
+            status_code=503,
+            detail={"status": "error", "app": settings.APP_NAME, "database": "unreachable"},
+        )
 
 
 app.include_router(api_router, prefix=settings.API_V1_PREFIX)
