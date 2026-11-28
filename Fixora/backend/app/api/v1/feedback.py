@@ -8,9 +8,11 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, R
 from fastapi.encoders import jsonable_encoder
 from pydantic import ValidationError
 from sqlalchemy import asc, desc, func, or_
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, joinedload
 
 from app.api.deps import OFFICER_ROLES, get_current_user, get_optional_user, require_admin, require_officer_or_admin
+from app.core.logging import logger
 from app.database.session import get_db
 from app.models.models import Feedback, FeedbackComment, FeedbackStatus, FeedbackVote, User
 from app.schemas.feedback import (
@@ -67,7 +69,7 @@ def _serialize_feedback(fb: Feedback, include_details: bool = False) -> Feedback
         location=fb.location,
         tracking_code=fb.tracking_code,
         service=fb.service,
-        is_public=fb.is_public,
+        is_public=bool(fb.is_public),
         sentiment=fb.sentiment,
         status=fb.status,
         feedback_type=fb.feedback_type,
@@ -123,12 +125,7 @@ def list_feedback(
     db: Session = Depends(get_db),
     current_user: Optional[User] = Depends(get_optional_user),
 ) -> PaginatedFeedbackResponse:
-    query = db.query(Feedback).options(
-        joinedload(Feedback.user),
-        joinedload(Feedback.comments),
-        joinedload(Feedback.votes),
-        joinedload(Feedback.ai_analysis),
-    )
+    query = db.query(Feedback)
 
     if mine and current_user:
         query = query.filter(Feedback.user_id == current_user.id)
@@ -161,7 +158,17 @@ def list_feedback(
     else:
         query = query.order_by(desc(Feedback.created_at))
 
-    items = query.offset((page - 1) * per_page).limit(per_page).all()
+    items = (
+        query.options(
+            joinedload(Feedback.user),
+            joinedload(Feedback.comments),
+            joinedload(Feedback.votes),
+            joinedload(Feedback.ai_analysis),
+        )
+        .offset((page - 1) * per_page)
+        .limit(per_page)
+        .all()
+    )
     last_page = max(1, math.ceil(total / per_page))
 
     return PaginatedFeedbackResponse(
@@ -239,9 +246,7 @@ async def create_feedback(
             raise HTTPException(status_code=422, detail=jsonable_encoder(exc.errors()))
 
         image_field = form.get("image")
-        if isinstance(image_field, UploadFile) or (
-            image_field is not None and hasattr(image_field, "read") and getattr(image_field, "filename", "")
-        ):
+        if image_field is not None and hasattr(image_field, "read") and getattr(image_field, "filename", ""):
             image_url = await save_feedback_image(image_field)  # type: ignore[arg-type]
     else:
         try:
@@ -280,11 +285,19 @@ async def create_feedback(
         public_safety_concern=payload.public_safety_concern,
         recurrence=payload.recurrence or "once",
     )
-    db.add(fb)
-    db.flush()
-    upsert_priority_assessment(db, fb)
-    db.commit()
-    db.refresh(fb)
+    try:
+        db.add(fb)
+        db.flush()
+        upsert_priority_assessment(db, fb)
+        db.commit()
+        db.refresh(fb)
+    except SQLAlchemyError as exc:
+        db.rollback()
+        logger.exception("Database error while creating feedback for user_id=%s: %s", current_user.id, exc)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to save feedback due to a database error.",
+        )
 
     background_tasks.add_task(run_feedback_analysis_sync, fb.id, False)
     return _serialize_feedback(fb, include_details=True)

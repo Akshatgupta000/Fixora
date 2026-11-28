@@ -82,6 +82,20 @@ try {
 $BackendOutLog = Join-Path $ProjectRoot "backend.log"
 $BackendErrLog = Join-Path $ProjectRoot "backend.err.log"
 
+$existingListeners = Get-NetTCPConnection -LocalPort 8000 -State Listen -ErrorAction SilentlyContinue
+if ($existingListeners) {
+    foreach ($conn in $existingListeners) {
+        $ownerProc = Get-Process -Id $conn.OwningProcess -ErrorAction SilentlyContinue
+        if ($ownerProc -and $ownerProc.ProcessName -match "^python") {
+            Write-Host "Stopping existing backend process (PID $($ownerProc.Id)) on port 8000..." -ForegroundColor Yellow
+            Stop-Process -Id $ownerProc.Id -Force -ErrorAction SilentlyContinue
+        } elseif ($ownerProc) {
+            throw "Port 8000 is already in use by $($ownerProc.ProcessName) (PID $($ownerProc.Id)). Stop it and re-run .\run_all.ps1."
+        }
+    }
+    Start-Sleep -Seconds 1
+}
+
 Write-Host "Starting FastAPI backend on http://localhost:8000 ..." -ForegroundColor Cyan
 $backendProc = Start-Process -FilePath $VenvPython `
     -ArgumentList "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000" `
@@ -91,10 +105,30 @@ $backendProc = Start-Process -FilePath $VenvPython `
     -NoNewWindow `
     -PassThru
 
-Start-Sleep -Seconds 2
-if ($backendProc.HasExited) {
-    Write-Host "Backend exited unexpectedly. Check $BackendErrLog for details." -ForegroundColor Red
+$backendReady = $false
+for ($i = 0; $i -lt 20; $i++) {
+    Start-Sleep -Seconds 1
+    if ($backendProc.HasExited) {
+        Write-Host "Backend exited unexpectedly. Check $BackendErrLog for details." -ForegroundColor Red
+        if (Test-Path $BackendErrLog) { Get-Content $BackendErrLog -Tail 30 }
+        if (Test-Path $BackendOutLog) { Get-Content $BackendOutLog -Tail 20 }
+        exit 1
+    }
+    try {
+        $health = Invoke-RestMethod -Uri "http://127.0.0.1:8000/health" -TimeoutSec 2
+        if ($health.status -eq "ok") {
+            $backendReady = $true
+            break
+        }
+    } catch {
+        # Still starting up
+    }
+}
+
+if (-not $backendReady) {
+    Write-Host "Backend did not pass /health within 20s. Check $BackendErrLog and $BackendOutLog." -ForegroundColor Red
     if (Test-Path $BackendErrLog) { Get-Content $BackendErrLog -Tail 30 }
+    if (-not $backendProc.HasExited) { Stop-Process -Id $backendProc.Id -Force -ErrorAction SilentlyContinue }
     exit 1
 }
 Write-Host "Backend running (PID $($backendProc.Id)) -> http://localhost:8000 (API docs: http://localhost:8000/api/docs)" -ForegroundColor Green

@@ -4,7 +4,7 @@ from typing import Any
 
 from app.core.config import get_settings
 from app.core.logging import logger
-from app.integrations.ai.base import AIAnalysisResult, AIProvider, ChatAIResult
+from app.integrations.ai.base import AIAnalysisResult, AIProvider, ChatAIResult, parse_ai_json_dict
 from app.integrations.ai.mock_provider import MockAIProvider
 
 
@@ -40,16 +40,21 @@ class GeminiProvider(AIProvider):
                     contents=prompt,
                     config={"response_mime_type": "application/json", "temperature": 0.2},
                 )
-                data = json.loads(response.text or "{}")
+                data = parse_ai_json_dict(response.text or "{}")
+                raw_tags = data.get("tags", [])
+                tags = [str(t) for t in raw_tags] if isinstance(raw_tags, list) else []
                 return AIAnalysisResult(
                     sentiment=str(data.get("sentiment", "neutral")).lower(),
                     urgency_level=str(data.get("urgency_level", "medium")).lower(),
                     feedback_type=str(data.get("feedback_type", "suggestion")).lower(),
-                    tags=list(data.get("tags", [])),
+                    tags=tags,
                     department=str(data.get("department", "General Services")),
+                    domain=str(data.get("department", "General Services")),
                     summary=str(data.get("summary", body[:140])),
                     is_spam=bool(data.get("is_spam", False)),
                     is_toxic=bool(data.get("is_toxic", False)),
+                    is_fallback=False,
+                    model_version=self.settings.GEMINI_MODEL,
                 )
             except Exception as exc:
                 logger.warning("Gemini analyze_feedback failed (attempt %d): %s", attempt + 1, exc)
@@ -100,7 +105,7 @@ class GeminiProvider(AIProvider):
                 contents=prompt,
                 config={"response_mime_type": "application/json", "temperature": 0.3},
             )
-            data = json.loads(response.text or "{}")
+            data = parse_ai_json_dict(response.text or "{}")
             if "prioritized_topics" in data and "ai_recommendations" in data:
                 return data
         except Exception as exc:

@@ -86,14 +86,22 @@ async def save_feedback_image(upload: UploadFile) -> str:
     safe_ext = EXTENSION_BY_MIME[detected_mime]
     upload_root = get_upload_root()
     feedback_dir = (upload_root / "feedback").resolve()
-    feedback_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        feedback_dir.mkdir(parents=True, exist_ok=True)
 
-    target_name = f"{uuid4().hex}{safe_ext}"
-    target_path = (feedback_dir / target_name).resolve()
-    if not target_path.is_relative_to(feedback_dir):
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid upload path.")
+        target_name = f"{uuid4().hex}{safe_ext}"
+        target_path = (feedback_dir / target_name).resolve()
+        if not target_path.is_relative_to(feedback_dir):
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid upload path.")
 
-    target_path.write_bytes(data)
+        target_path.write_bytes(data)
+    except HTTPException:
+        raise
+    except OSError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to store uploaded image on server.",
+        ) from exc
 
     base_url = settings.UPLOAD_BASE_URL.rstrip("/")
     return f"{base_url}/feedback/{target_name}"

@@ -6,7 +6,7 @@ from app.api.deps import get_current_user
 from app.database.session import get_db
 from app.models.models import Feedback, User
 from app.schemas.feedback import MapFeedbackOut
-from app.services.geocoding_service import reverse_geocode_india, search_india_locations
+from app.services.geocoding_service import reverse_geocode_fallback, reverse_geocode_india, search_india_locations
 
 router = APIRouter(prefix="/map", tags=["Map"])
 
@@ -29,6 +29,7 @@ def get_map_feedback(
             title=fb.title,
             body=fb.body,
             location=fb.location or fb.address,
+            feedback_type=fb.feedback_type,
             latitude=float(fb.latitude),  # type: ignore[arg-type]
             longitude=float(fb.longitude),  # type: ignore[arg-type]
             sentiment=fb.sentiment,
@@ -71,10 +72,10 @@ async def reverse_geocode(
     try:
         result = await reverse_geocode_india(lat, lon)
         if not result:
-            raise HTTPException(status_code=404, detail="No address found for these coordinates.")
+            return reverse_geocode_fallback(lat, lon)
         return result
     except HTTPException:
         raise
     except Exception:
-        raise HTTPException(status_code=502, detail="Reverse geocoding service is temporarily unavailable.")
+        return reverse_geocode_fallback(lat, lon)
 

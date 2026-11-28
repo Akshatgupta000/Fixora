@@ -30,6 +30,24 @@ def is_within_india(latitude: float, longitude: float) -> bool:
     )
 
 
+def reverse_geocode_fallback(latitude: float, longitude: float) -> dict[str, Any]:
+    """Return a clean coordinate-based fallback when external reverse geocoding is unavailable."""
+    lat_r = round(latitude, 5)
+    lon_r = round(longitude, 5)
+    in_india = is_within_india(latitude, longitude)
+    return {
+        "display_name": f"{lat_r:.4f}, {lon_r:.4f}",
+        "latitude": latitude,
+        "longitude": longitude,
+        "city": None,
+        "state": None,
+        "district": None,
+        "country_code": "in" if in_india else "",
+        "in_india": in_india,
+        "is_fallback": True,
+    }
+
+
 async def search_india_locations(query: str, limit: int = 6) -> list[dict[str, Any]]:
     """Search places in India using the configured geocoding provider."""
     cleaned = query.strip()
@@ -94,7 +112,7 @@ async def reverse_geocode_india(latitude: float, longitude: float) -> Optional[d
     """Reverse-geocode coordinates into a readable address."""
     settings = get_settings()
     if settings.GEOCODING_PROVIDER.lower().strip() != "nominatim":
-        return None
+        return reverse_geocode_fallback(latitude, longitude)
 
     lat_r = round(latitude, 5)
     lon_r = round(longitude, 5)
@@ -119,11 +137,11 @@ async def reverse_geocode_india(latitude: float, longitude: float) -> Optional[d
             resp.raise_for_status()
             row = resp.json()
     except Exception as exc:
-        logger.warning("Reverse geocoding failed for (%s, %s): %s", lat_r, lon_r, exc)
-        raise
+        logger.warning("Reverse geocoding failed for (%s, %s), using coordinate fallback: %s", lat_r, lon_r, exc)
+        return reverse_geocode_fallback(latitude, longitude)
 
     if not row or "error" in row:
-        return None
+        return reverse_geocode_fallback(latitude, longitude)
 
     addr = row.get("address") or {}
     result = {

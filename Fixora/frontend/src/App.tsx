@@ -14,6 +14,11 @@ import FeedbackShowPage from '@/pages/Feedback/Show';
 import AnalyticsPage from '@/pages/Analytics';
 import ChatPage from '@/pages/Chat';
 import MapPage from '@/pages/Map';
+import ClustersPage from '@/pages/Clusters';
+import ChallengesPage from '@/pages/Challenges';
+import UniversitiesPage from '@/pages/Universities';
+import ProjectsPage from '@/pages/Projects';
+import NotificationsPage from '@/pages/Notifications';
 import ProfilePage from '@/pages/settings/Profile';
 import PasswordPage from '@/pages/settings/Password';
 
@@ -83,9 +88,14 @@ export default function App() {
                     <Route path="/dashboard" element={<DashboardPage />} />
                     <Route path="/feedback" element={<FeedbackPage />} />
                     <Route path="/feedback/:id" element={<FeedbackShowPage />} />
+                    <Route path="/clusters" element={<ClustersPage />} />
+                    <Route path="/challenges" element={<ChallengesPage />} />
+                    <Route path="/universities" element={<UniversitiesPage />} />
+                    <Route path="/projects" element={<ProjectsPage />} />
                     <Route path="/analytics" element={<AnalyticsPage />} />
-                    <Route path="/chat" element={<ChatPage />} />
                     <Route path="/map" element={<MapPage />} />
+                    <Route path="/chat" element={<ChatPage />} />
+                    <Route path="/notifications" element={<NotificationsPage />} />
                     <Route path="/settings/profile" element={<ProfilePage />} />
                     <Route path="/settings/password" element={<PasswordPage />} />
                 </Route>

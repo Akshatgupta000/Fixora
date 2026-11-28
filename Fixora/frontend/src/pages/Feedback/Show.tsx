@@ -276,13 +276,17 @@ export default function FeedbackShowPage() {
                                 <button
                                     onClick={async () => {
                                         if (!overrideReason.trim()) { toast.error('Reason required'); return; }
-                                        await api.post(`/api/v1/feedback/${fb.id}/priority/override`, {
-                                            final_priority: overridePriority,
-                                            reason: overrideReason,
-                                        });
-                                        toast.success('Priority overridden and logged');
-                                        setOverrideReason('');
-                                        fetchFeedback();
+                                        try {
+                                            await api.post(`/api/v1/feedback/${fb.id}/priority/override`, {
+                                                final_priority: overridePriority,
+                                                reason: overrideReason,
+                                            });
+                                            toast.success('Priority overridden and logged');
+                                            setOverrideReason('');
+                                            fetchFeedback();
+                                        } catch (err: any) {
+                                            toast.error(err.response?.data?.detail ?? 'Failed to override priority.');
+                                        }
                                     }}
                                     className="bg-primary text-primary-foreground px-3 py-1 rounded text-xs font-medium"
                                 >
@@ -313,14 +317,18 @@ export default function FeedbackShowPage() {
                                 <button
                                     onClick={async () => {
                                         if (statusComment.trim().length < 3) { toast.error('Comment min 3 chars'); return; }
-                                        await api.post('/api/v1/feedback/status', {
-                                            feedback_id: fb.id,
-                                            status: nextStatus,
-                                            comment: statusComment,
-                                        });
-                                        toast.success('Status updated');
-                                        setStatusComment('');
-                                        fetchFeedback();
+                                        try {
+                                            await api.post('/api/v1/feedback/status', {
+                                                feedback_id: fb.id,
+                                                status: nextStatus,
+                                                comment: statusComment,
+                                            });
+                                            toast.success('Status updated');
+                                            setStatusComment('');
+                                            fetchFeedback();
+                                        } catch (err: any) {
+                                            toast.error(err.response?.data?.detail ?? 'Failed to update status.');
+                                        }
                                     }}
                                     className="bg-emerald-600 text-white px-3 py-1 rounded text-xs font-medium"
                                 >

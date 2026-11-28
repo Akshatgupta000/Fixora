@@ -29,14 +29,22 @@ export default function NotificationsPage() {
     }, [isOfficer]);
 
     const markRead = async (id: number) => {
-        await api.post(`/api/v1/notifications/${id}/read`);
-        loadData();
+        try {
+            await api.post(`/api/v1/notifications/${id}/read`);
+            loadData();
+        } catch {
+            toast.error('Failed to mark notification as read.');
+        }
     };
 
     const markAllRead = async () => {
-        await api.post('/api/v1/notifications/read-all');
-        toast.success('All notifications marked read');
-        loadData();
+        try {
+            await api.post('/api/v1/notifications/read-all');
+            toast.success('All notifications marked read');
+            loadData();
+        } catch {
+            toast.error('Failed to mark all notifications as read.');
+        }
     };
 
     return (

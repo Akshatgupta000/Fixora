@@ -257,6 +257,7 @@ class MapFeedbackOut(BaseModel):
     title: str
     body: str
     location: Optional[str] = None
+    feedback_type: Optional[str] = None
     latitude: float
     longitude: float
     sentiment: Optional[str] = None

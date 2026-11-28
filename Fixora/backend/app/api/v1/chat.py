@@ -5,6 +5,7 @@ from sqlalchemy import desc
 from sqlalchemy.orm import Session, joinedload
 
 from app.api.deps import get_current_user
+from app.core.logging import logger
 from app.database.session import get_db
 from app.models.models import Conversation, User
 from app.schemas.chat import ConversationOut, MessageOut, SendMessageRequest, SendMessageResponse
@@ -79,7 +80,17 @@ def send_message(
         raise HTTPException(status_code=403, detail="Unauthorized")
 
     service = ChatService()
-    result = service.process_message(db, conv, payload.message)
+    try:
+        result = service.process_message(db, conv, payload.message)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        db.rollback()
+        logger.exception("Failed to process chat message for conversation_id=%s: %s", conversation_id, exc)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Unable to process your message right now. Please try again.",
+        )
     return SendMessageResponse(
         success=True,
         user_message=MessageOut.model_validate(result["user_message"]),

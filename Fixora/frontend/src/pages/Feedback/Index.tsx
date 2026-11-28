@@ -43,6 +43,7 @@ export default function FeedbackPage() {
             setMeta(data.meta);
         } catch (err) {
             console.error(err);
+            toast.error('Failed to load feedback reports.');
         } finally {
             setLoading(false);
         }

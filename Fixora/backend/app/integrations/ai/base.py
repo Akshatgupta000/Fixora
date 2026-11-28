@@ -1,7 +1,24 @@
 from abc import ABC, abstractmethod
+import json
 from typing import Any, Optional
 
 from pydantic import BaseModel, Field
+
+
+def parse_ai_json_dict(raw_text: str) -> dict[str, Any]:
+    """Parse an LLM JSON response safely, stripping optional markdown code fences."""
+    cleaned = (raw_text or "").strip()
+    if cleaned.startswith("```"):
+        lines = cleaned.splitlines()
+        if len(lines) >= 2 and lines[0].startswith("```"):
+            lines = lines[1:]
+        if lines and lines[-1].strip() == "```":
+            lines = lines[:-1]
+        cleaned = "\n".join(lines).strip()
+    if not cleaned:
+        return {}
+    parsed = json.loads(cleaned)
+    return parsed if isinstance(parsed, dict) else {}
 
 
 class AIAnalysisResult(BaseModel):

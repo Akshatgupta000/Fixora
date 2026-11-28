@@ -159,21 +159,26 @@ export default function ReportProblemForm({ onSuccess, onCancel }: ReportProblem
                 formData.append('image', imageFile);
             }
 
-            const { data } = await api.post<FeedbackItem>('/api/v1/feedback', formData, {
-                headers: { 'Content-Type': 'multipart/form-data' },
-            });
+            const { data } = await api.post<FeedbackItem>('/api/v1/feedback', formData);
 
             setCreatedReport(data);
             toast.success('Your report has been submitted successfully.');
             resetForm();
             onSuccess(data);
         } catch (err: unknown) {
-            const axiosErr = err as { response?: { data?: { detail?: unknown } } };
+            const axiosErr = err as { response?: { status?: number; data?: { detail?: unknown } } };
             const detail = axiosErr.response?.data?.detail;
-            const message =
-                typeof detail === 'string'
-                    ? detail
-                    : 'Unable to submit your report right now. Please check your inputs and try again.';
+            let message = 'Unable to submit your report right now. Please check your inputs and try again.';
+            if (typeof detail === 'string' && detail.trim()) {
+                message = detail;
+            } else if (Array.isArray(detail) && detail.length > 0) {
+                const msgs = detail
+                    .map((item) => (item && typeof item === 'object' && 'msg' in item ? String((item as { msg: unknown }).msg) : ''))
+                    .filter(Boolean);
+                if (msgs.length > 0) {
+                    message = msgs.join('; ');
+                }
+            }
             setSubmitError(message);
             toast.error(message);
         } finally {
