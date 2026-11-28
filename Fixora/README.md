@@ -94,7 +94,7 @@ fixora/
 #### Windows (PowerShell)
 
 ```powershell
-.\run_all.ps1
+`.\run_all.ps1`
 ```
 
 > If PowerShell blocks script execution, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once and retry. Pass `-ReinstallDeps` to force reinstalling backend packages.
