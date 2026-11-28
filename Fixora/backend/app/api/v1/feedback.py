@@ -4,8 +4,10 @@ import string
 from datetime import datetime, timezone
 from typing import Optional
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
-from sqlalchemy import asc, desc, func
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, UploadFile, status
+from fastapi.encoders import jsonable_encoder
+from pydantic import ValidationError
+from sqlalchemy import asc, desc, func, or_
 from sqlalchemy.orm import Session, joinedload
 
 from app.api.deps import OFFICER_ROLES, get_current_user, get_optional_user, require_admin, require_officer_or_admin
@@ -27,6 +29,7 @@ from app.schemas.feedback import (
 from app.services.ai_service import find_similar_feedback
 from app.services.audit_service import create_notification, record_audit_event
 from app.services.priority_service import override_priority, upsert_priority_assessment
+from app.services.storage_service import save_feedback_image
 from app.tasks.background import run_feedback_analysis_sync
 
 router = APIRouter(prefix="/feedback", tags=["Feedback"])
@@ -75,6 +78,7 @@ def _serialize_feedback(fb: Feedback, include_details: bool = False) -> Feedback
         latitude=fb.latitude,
         longitude=fb.longitude,
         address=fb.address,
+        image_url=fb.image_url,
         domain=fb.domain,
         subdomain=fb.subdomain,
         district=fb.district,
@@ -113,6 +117,7 @@ def list_feedback(
     status_filter: Optional[str] = Query(None, alias="status"),
     urgency_level: Optional[str] = None,
     department: Optional[str] = None,
+    search: Optional[str] = None,
     sort: str = "latest",
     mine: bool = False,
     db: Session = Depends(get_db),
@@ -138,6 +143,17 @@ def list_feedback(
         query = query.filter(Feedback.urgency_level == urgency_level)
     if department:
         query = query.filter(Feedback.department_assigned == department)
+    if search and search.strip():
+        like = f"%{search.strip()}%"
+        query = query.filter(
+            or_(
+                Feedback.title.ilike(like),
+                Feedback.body.ilike(like),
+                Feedback.location.ilike(like),
+                Feedback.address.ilike(like),
+                Feedback.tracking_code.ilike(like),
+            )
+        )
 
     total = query.count()
     if sort == "oldest":
@@ -159,13 +175,89 @@ def list_feedback(
     )
 
 
+def _parse_optional_float(val: object) -> Optional[float]:
+    if val is None or val == "":
+        return None
+    try:
+        return float(val)  # type: ignore[arg-type]
+    except (ValueError, TypeError):
+        raise HTTPException(status_code=422, detail="Coordinates must be valid numbers.")
+
+
+def _parse_bool(val: object, default: bool = False) -> bool:
+    if val is None or val == "":
+        return default
+    if isinstance(val, bool):
+        return val
+    return str(val).strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _parse_optional_int(val: object, default: int = 0) -> int:
+    if val is None or val == "":
+        return default
+    try:
+        return int(val)  # type: ignore[arg-type]
+    except (ValueError, TypeError):
+        raise HTTPException(status_code=422, detail="Numeric field must be an integer.")
+
+
 @router.post("", response_model=FeedbackOut, status_code=status.HTTP_201_CREATED)
-def create_feedback(
-    payload: FeedbackCreate,
+async def create_feedback(
+    request: Request,
     background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> FeedbackOut:
+    content_type = request.headers.get("content-type", "").lower()
+    image_url: Optional[str] = None
+
+    if "multipart/form-data" in content_type or "application/x-www-form-urlencoded" in content_type:
+        form = await request.form()
+        raw_address = str(form.get("address") or "").strip() or None
+        raw_location = str(form.get("location") or "").strip() or None
+        raw_data = {
+            "title": str(form.get("title") or "").strip(),
+            "body": str(form.get("body") or "").strip(),
+            "location": raw_location[:255] if raw_location else None,
+            "service": str(form.get("service") or "").strip() or None,
+            "feedback_type": str(form.get("feedback_type") or "suggestion").strip(),
+            "is_public": _parse_bool(form.get("is_public"), default=False),
+            "latitude": _parse_optional_float(form.get("latitude")),
+            "longitude": _parse_optional_float(form.get("longitude")),
+            "address": raw_address[:255] if raw_address else None,
+            "domain": str(form.get("domain") or "").strip() or None,
+            "subdomain": str(form.get("subdomain") or "").strip() or None,
+            "district": str(form.get("district") or "").strip() or None,
+            "severity": str(form.get("severity") or "medium").strip(),
+            "estimated_affected_population": _parse_optional_int(form.get("estimated_affected_population"), default=0),
+            "public_safety_concern": _parse_bool(form.get("public_safety_concern"), default=False),
+            "recurrence": str(form.get("recurrence") or "once").strip(),
+        }
+        try:
+            payload = FeedbackCreate.model_validate(raw_data)
+        except ValidationError as exc:
+            raise HTTPException(status_code=422, detail=jsonable_encoder(exc.errors()))
+
+        image_field = form.get("image")
+        if isinstance(image_field, UploadFile) or (
+            image_field is not None and hasattr(image_field, "read") and getattr(image_field, "filename", "")
+        ):
+            image_url = await save_feedback_image(image_field)  # type: ignore[arg-type]
+    else:
+        try:
+            body_json = await request.json()
+        except Exception:
+            raise HTTPException(status_code=400, detail="Invalid JSON request body.")
+        if isinstance(body_json, dict):
+            if body_json.get("address"):
+                body_json["address"] = str(body_json["address"])[:255]
+            if body_json.get("location"):
+                body_json["location"] = str(body_json["location"])[:255]
+        try:
+            payload = FeedbackCreate.model_validate(body_json)
+        except ValidationError as exc:
+            raise HTTPException(status_code=422, detail=jsonable_encoder(exc.errors()))
+
     fb = Feedback(
         user_id=current_user.id,
         title=payload.title,
@@ -179,6 +271,7 @@ def create_feedback(
         latitude=payload.latitude,
         longitude=payload.longitude,
         address=payload.address,
+        image_url=image_url,
         domain=payload.domain,
         subdomain=payload.subdomain,
         district=payload.district or payload.location,

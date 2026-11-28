@@ -2,10 +2,12 @@ import time
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.api.v1.router import api_router
 from app.core.config import get_settings
 from app.core.logging import logger
+from app.services.storage_service import get_upload_root
 
 settings = get_settings()
 
@@ -50,4 +52,5 @@ def health_check() -> dict[str, str]:
 
 
 app.include_router(api_router, prefix=settings.API_V1_PREFIX)
+app.mount(settings.UPLOAD_BASE_URL, StaticFiles(directory=str(get_upload_root())), name="uploads")
 

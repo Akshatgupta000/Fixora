@@ -24,6 +24,7 @@ interface MapFeedback {
     status: string;
     urgency_level: string;
     location: string | null;
+    image_url?: string | null;
     created_at: string;
     user: { name: string };
 }
@@ -55,8 +56,10 @@ export default function MapPage() {
             </div>
             <div className="flex-1">
                 <MapContainer
-                    center={[42.3833, 20.4333]}
-                    zoom={12}
+                    center={[22.5937, 78.9629]}
+                    zoom={5}
+                    minZoom={4}
+                    maxBounds={[[5.5, 67.5], [38.0, 98.0]]}
                     style={{ height: '100%', width: '100%' }}
                 >
                     <TileLayer
@@ -66,8 +69,15 @@ export default function MapPage() {
                     {points.map((pt) => (
                         <Marker key={pt.id} position={[pt.latitude, pt.longitude]}>
                             <Popup>
-                                <div className="max-w-xs">
-                                    <p className="font-semibold text-sm mb-1">{pt.title}</p>
+                                <div className="max-w-xs space-y-1.5">
+                                    {pt.image_url && (
+                                        <img
+                                            src={pt.image_url}
+                                            alt={pt.title}
+                                            className="w-full h-28 object-cover rounded border"
+                                        />
+                                    )}
+                                    <p className="font-semibold text-sm">{pt.title}</p>
                                     <p className="text-xs text-gray-600 mb-2 line-clamp-2">{pt.body}</p>
                                     <div className="flex gap-2 flex-wrap text-xs">
                                         <span className="bg-blue-100 text-blue-700 px-1.5 py-0.5 rounded">{pt.feedback_type}</span>
