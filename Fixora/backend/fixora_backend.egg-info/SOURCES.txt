@@ -37,9 +37,11 @@ app/services/audit_service.py
 app/services/cache_service.py
 app/services/chat_service.py
 app/services/clustering_service.py
+app/services/geocoding_service.py
 app/services/lifecycle_service.py
 app/services/matching_service.py
 app/services/priority_service.py
+app/services/storage_service.py
 app/services/token_service.py
 app/tasks/background.py
 app/tasks/celery_app.py
@@ -49,4 +51,5 @@ fixora_backend.egg-info/dependency_links.txt
 fixora_backend.egg-info/requires.txt
 fixora_backend.egg-info/top_level.txt
 tests/test_api.py
+tests/test_feedback_upload_and_map.py
 tests/test_jansamadhan.py
