@@ -69,7 +69,9 @@ export default function DashboardPage() {
         <div className="p-8 space-y-6">
             <div>
                 <h1 className="text-2xl font-bold">Dashboard</h1>
-                <p className="text-muted-foreground text-sm">Welcome back, {user?.name}!</p>
+                <p className="text-muted-foreground text-sm">
+                    {user?.name ? `Welcome back, ${user.name}!` : 'Welcome.'}
+                </p>
             </div>
 
             {/* Stats grid */}

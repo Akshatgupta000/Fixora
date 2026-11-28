@@ -1,4 +1,4 @@
-import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
+import { Outlet, Link, useLocation } from 'react-router-dom';
 import { useAuthStore } from '@/store/auth';
 import { cn } from '@/lib/utils';
 import {
@@ -8,7 +8,6 @@ import {
     Map,
     Bot,
     Settings,
-    LogOut,
     ChevronRight,
     Layers,
     Trophy,
@@ -35,18 +34,9 @@ const settingsItems = [
 ];
 
 export default function AppLayout() {
-    const { user, logout } = useAuthStore();
+    const { user } = useAuthStore();
     const location = useLocation();
-    const navigate = useNavigate();
-
-    const handleLogout = async () => {
-        try {
-            const { default: api } = await import('@/services/api');
-            await api.post('/api/v1/auth/logout');
-        } catch {}
-        logout();
-        navigate('/login');
-    };
+    const displayName = user?.name || 'Guest';
 
     return (
         <div className="flex h-screen bg-background">
@@ -105,21 +95,14 @@ export default function AppLayout() {
                     <div className="flex items-center gap-3 mb-3">
                         <div className="w-8 h-8 bg-primary rounded-full flex items-center justify-center">
                             <span className="text-primary-foreground text-xs font-semibold">
-                                {user?.name?.charAt(0).toUpperCase()}
+                                {displayName.charAt(0).toUpperCase()}
                             </span>
                         </div>
                         <div className="flex-1 min-w-0">
-                            <p className="text-sm font-medium text-sidebar-foreground truncate">{user?.name}</p>
-                            <p className="text-xs text-muted-foreground capitalize">{user?.role}</p>
+                            <p className="text-sm font-medium text-sidebar-foreground truncate">{displayName}</p>
+                            <p className="text-xs text-muted-foreground capitalize">{user?.role || 'visitor'}</p>
                         </div>
                     </div>
-                    <button
-                        onClick={handleLogout}
-                        className="w-full flex items-center gap-2 px-3 py-2 rounded-md text-sm text-destructive hover:bg-destructive/10 transition-colors"
-                    >
-                        <LogOut className="h-4 w-4" />
-                        Sign out
-                    </button>
                 </div>
             </aside>
 

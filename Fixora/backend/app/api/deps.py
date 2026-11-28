@@ -4,6 +4,7 @@ from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.core.security import decode_access_token
 from app.database.session import get_db
 from app.models.models import User
@@ -31,14 +32,22 @@ def get_optional_user(
 
 def get_current_user(
     user: Optional[User] = Depends(get_optional_user),
+    db: Session = Depends(get_db),
 ) -> User:
-    if not user:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Could not validate credentials",
-            headers={"WWW-Authenticate": "Bearer"},
+    if user:
+        return user
+    if get_settings().AUTH_DISABLED:
+        fallback = (
+            db.query(User).filter(User.role == "admin").order_by(User.id.asc()).first()
+            or db.query(User).order_by(User.id.asc()).first()
         )
-    return user
+        if fallback:
+            return fallback
+    raise HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Could not validate credentials",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
 
 
 def require_admin(current_user: User = Depends(get_current_user)) -> User:

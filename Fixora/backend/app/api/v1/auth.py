@@ -42,17 +42,21 @@ def register(payload: UserRegister, db: Session = Depends(get_db)) -> TokenRespo
 
 
 @router.post("/login", response_model=TokenResponse)
-@router.post("/token", response_model=TokenResponse)
 def login(payload: UserLogin, db: Session = Depends(get_db)) -> TokenResponse:
+    """Standard login endpoint returning JWT token."""
     user = db.query(User).filter(User.email == payload.email).first()
     if not user or not verify_password(payload.password, user.password):
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail="The provided credentials are incorrect.",
         )
-
     token = create_access_token(user.id, {"role": user.role, "email": user.email})
     return TokenResponse(access_token=token, user=UserOut.model_validate(user))
+
+@router.post("/token", response_model=TokenResponse)
+def token_endpoint(payload: UserLogin, db: Session = Depends(get_db)) -> TokenResponse:
+    """Alias for login to support legacy /token path."""
+    return login(payload, db)
 
 
 @router.post("/logout")
