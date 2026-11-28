@@ -1,35 +1,27 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
 
 export interface AuthUser {
     id: number;
     name: string;
     email: string;
     role: string;
+    is_active: boolean;
     email_verified_at: string | null;
     created_at: string;
 }
 
 interface AuthState {
-    token: string | null;
     user: AuthUser | null;
-    setAuth: (token: string, user: AuthUser) => void;
-    setUser: (user: AuthUser) => void;
+    isAuthReady: boolean;
+    setUser: (user: AuthUser | null) => void;
+    setAuthReady: (ready: boolean) => void;
     logout: () => void;
 }
 
-export const useAuthStore = create<AuthState>()(
-    persist(
-        (set) => ({
-            token: null,
-            user: null,
-            setAuth: (token, user) => set({ token, user }),
-            setUser: (user) => set({ user }),
-            logout: () => set({ token: null, user: null }),
-        }),
-        {
-            name: 'fixora-auth',
-        }
-    )
-);
-
+export const useAuthStore = create<AuthState>((set) => ({
+    user: null,
+    isAuthReady: false,
+    setUser: (user) => set({ user }),
+    setAuthReady: (isAuthReady) => set({ isAuthReady }),
+    logout: () => set({ user: null }),
+}));

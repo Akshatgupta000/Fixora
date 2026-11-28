@@ -3,25 +3,24 @@ import { useAuthStore } from '@/store/auth';
 
 const api = axios.create({
     baseURL: import.meta.env.VITE_API_URL ?? '',
+    withCredentials: true,
     headers: {
         'Content-Type': 'application/json',
         Accept: 'application/json',
     },
 });
 
-// Attach JWT token to every request
-api.interceptors.request.use((config) => {
-    const token = useAuthStore.getState().token;
-    if (token) {
-        config.headers.Authorization = `Bearer ${token}`;
-    }
-    return config;
-});
-
 api.interceptors.response.use(
     (response) => response,
-    (error) => Promise.reject(error)
+    (error) => {
+        if (error.response?.status === 401) {
+            const url: string = error.config?.url ?? '';
+            if (!url.includes('/auth/me') && !url.includes('/auth/login') && !url.includes('/auth/register')) {
+                useAuthStore.getState().logout();
+            }
+        }
+        return Promise.reject(error);
+    }
 );
 
 export default api;
-

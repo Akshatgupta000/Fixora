@@ -1,5 +1,7 @@
+import { useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Toaster } from 'sonner';
+import api from '@/services/api';
 import { useAuthStore } from '@/store/auth';
 import AppLayout from '@/layouts/AppLayout';
 import AuthLayout from '@/layouts/AuthLayout';
@@ -15,19 +17,54 @@ import MapPage from '@/pages/Map';
 import ProfilePage from '@/pages/settings/Profile';
 import PasswordPage from '@/pages/settings/Password';
 
+function AuthLoadingScreen() {
+    return (
+        <div className="min-h-screen flex flex-col items-center justify-center bg-background text-foreground">
+            <div className="w-10 h-10 bg-primary rounded-xl flex items-center justify-center mb-3 animate-pulse">
+                <span className="text-primary-foreground font-bold text-base">F</span>
+            </div>
+            <p className="text-sm text-muted-foreground">Verifying session…</p>
+        </div>
+    );
+}
+
 function RequireAuth({ children }: { children: React.ReactNode }) {
-    const token = useAuthStore((s) => s.token);
-    if (!token) return <Navigate to="/login" replace />;
+    const user = useAuthStore((s) => s.user);
+    const isAuthReady = useAuthStore((s) => s.isAuthReady);
+    if (!isAuthReady) return <AuthLoadingScreen />;
+    if (!user) return <Navigate to="/login" replace />;
     return <>{children}</>;
 }
 
 function RequireGuest({ children }: { children: React.ReactNode }) {
-    const token = useAuthStore((s) => s.token);
-    if (token) return <Navigate to="/dashboard" replace />;
+    const user = useAuthStore((s) => s.user);
+    const isAuthReady = useAuthStore((s) => s.isAuthReady);
+    if (!isAuthReady) return <AuthLoadingScreen />;
+    if (user) return <Navigate to="/dashboard" replace />;
     return <>{children}</>;
 }
 
 export default function App() {
+    const setUser = useAuthStore((s) => s.setUser);
+    const setAuthReady = useAuthStore((s) => s.setAuthReady);
+
+    useEffect(() => {
+        let active = true;
+        api.get('/api/v1/auth/me')
+            .then((res) => {
+                if (active) setUser(res.data);
+            })
+            .catch(() => {
+                if (active) setUser(null);
+            })
+            .finally(() => {
+                if (active) setAuthReady(true);
+            });
+        return () => {
+            active = false;
+        };
+    }, [setUser, setAuthReady]);
+
     return (
         <BrowserRouter>
             <Toaster position="top-right" richColors closeButton />
@@ -59,4 +96,3 @@ export default function App() {
         </BrowserRouter>
     );
 }
-

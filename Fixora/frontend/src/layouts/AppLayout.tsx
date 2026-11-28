@@ -1,4 +1,5 @@
-import { Outlet, Link, useLocation } from 'react-router-dom';
+import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
+import api from '@/services/api';
 import { useAuthStore } from '@/store/auth';
 import { cn } from '@/lib/utils';
 import {
@@ -14,6 +15,7 @@ import {
     GraduationCap,
     FolderKanban,
     Bell,
+    LogOut,
 } from 'lucide-react';
 
 const navItems = [
@@ -34,9 +36,21 @@ const settingsItems = [
 ];
 
 export default function AppLayout() {
-    const { user } = useAuthStore();
+    const { user, logout } = useAuthStore();
     const location = useLocation();
+    const navigate = useNavigate();
     const displayName = user?.name || 'Guest';
+
+    const handleLogout = async () => {
+        try {
+            await api.post('/api/v1/auth/logout');
+        } catch {
+            // Clear local auth state even if network fails
+        } finally {
+            logout();
+            navigate('/login', { replace: true });
+        }
+    };
 
     return (
         <div className="flex h-screen bg-background">
@@ -93,16 +107,24 @@ export default function AppLayout() {
                 {/* User footer */}
                 <div className="p-4 border-t">
                     <div className="flex items-center gap-3 mb-3">
-                        <div className="w-8 h-8 bg-primary rounded-full flex items-center justify-center">
+                        <div className="w-8 h-8 bg-primary rounded-full flex items-center justify-center shrink-0">
                             <span className="text-primary-foreground text-xs font-semibold">
                                 {displayName.charAt(0).toUpperCase()}
                             </span>
                         </div>
                         <div className="flex-1 min-w-0">
                             <p className="text-sm font-medium text-sidebar-foreground truncate">{displayName}</p>
-                            <p className="text-xs text-muted-foreground capitalize">{user?.role || 'visitor'}</p>
+                            <p className="text-xs text-muted-foreground truncate">{user?.email || user?.role || 'visitor'}</p>
                         </div>
                     </div>
+                    <button
+                        type="button"
+                        onClick={handleLogout}
+                        className="w-full flex items-center gap-2 px-3 py-2 rounded-md text-sm font-medium text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground transition-colors"
+                    >
+                        <LogOut className="h-4 w-4" />
+                        Log out
+                    </button>
                 </div>
             </aside>
 

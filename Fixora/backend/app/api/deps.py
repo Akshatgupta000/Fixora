@@ -1,6 +1,6 @@
 from typing import Callable, Optional
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
@@ -11,23 +11,34 @@ from app.models.models import User
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
+AUTH_COOKIE_NAME = "fixora_access_token"
 OFFICER_ROLES = {"admin", "government_officer"}
 
 
 def get_optional_user(
+    request: Request,
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme),
     db: Session = Depends(get_db),
 ) -> Optional[User]:
-    if not credentials:
+    token: Optional[str] = None
+    if credentials and credentials.credentials:
+        token = credentials.credentials
+    else:
+        token = request.cookies.get(AUTH_COOKIE_NAME)
+
+    if not token:
         return None
-    payload = decode_access_token(credentials.credentials)
+    payload = decode_access_token(token)
     if not payload or "sub" not in payload:
         return None
     try:
         user_id = int(payload["sub"])
     except (ValueError, TypeError):
         return None
-    return db.query(User).filter(User.id == user_id).first()
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user or not getattr(user, "is_active", True):
+        return None
+    return user
 
 
 def get_current_user(

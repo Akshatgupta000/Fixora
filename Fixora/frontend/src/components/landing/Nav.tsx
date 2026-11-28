@@ -18,7 +18,7 @@ export function scrollToId(id: string) {
 export default function Nav() {
     const [active, setActive] = useState<string>('home');
     const [open, setOpen] = useState(false);
-    const token = useAuthStore((s) => s.token);
+    const user = useAuthStore((s) => s.user);
 
     useEffect(() => {
         const obs = new IntersectionObserver(
@@ -61,7 +61,7 @@ export default function Nav() {
                 </nav>
 
                 <div className="hidden items-center gap-5 text-sm md:flex">
-                    {token ? (
+                    {user ? (
                         <Link to="/dashboard" className="rounded-full bg-white px-5 py-2 font-medium text-blue-700 transition hover:bg-blue-50">Dashboard</Link>
                     ) : (
                         <>
@@ -82,7 +82,7 @@ export default function Nav() {
                         <button key={l.id} onClick={() => go(l.id)} className="block w-full rounded-xl px-4 py-3 text-left hover:bg-blue-50">{l.label}</button>
                     ))}
                     <div className="mt-2 flex gap-2 border-t pt-3">
-                        {token ? (
+                        {user ? (
                             <Link to="/dashboard" className="flex-1 rounded-full bg-blue-600 py-3 text-center text-white">Dashboard</Link>
                         ) : (
                             <>
