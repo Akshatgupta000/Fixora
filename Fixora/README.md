@@ -82,6 +82,48 @@ fixora/
 
 ## Quick Start
 
+### One‑click setup (Linux/macOS)
+
+```bash
+cd /mnt/2EF48A35F489FF79/projects/PulseGov-master/Fixora && \
+chmod +x fixora-only-git-setup.sh && \
+./fixora-only-git-setup.sh            # add “--push <remote‑url>” if you want to push automatically
+```
+
+### One‑click setup (Windows PowerShell)
+
+```powershell
+Set-Location "C:\\path\\to\\PulseGov-master\\Fixora"
+bash -c "chmod +x fixora-only-git-setup.sh && ./fixora-only-git-setup.sh"
+```
+
+#### If you already have the repository cloned locally
+
+```bash
+# From the repository root (where the .git folder lives)
+chmod +x fixora-only-git-setup.sh   # make sure the script is executable
+./fixora-only-git-setup.sh          # runs the same steps as above
+# Add “--push <remote‑url>” to push after setup
+```
+
+### Prerequisites
+
+### One‑click setup (Linux/macOS)
+
+```bash
+cd /mnt/2EF48A35F489FF79/projects/PulseGov-master/Fixora && \
+chmod +x fixora-only-git-setup.sh && \
+./fixora-only-git-setup.sh            # add “--push <remote‑url>” if you want to push automatically
+```
+
+### One‑click setup (Windows PowerShell)
+
+```powershell
+Set-Location "C:\path\to\PulseGov-master\Fixora"
+bash -c "chmod +x fixora-only-git-setup.sh && ./fixora-only-git-setup.sh"
+```
+
+
 ### Prerequisites
 
 - Python 3.12+
