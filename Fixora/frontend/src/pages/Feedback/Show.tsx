@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useNavigate } from 'react-router-dom';
 import api from '@/services/api';
 import { useAuthStore } from '@/store/auth';
 import { toast } from 'sonner';
-import { ArrowLeft, ThumbsUp, ThumbsDown, MessageSquare, Send, ShieldAlert, GitCompare } from 'lucide-react';
+import { ArrowLeft, ThumbsUp, ThumbsDown, MessageSquare, Send, ShieldAlert, GitCompare, Trash2 } from 'lucide-react';
 import { formatDateTime } from '@/lib/utils';
 import { PriorityAssessment, PriorityDecision, SimilarFeedbackItem } from '@/types/civic';
 
@@ -18,6 +18,7 @@ interface Comment {
 
 interface FeedbackDetail {
     id: number;
+    user_id: number;
     title: string;
     body: string;
     location: string | null;
@@ -45,6 +46,7 @@ interface FeedbackDetail {
 
 export default function FeedbackShowPage() {
     const { id } = useParams<{ id: string }>();
+    const navigate = useNavigate();
     const { user } = useAuthStore();
     const isOfficer = user?.role === 'admin' || user?.role === 'government_officer';
     const [fb, setFb] = useState<FeedbackDetail | null>(null);
@@ -101,6 +103,17 @@ export default function FeedbackShowPage() {
         }
     };
 
+    const handleDelete = async () => {
+        if (!fb || !window.confirm(`Delete feedback "${fb.title}"? This cannot be undone.`)) return;
+        try {
+            await api.delete(`/api/v1/feedback/${id}`);
+            toast.success('Feedback deleted.');
+            navigate('/feedback');
+        } catch (err: any) {
+            toast.error(err.response?.data?.detail ?? 'Failed to delete feedback.');
+        }
+    };
+
     if (loading) {
         return (
             <div className="p-8 flex justify-center">
@@ -147,9 +160,20 @@ export default function FeedbackShowPage() {
 
     return (
         <div className="p-8 max-w-3xl mx-auto space-y-6">
-            <Link to="/feedback" className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-                <ArrowLeft className="h-4 w-4" /> Back to Feedback
-            </Link>
+            <div className="flex items-center justify-between">
+                <Link to="/feedback" className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+                    <ArrowLeft className="h-4 w-4" /> Back to Feedback
+                </Link>
+                {user && (user.id === fb.user_id || user.role === 'admin') && (
+                    <button
+                        type="button"
+                        onClick={handleDelete}
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium text-destructive hover:bg-destructive/10 transition-colors"
+                    >
+                        <Trash2 className="h-4 w-4" /> Delete Feedback
+                    </button>
+                )}
+            </div>
 
             {/* Main card */}
             <div className="bg-card border rounded-xl p-6">
