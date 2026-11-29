@@ -185,3 +185,34 @@ class ImpactAssessmentStatus(str, Enum):
     SUBMITTED = "submitted"
     VERIFIED = "verified"
     REJECTED = "rejected"
+
+
+class ParentRelationshipStatus(str, Enum):
+    MATCHED = "MATCHED"
+    MISSING_PARENT_CODE = "MISSING_PARENT_CODE"
+    INVALID_PARENT_CODE = "INVALID_PARENT_CODE"
+    UNIVERSITY_NOT_FOUND = "UNIVERSITY_NOT_FOUND"
+    UNIVERSITY_NAME_MISMATCH = "UNIVERSITY_NAME_MISMATCH"
+    NEEDS_REVIEW = "NEEDS_REVIEW"
+
+
+class ImportStatus(str, Enum):
+    PENDING = "pending"
+    RUNNING = "running"
+    COMPLETED = "completed"
+    COMPLETED_WITH_ERRORS = "completed_with_errors"
+    FAILED = "failed"
+
+
+class DataQualitySeverity(str, Enum):
+    INFO = "info"
+    WARNING = "warning"
+    ERROR = "error"
+    CRITICAL = "critical"
+
+
+class DataQualityResolutionStatus(str, Enum):
+    OPEN = "open"
+    IN_REVIEW = "in_review"
+    RESOLVED = "resolved"
+    IGNORED = "ignored"

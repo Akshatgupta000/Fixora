@@ -1,3 +1,9 @@
+from app.models.aishe import (
+    AISHECollege,
+    AISHEUniversity,
+    DataImportBatch,
+    DataQualityIssue,
+)
 from app.models.models import (
     AIAnalysis,
     AIModelMetrics,
@@ -42,12 +48,16 @@ from app.models.models import (
 __all__ = [
     "AIAnalysis",
     "AIModelMetrics",
+    "AISHECollege",
+    "AISHEUniversity",
     "AuditEvent",
     "Category",
     "Changelog",
     "ClusterMember",
     "Collaboration",
     "Conversation",
+    "DataImportBatch",
+    "DataQualityIssue",
     "Departament",
     "Deployment",
     "FacultyProfile",

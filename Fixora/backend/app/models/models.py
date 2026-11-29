@@ -1,8 +1,9 @@
 from datetime import date, datetime
-from typing import Any, Optional
+from typing import TYPE_CHECKING, Any, Optional
 
 from sqlalchemy import (
     Boolean,
+    CheckConstraint,
     Date,
     DateTime,
     Float,
@@ -16,6 +17,9 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.base import Base
+
+if TYPE_CHECKING:
+    from app.models.aishe import AISHECollege, AISHEUniversity
 
 
 class User(Base):
@@ -401,6 +405,12 @@ class ClusterMember(Base):
 
 class Organization(Base):
     __tablename__ = "organizations"
+    __table_args__ = (
+        CheckConstraint(
+            "NOT (aishe_university_id IS NOT NULL AND aishe_college_id IS NOT NULL)",
+            name="ck_organizations_single_aishe_link",
+        ),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     name: Mapped[str] = mapped_column(String(255), nullable=False)
@@ -418,11 +428,29 @@ class Organization(Base):
     areas_of_expertise: Mapped[Optional[Any]] = mapped_column(JSON, nullable=True, default=list)
     available_resources: Mapped[Optional[Any]] = mapped_column(JSON, nullable=True, default=list)
     is_sample_data: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    aishe_university_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("aishe_universities.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    aishe_college_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("aishe_colleges.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
     created_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[Optional[datetime]] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
 
+    aishe_university: Mapped[Optional["AISHEUniversity"]] = relationship(
+        back_populates="organizations",
+        foreign_keys=[aishe_university_id],
+    )
+    aishe_college: Mapped[Optional["AISHECollege"]] = relationship(
+        back_populates="organizations",
+        foreign_keys=[aishe_college_id],
+    )
     departments: Mapped[list["UniversityDepartment"]] = relationship(
         back_populates="organization", cascade="all, delete-orphan"
     )
