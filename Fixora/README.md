@@ -346,3 +346,119 @@ celery -A app.tasks.celery_app worker --loglevel=info --concurrency=2
 
 This application was migrated from Laravel 12 / PHP to React + TypeScript + FastAPI + PostgreSQL.
 See `MIGRATION_REPORT.md` for the full migration inventory and status.
+
+## Updated Project Structure
+
+```text
+fixora/
+├── frontend/                  # React + TypeScript SPA
+│   ├── src/
+│   │   ├── pages/             # Dashboard, Feedback, Analytics, Chat, Map, Auth
+│   │   ├── layouts/           # AppLayout (sidebar), AuthLayout
+│   │   ├── services/api.ts    # Axios client + interceptors
+│   │   ├── store/auth.ts      # Zustand auth store (persisted)
+│   │   └── lib/utils.ts       # Shared helpers
+│   ├── Dockerfile
+│   ├── nginx.conf
+│   └── vite.config.ts         # /api proxy → localhost:8000
+│
+├── backend/                   # FastAPI application
+│   ├── app/
+│   │   ├── main.py            # FastAPI app + CORS + middleware
+│   │   ├── api/v1/            # Route handlers (auth, feedback, comments, votes, analytics, map, chat)
+│   │   ├── core/              # config.py, security.py, logging.py
+│   │   ├── database/          # SQLAlchemy engine + session factory
+│   │   ├── models/            # SQLAlchemy ORM models
+│   │   ├── schemas/           # Pydantic request/response schemas
+│   │   ├── services/          # Business logic (ai_service, chat_service, cache_service, storage_service)
+│   │   ├── integrations/ai/   # AIProvider base + Gemini, OpenAI, Mock implementations
+│   │   └── tasks/             # BackgroundTasks + Celery app
+│   ├── migrations/            # Alembic migration scripts
+│   ├── tests/                 # Pytest suite (integration tests)
+│   ├── Dockerfile
+│   ├── alembic.ini
+│   └── pyproject.toml
+│
+├── uploads/                   # Uploaded feedback images (generated at runtime, ignored by git)
+│
+├── run_all.ps1                # Windows PowerShell setup & run script (kills stale port 8000, runs migrations, starts backend & frontend)
+├── run_all.sh                 # Linux/macOS counterpart
+└── README.md
+```
+
+> [!NOTE] The `uploads/` directory is created at runtime to store optional feedback images. It is added to `.gitignore`.
+
+## Feedback Submission Flow
+
+```mermaid
+flowchart TD
+    A[User fills Feedback form] --> B{Is photo attached?}
+    B -- Yes --> C[FormData with image]
+    B -- No --> D[JSON payload]
+    C --> E[POST /api/v1/feedback (multipart/form-data)]
+    D --> E
+    E --> F[FastAPI endpoint validates data]
+    F --> G[Save image via storage_service (if any)]
+    G --> H[Create Feedback ORM object & persist]
+    H --> I[Trigger AI analysis background task]
+    I --> J[Return Feedback response (incl. image_url)]
+    J --> K[Frontend shows success toast and displays new feedback]
+```
+
+## Updated Project Structure
+
+```text
+fixora/
+├── frontend/                  # React + TypeScript SPA
+│   ├── src/
+│   │   ├── pages/             # Dashboard, Feedback, Analytics, Chat, Map, Auth
+│   │   ├── layouts/           # AppLayout (sidebar), AuthLayout
+│   │   ├── services/api.ts    # Axios client + interceptors
+│   │   ├── store/auth.ts      # Zustand auth store (persisted)
+│   │   └── lib/utils.ts       # Shared helpers
+│   ├── Dockerfile
+│   ├── nginx.conf
+│   └── vite.config.ts         # /api proxy → localhost:8000
+│
+├── backend/                   # FastAPI application
+│   ├── app/
+│   │   ├── main.py            # FastAPI app + CORS + middleware
+│   │   ├── api/v1/            # Route handlers (auth, feedback, comments, votes, analytics, map, chat)
+│   │   ├── core/              # config.py, security.py, logging.py
+│   │   ├── database/          # SQLAlchemy engine + session factory
+│   │   ├── models/            # SQLAlchemy ORM models
+│   │   ├── schemas/           # Pydantic request/response schemas
+│   │   ├── services/          # Business logic (ai_service, chat_service, cache_service, storage_service)
+│   │   ├── integrations/ai/   # AIProvider base + Gemini, OpenAI, Mock implementations
+│   │   └── tasks/             # BackgroundTasks + Celery app
+│   ├── migrations/            # Alembic migration scripts
+│   ├── tests/                 # Pytest suite (integration tests)
+│   ├── Dockerfile
+│   ├── alembic.ini
+│   └── pyproject.toml
+│
+├── uploads/                   # Uploaded feedback images (generated at runtime, ignored by git)
+│
+├── run_all.ps1                # Windows PowerShell setup & run script (kills stale port 8000, runs migrations, starts backend & frontend)
+├── run_all.sh                 # Linux/macOS counterpart
+└── README.md
+```
+
+> [!NOTE] The `uploads/` directory is created at runtime to store optional feedback images. It is added to `.gitignore`.
+
+## Feedback Submission Flow
+
+```mermaid
+flowchart TD
+    A[User fills Feedback form] --> B{Is photo attached?}
+    B -- Yes --> C[FormData with image]
+    B -- No --> D[JSON payload]
+    C --> E[POST /api/v1/feedback (multipart/form-data)]
+    D --> E
+    E --> F[FastAPI endpoint validates data]
+    F --> G[Save image via storage_service (if any)]
+    G --> H[Create Feedback ORM object & persist]
+    H --> I[Trigger AI analysis background task]
+    I --> J[Return Feedback response (incl. image_url)]
+    J --> K[Frontend shows success toast and displays new feedback]
+```

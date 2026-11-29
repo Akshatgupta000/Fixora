@@ -1,0 +1,1083 @@
+{
+  "universities": {
+    "files_found": 11,
+    "dashboard_file": "All Universities AISHE Dashboard.xlsx",
+    "category_files": [
+      "University-Central Open University.xlsx",
+      "University-Central University.xlsx",
+      "University-Deemed University-Government Aided.xlsx",
+      "University-Deemed University-Government.xlsx",
+      "University-Deemed University-Private.xlsx",
+      "University-Institute of National Importance.xlsx",
+      "University-Institute under State Legislature Act.xlsx",
+      "University-State Open University.xlsx",
+      "University-State Private University.xlsx",
+      "University-State Public University.xlsx"
+    ],
+    "file_details": [
+      {
+        "filename": "All Universities AISHE Dashboard.xlsx",
+        "worksheets": [
+          "University-"
+        ],
+        "header_row": 0,
+        "records": 1362,
+        "columns_count": 7,
+        "columns": [
+          "Aishe Code",
+          "Name",
+          "State",
+          "District",
+          "Website",
+          "Year Of Establishment",
+          "Location"
+        ],
+        "missing_values": {
+          "Website": 26,
+          "Location": 2
+        },
+        "aishe_code_column": "Aishe Code",
+        "aishe_total": 1362,
+        "aishe_unique": 1362,
+        "aishe_duplicates_count": 0,
+        "aishe_duplicate_values": []
+      },
+      {
+        "filename": "University-Central Open University.xlsx",
+        "worksheets": [
+          "University-"
+        ],
+        "header_row": 2,
+        "records": 1,
+        "columns_count": 7,
+        "columns": [
+          "Aishe Code",
+          "Name",
+          "State",
+          "District",
+          "Website",
+          "Year Of Establishment",
+          "Location"
+        ],
+        "category": "Central Open University",
+        "missing_values": {},
+        "aishe_code_column": "Aishe Code",
+        "aishe_total": 1,
+        "aishe_unique": 1,
+        "aishe_duplicates_count": 0,
+        "aishe_duplicate_values": []
+      },
+      {
+        "filename": "University-Central University.xlsx",
+        "worksheets": [
+          "University-"
+        ],
+        "header_row": 2,
+        "records": 59,
+        "columns_count": 7,
+        "columns": [
+          "Aishe Code",
+          "Name",
+          "State",
+          "District",
+          "Website",
+          "Year Of Establishment",
+          "Location"
+        ],
+        "category": "Central University",
+        "missing_values": {},
+        "aishe_code_column": "Aishe Code",
+        "aishe_total": 59,
+        "aishe_unique": 59,
+        "aishe_duplicates_count": 0,
+        "aishe_duplicate_values": []
+      },
+      {
+        "filename": "University-Deemed University-Government Aided.xlsx",
+        "worksheets": [
+          "University-"
+        ],
+        "header_row": 2,
+        "records": 11,
+        "columns_count": 7,
+        "columns": [
+          "Aishe Code",
+          "Name",
+          "State",
+          "District",
+          "Website",
+          "Year Of Establishment",
+          "Location"
+        ],
+        "category": "Deemed Government Aided",
+        "missing_values": {},
+        "aishe_code_column": "Aishe Code",
+        "aishe_total": 11,
+        "aishe_unique": 11,
+        "aishe_duplicates_count": 0,
+        "aishe_duplicate_values": []
+      },
+      {
+        "filename": "University-Deemed University-Government.xlsx",
+        "worksheets": [
+          "University-"
+        ],
+        "header_row": 2,
+        "records": 43,
+        "columns_count": 7,
+        "columns": [
+          "Aishe Code",
+          "Name",
+          "State",
+          "District",
+          "Website",
+          "Year Of Establishment",
+          "Location"
+        ],
+        "category": "Deemed Government",
+        "missing_values": {
+          "Website": 3
+        },
+        "aishe_code_column": "Aishe Code",
+        "aishe_total": 43,
+        "aishe_unique": 43,
+        "aishe_duplicates_count": 0,
+        "aishe_duplicate_values": []
+      },
+      {
+        "filename": "University-Deemed University-Private.xlsx",
+        "worksheets": [
+          "University-"
+        ],
+        "header_row": 2,
+        "records": 103,
+        "columns_count": 7,
+        "columns": [
+          "Aishe Code",
+          "Name",
+          "State",
+          "District",
+          "Website",
+          "Year Of Establishment",
+          "Location"
+        ],
+        "category": "Deemed Private",
+        "missing_values": {
+          "Website": 3
+        },
+        "aishe_code_column": "Aishe Code",
+        "aishe_total": 103,
+        "aishe_unique": 103,
+        "aishe_duplicates_count": 0,
+        "aishe_duplicate_values": []
+      },
+      {
+        "filename": "University-Institute of National Importance.xlsx",
+        "worksheets": [
+          "University-"
+        ],
+        "header_row": 2,
+        "records": 160,
+        "columns_count": 7,
+        "columns": [
+          "Aishe Code",
+          "Name",
+          "State",
+          "District",
+          "Website",
+          "Year Of Establishment",
+          "Location"
+        ],
+        "category": "Institute of National Importance",
+        "missing_values": {
+          "Website": 2
+        },
+        "aishe_code_column": "Aishe Code",
+        "aishe_total": 160,
+        "aishe_unique": 160,
+        "aishe_duplicates_count": 0,
+        "aishe_duplicate_values": []
+      },
+      {
+        "filename": "University-Institute under State Legislature Act.xlsx",
+        "worksheets": [
+          "University-"
+        ],
+        "header_row": 2,
+        "records": 6,
+        "columns_count": 7,
+        "columns": [
+          "Aishe Code",
+          "Name",
+          "State",
+          "District",
+          "Website",
+          "Year Of Establishment",
+          "Location"
+        ],
+        "category": "Institute under State Legislature Act",
+        "missing_values": {
+          "Website": 1
+        },
+        "aishe_code_column": "Aishe Code",
+        "aishe_total": 6,
+        "aishe_unique": 6,
+        "aishe_duplicates_count": 0,
+        "aishe_duplicate_values": []
+      },
+      {
+        "filename": "University-State Open University.xlsx",
+        "worksheets": [
+          "University-"
+        ],
+        "header_row": 2,
+        "records": 19,
+        "columns_count": 7,
+        "columns": [
+          "Aishe Code",
+          "Name",
+          "State",
+          "District",
+          "Website",
+          "Year Of Establishment",
+          "Location"
+        ],
+        "category": "State Open University",
+        "missing_values": {},
+        "aishe_code_column": "Aishe Code",
+        "aishe_total": 19,
+        "aishe_unique": 19,
+        "aishe_duplicates_count": 0,
+        "aishe_duplicate_values": []
+      },
+      {
+        "filename": "University-State Private University.xlsx",
+        "worksheets": [
+          "University-"
+        ],
+        "header_row": 2,
+        "records": 546,
+        "columns_count": 7,
+        "columns": [
+          "Aishe Code",
+          "Name",
+          "State",
+          "District",
+          "Website",
+          "Year Of Establishment",
+          "Location"
+        ],
+        "category": "State Private University",
+        "missing_values": {
+          "Website": 18
+        },
+        "aishe_code_column": "Aishe Code",
+        "aishe_total": 546,
+        "aishe_unique": 546,
+        "aishe_duplicates_count": 0,
+        "aishe_duplicate_values": []
+      },
+      {
+        "filename": "University-State Public University.xlsx",
+        "worksheets": [
+          "University-"
+        ],
+        "header_row": 2,
+        "records": 492,
+        "columns_count": 7,
+        "columns": [
+          "Aishe Code",
+          "Name",
+          "State",
+          "District",
+          "Website",
+          "Year Of Establishment",
+          "Location"
+        ],
+        "category": "State Public University",
+        "missing_values": {
+          "Website": 10
+        },
+        "aishe_code_column": "Aishe Code",
+        "aishe_total": 492,
+        "aishe_unique": 492,
+        "aishe_duplicates_count": 0,
+        "aishe_duplicate_values": []
+      }
+    ],
+    "cross_reference": {
+      "dashboard_total_records": 1362,
+      "dashboard_unique_codes": 1362,
+      "category_total_records": 1440,
+      "category_unique_codes": 1440,
+      "per_category_counts": {
+        "Central Open University": 1,
+        "Central University": 59,
+        "Deemed Government Aided": 11,
+        "Deemed Government": 43,
+        "Deemed Private": 103,
+        "Institute of National Importance": 160,
+        "Institute under State Legislature Act": 6,
+        "State Open University": 19,
+        "State Private University": 546,
+        "State Public University": 492
+      },
+      "duplicates_across_categories": 0,
+      "duplicate_details": {},
+      "missing_from_dashboard": 78,
+      "missing_from_dashboard_codes": [
+        "U-0791",
+        "U-1357",
+        "U-1367",
+        "U-1415",
+        "U-1416",
+        "U-1417",
+        "U-1418",
+        "U-1419",
+        "U-1420",
+        "U-1421",
+        "U-1422",
+        "U-1423",
+        "U-1424",
+        "U-1425",
+        "U-1426",
+        "U-1427",
+        "U-1428",
+        "U-1429",
+        "U-1430",
+        "U-1431",
+        "U-1432",
+        "U-1433",
+        "U-1434",
+        "U-1435",
+        "U-1436",
+        "U-1437",
+        "U-1438",
+        "U-1439",
+        "U-1440",
+        "U-1441",
+        "U-1442",
+        "U-1443",
+        "U-1444",
+        "U-1445",
+        "U-1446",
+        "U-1447",
+        "U-1448",
+        "U-1449",
+        "U-1450",
+        "U-1451",
+        "U-1452",
+        "U-1453",
+        "U-1454",
+        "U-1455",
+        "U-1456",
+        "U-1457",
+        "U-1458",
+        "U-1459",
+        "U-1460",
+        "U-1461"
+      ],
+      "missing_from_categories": 0,
+      "missing_from_categories_codes": [],
+      "name_conflicts": 21,
+      "name_conflict_details": [
+        {
+          "aishe_code": "U-0525",
+          "dashboard_name": "Mahatama Jyotiba Phule Rohikhand University, Bareilly",
+          "category_name": "Mahatama Jyotiba Phule Rohilkhand University, Bareilly",
+          "category_file": "University-State Public University.xlsx"
+        },
+        {
+          "aishe_code": "U-1132",
+          "dashboard_name": "BHARTIYA ENGINEERING SCIENCE AND TECHNOLOGY INNOVATION UNIVERSITY",
+          "category_name": "BHARATIYA ENGINEERING SCIENCE AND TECHNOLOGY INNOVATION UNIVERSITY",
+          "category_file": "University-State Private University.xlsx"
+        },
+        {
+          "aishe_code": "U-1147",
+          "dashboard_name": "Rabindranath Tagore University",
+          "category_name": "RABINDRANATH THAKUR VISHWAVIDYALAYA",
+          "category_file": "University-State Public University.xlsx"
+        },
+        {
+          "aishe_code": "U-0949",
+          "dashboard_name": "Bhartiya Skill Development Univesity",
+          "category_name": "Bhartiya Skill Development University",
+          "category_file": "University-State Private University.xlsx"
+        },
+        {
+          "aishe_code": "U-1165",
+          "dashboard_name": "MURSHIDABAD UNIVERSITY",
+          "category_name": "MURSHIDABAD MAHARAJA KRISHNANATH UNIVERSITY, BERHAMPORE",
+          "category_file": "University-State Public University.xlsx"
+        },
+        {
+          "aishe_code": "U-0306",
+          "dashboard_name": "Indian Institute of Technology, Mumbai",
+          "category_name": "Indian Institute of Technology, Bombay",
+          "category_file": "University-Institute of National Importance.xlsx"
+        },
+        {
+          "aishe_code": "U-0536",
+          "dashboard_name": "Sam Higginbottom Institute of Agriculture, Technology & Sciences, Allahabad",
+          "category_name": "Sam Higginbottom University of Agriculture, Technology And Sciences, Uttar Pradesh",
+          "category_file": "University-State Private University.xlsx"
+        },
+        {
+          "aishe_code": "U-0130",
+          "dashboard_name": "Dhirubhai Ambani Institute of Information & Communication Technology, Gandhi Nagar",
+          "category_name": "Dhirubhai Ambani University",
+          "category_file": "University-State Private University.xlsx"
+        },
+        {
+          "aishe_code": "U-0456",
+          "dashboard_name": "Indian Institute of Technology, Chennai",
+          "category_name": "Indian Institute of Technology, Madras",
+          "category_file": "University-Institute of National Importance.xlsx"
+        },
+        {
+          "aishe_code": "U-1381",
+          "dashboard_name": "Dr. D.Y. Patil Dnyan Prasad University",
+          "category_name": "Dnyaan Prasad Global University",
+          "category_file": "University-State Private University.xlsx"
+        },
+        {
+          "aishe_code": "U-0630",
+          "dashboard_name": "KERALA UNIVERSITY OF HEALTH AND ALLIED SCIENCES",
+          "category_name": "KERALA UNIVERSITY OF HEALTH SCIENCES",
+          "category_file": "University-State Public University.xlsx"
+        },
+        {
+          "aishe_code": "U-1380",
+          "dashboard_name": "G S University",
+          "category_name": "G.S. UNIVERSITY, HAPUR",
+          "category_file": "University-State Private University.xlsx"
+        },
+        {
+          "aishe_code": "U-0849",
+          "dashboard_name": "Professor Rajendra Singh (Rajju Bhaiya) University, Prayagraj, Uttar Pradesh",
+          "category_name": "Prof. Rajendra Singh (Rajju Bhaiya) University, Prayagraj",
+          "category_file": "University-State Public University.xlsx"
+        },
+        {
+          "aishe_code": "U-0408",
+          "dashboard_name": "Maharishi Dayanand Saraswati University, Ajmer",
+          "category_name": "Maharshi Dayanand Saraswati University, Ajmer",
+          "category_file": "University-State Public University.xlsx"
+        },
+        {
+          "aishe_code": "U-1084",
+          "dashboard_name": "CHHINDWARA UNIVERSITY",
+          "category_name": "Raja Shankar Shah University,Chhindwara",
+          "category_file": "University-State Public University.xlsx"
+        },
+        {
+          "aishe_code": "U-0499",
+          "dashboard_name": "Babu Banarsi Das University, Lucknow",
+          "category_name": "Babu Banarasi Das University, Lucknow",
+          "category_file": "University-State Private University.xlsx"
+        },
+        {
+          "aishe_code": "U-0298",
+          "dashboard_name": "Dr. Babasaheb Ambedkar Marathwada University, Aurangabad",
+          "category_name": "Dr. Babasaheb Ambedkar Marathwada University, Chhatrapati Sambhajinagar",
+          "category_file": "University-State Public University.xlsx"
+        },
+        {
+          "aishe_code": "U-0944",
+          "dashboard_name": "INDIAN INSTITUTE OF PETROLEUM & ENERGY",
+          "category_name": "INDIAN INSTITUTE OF PETROLEUM  AND ENERGY",
+          "category_file": "University-Institute of National Importance.xlsx"
+        },
+        {
+          "aishe_code": "U-0088",
+          "dashboard_name": "Indira Kala Sangit Vishwavidyalaya, Khairagarh",
+          "category_name": "Rajkumari Indira Singh Kala Sangit Vishwavidyalaya, Khairagarh",
+          "category_file": "University-State Public University.xlsx"
+        },
+        {
+          "aishe_code": "U-1030",
+          "dashboard_name": "RAJASTHAN ILD SKILLS UNIVERSITY, JAIPUR",
+          "category_name": "VISHWAKARMA SKILLS UNIVERSITY, JAIPUR",
+          "category_file": "University-State Public University.xlsx"
+        },
+        {
+          "aishe_code": "U-0321",
+          "dashboard_name": "Padmashree Dr. D. Y. Patil Vidyapeeth, , Mumbai",
+          "category_name": "D. Y. Patil Deemed to be University, Navi Mumbai",
+          "category_file": "University-Deemed University-Private.xlsx"
+        }
+      ],
+      "state_conflicts": 0,
+      "state_conflict_details": [],
+      "total_unique_universities": 1440
+    }
+  },
+  "colleges": {
+    "filename": "AISHE_University_College_Reconciliation_Audit.xlsx",
+    "worksheets": [
+      "Summary",
+      "Matched_Parent_Codes",
+      "Missing_Parent_Codes",
+      "Invalid_Parent_Codes",
+      "University_Name_Mismatches",
+      "College_Row_Audit"
+    ],
+    "sheet_details": {
+      "Summary": {
+        "records": 11,
+        "columns_count": 3,
+        "columns": [
+          "Check",
+          "Result",
+          "Interpretation"
+        ],
+        "missing_values": {}
+      },
+      "Matched_Parent_Codes": {
+        "records": 535,
+        "columns_count": 4,
+        "columns": [
+          "college_parent_aishe_code",
+          "matched_university_name",
+          "matched_university_state",
+          "source_category"
+        ],
+        "missing_values": {}
+      },
+      "Missing_Parent_Codes": {
+        "records": 52,
+        "columns_count": 7,
+        "columns": [
+          "aishe_code",
+          "Name",
+          "State",
+          "District",
+          "university_name",
+          "university_type",
+          "source_file"
+        ],
+        "missing_values": {}
+      },
+      "Invalid_Parent_Codes": {
+        "records": 7,
+        "columns_count": 8,
+        "columns": [
+          "aishe_code",
+          "Name",
+          "State",
+          "District",
+          "university_aishe_code",
+          "university_name",
+          "university_type",
+          "source_file"
+        ],
+        "missing_values": {}
+      },
+      "University_Name_Mismatches": {
+        "records": 31,
+        "columns_count": 12,
+        "columns": [
+          "aishe_code",
+          "Name",
+          "State",
+          "District",
+          "university_aishe_code",
+          "university_name",
+          "reference_university_name",
+          "reference_state",
+          "reference_district",
+          "reference_university_category",
+          "source_file",
+          "university_source_file"
+        ],
+        "missing_values": {}
+      },
+      "College_Row_Audit": {
+        "records": 54333,
+        "columns_count": 21,
+        "columns": [
+          "aishe_code",
+          "Name",
+          "State",
+          "District",
+          "Website",
+          "Year Of Establishment",
+          "Location",
+          "College Type",
+          "management",
+          "university_aishe_code",
+          "university_name",
+          "university_type",
+          "source_file",
+          "parent_code_status",
+          "matched_university_aishe_code",
+          "reference_university_name",
+          "reference_state",
+          "reference_district",
+          "reference_university_category",
+          "university_source_file",
+          "university_name_check"
+        ],
+        "missing_values": {
+          "Website": 4687,
+          "Year Of Establishment": 917,
+          "Location": 717,
+          "management": 275,
+          "university_aishe_code": 52,
+          "matched_university_aishe_code": 59,
+          "reference_university_name": 59,
+          "reference_state": 59,
+          "reference_district": 59,
+          "reference_university_category": 59,
+          "university_source_file": 59
+        }
+      }
+    },
+    "main_sheet": "College_Row_Audit",
+    "total_records": 54333,
+    "total_columns": 21,
+    "column_names": [
+      "aishe_code",
+      "Name",
+      "State",
+      "District",
+      "Website",
+      "Year Of Establishment",
+      "Location",
+      "College Type",
+      "management",
+      "university_aishe_code",
+      "university_name",
+      "university_type",
+      "source_file",
+      "parent_code_status",
+      "matched_university_aishe_code",
+      "reference_university_name",
+      "reference_state",
+      "reference_district",
+      "reference_university_category",
+      "university_source_file",
+      "university_name_check"
+    ],
+    "missing_values_detail": {
+      "Website": 4687,
+      "Year Of Establishment": 917,
+      "Location": 717,
+      "management": 275,
+      "university_aishe_code": 52,
+      "matched_university_aishe_code": 59,
+      "reference_university_name": 59,
+      "reference_state": 59,
+      "reference_district": 59,
+      "reference_university_category": 59,
+      "university_source_file": 59
+    },
+    "aishe_code_column": "aishe_code",
+    "aishe_unique_codes": 54333,
+    "aishe_duplicate_count": 0,
+    "aishe_duplicate_values": [],
+    "state_count": 35,
+    "state_distribution": {
+      "Uttar Pradesh": 9219,
+      "Maharashtra": 6331,
+      "Karnataka": 5167,
+      "Rajasthan": 4759,
+      "Madhya Pradesh": 3551,
+      "Gujarat": 3304,
+      "Tamil Nadu": 3176,
+      "Andhra Pradesh": 2799,
+      "Telangana": 2280,
+      "Odisha": 1755,
+      "Kerala": 1731,
+      "West Bengal": 1637,
+      "Bihar": 1615,
+      "Haryana": 1241,
+      "Punjab": 1162,
+      "Chhattisgarh": 1120,
+      "Assam": 691,
+      "Uttarakhand": 586,
+      "Jharkhand": 488,
+      "Himachal Pradesh": 381,
+      "Jammu and Kashmir": 362,
+      "Delhi": 220,
+      "Manipur": 128,
+      "Meghalaya": 105,
+      "Puducherry": 101,
+      "Goa": 83,
+      "Nagaland": 78,
+      "Tripura": 71,
+      "Arunachal Pradesh": 50,
+      "Mizoram": 39,
+      "Sikkim": 31,
+      "The Dadra and Nagar Haveli and Daman and Diu": 24,
+      "Chandigarh": 23,
+      "Andaman and Nicobar Islands": 9,
+      "Lakshadweep": 8,
+      "Ladakh": 8
+    },
+    "college_type_distribution": {
+      "Affiliated College": 49744,
+      "Constituent / University College": 2628,
+      "Recognized Center": 1125,
+      "Autonomous College": 583,
+      "PG Center / Off-Campus Center": 252,
+      "Other": 1
+    },
+    "management_source_column": "management",
+    "management_distribution": {
+      "Private Un-Aided": 37509,
+      "State Government": 6898,
+      "Private Aided (Government Aided)": 5902,
+      "University": 2677,
+      "Local Body": 673,
+      "Central Government": 399,
+      "nan": 275
+    },
+    "management_mapping": {
+      "source_column": "management",
+      "target_column": "management",
+      "is_misspelled": false,
+      "unique_values": [
+        "Central Government",
+        "Local Body",
+        "Private Aided (Government Aided)",
+        "Private Un-Aided",
+        "State Government",
+        "University"
+      ]
+    },
+    "year_column": "Year Of Establishment",
+    "year_stats": {
+      "valid": 53416,
+      "invalid": 0,
+      "missing": 917,
+      "non_numeric": 0,
+      "min_valid": 1810,
+      "max_valid": 2026
+    },
+    "placeholder_values": {},
+    "university_aishe_code_column": "university_aishe_code",
+    "parent_code_total": 54281,
+    "parent_code_unique": 536,
+    "possible_duplicate_institutions": 228,
+    "possible_duplicate_details": [
+      {
+        "name": "aditya degree and pg college",
+        "state": "andhra pradesh",
+        "count": 3
+      },
+      {
+        "name": "aditya degree college",
+        "state": "andhra pradesh",
+        "count": 7
+      },
+      {
+        "name": "agricultural college and research institute",
+        "state": "tamil nadu",
+        "count": 2
+      },
+      {
+        "name": "agricultural polytechnic",
+        "state": "andhra pradesh",
+        "count": 2
+      },
+      {
+        "name": "akshara degree college",
+        "state": "andhra pradesh",
+        "count": 2
+      },
+      {
+        "name": "aligarh college of engineering and technology, aligarh",
+        "state": "uttar pradesh",
+        "count": 2
+      },
+      {
+        "name": "annai college of education",
+        "state": "tamil nadu",
+        "count": 3
+      },
+      {
+        "name": "annai fathima college of education",
+        "state": "tamil nadu",
+        "count": 2
+      },
+      {
+        "name": "apex computer education",
+        "state": "madhya pradesh",
+        "count": 2
+      },
+      {
+        "name": "aravali college",
+        "state": "rajasthan",
+        "count": 2
+      },
+      {
+        "name": "aravali college of pharmacy",
+        "state": "rajasthan",
+        "count": 2
+      },
+      {
+        "name": "ars college of engineering",
+        "state": "tamil nadu",
+        "count": 2
+      },
+      {
+        "name": "aryavart college of education",
+        "state": "haryana",
+        "count": 2
+      },
+      {
+        "name": "ashwini ayurvedic medical college",
+        "state": "karnataka",
+        "count": 2
+      },
+      {
+        "name": "autonomous state medical college",
+        "state": "uttar pradesh",
+        "count": 3
+      },
+      {
+        "name": "avanthi degree college",
+        "state": "telangana",
+        "count": 2
+      },
+      {
+        "name": "baba farid college of pharmacy",
+        "state": "punjab",
+        "count": 2
+      },
+      {
+        "name": "balaji college of education",
+        "state": "haryana",
+        "count": 2
+      },
+      {
+        "name": "balaji college of nursing",
+        "state": "gujarat",
+        "count": 2
+      },
+      {
+        "name": "behara college of nursing",
+        "state": "andhra pradesh",
+        "count": 2
+      },
+      {
+        "name": "bharath college of education",
+        "state": "tamil nadu",
+        "count": 2
+      },
+      {
+        "name": "bharathi college of education",
+        "state": "tamil nadu",
+        "count": 2
+      },
+      {
+        "name": "bharathiyar college of education",
+        "state": "tamil nadu",
+        "count": 2
+      },
+      {
+        "name": "bhausaheb mulak ayurved mahavidyalaya, nagpur",
+        "state": "maharashtra",
+        "count": 2
+      },
+      {
+        "name": "bidhan chandra college",
+        "state": "west bengal",
+        "count": 2
+      },
+      {
+        "name": "bundelkhand college",
+        "state": "madhya pradesh",
+        "count": 2
+      },
+      {
+        "name": "c.r. college of education",
+        "state": "haryana",
+        "count": 2
+      },
+      {
+        "name": "c.s.i. college of education",
+        "state": "tamil nadu",
+        "count": 2
+      },
+      {
+        "name": "care college of education",
+        "state": "madhya pradesh",
+        "count": 2
+      },
+      {
+        "name": "centre for computer science and information technology",
+        "state": "kerala",
+        "count": 2
+      },
+      {
+        "name": "chaitanya college of education",
+        "state": "andhra pradesh",
+        "count": 2
+      },
+      {
+        "name": "chaitanya degree college",
+        "state": "telangana",
+        "count": 2
+      },
+      {
+        "name": "chanakya foundation",
+        "state": "bihar",
+        "count": 2
+      },
+      {
+        "name": "christ college",
+        "state": "kerala",
+        "count": 2
+      },
+      {
+        "name": "christ college of education for women",
+        "state": "tamil nadu",
+        "count": 2
+      },
+      {
+        "name": "christian college of education",
+        "state": "tamil nadu",
+        "count": 2
+      },
+      {
+        "name": "city college",
+        "state": "uttar pradesh",
+        "count": 2
+      },
+      {
+        "name": "college of agriculture and research station",
+        "state": "chhattisgarh",
+        "count": 2
+      },
+      {
+        "name": "college of agriculture engineering and technology",
+        "state": "maharashtra",
+        "count": 2
+      },
+      {
+        "name": "college of dairy and food technology",
+        "state": "rajasthan",
+        "count": 2
+      },
+      {
+        "name": "college of dairy science and technology",
+        "state": "kerala",
+        "count": 2
+      },
+      {
+        "name": "college of forestry",
+        "state": "maharashtra",
+        "count": 2
+      },
+      {
+        "name": "college of horticulture and forestry",
+        "state": "uttar pradesh",
+        "count": 2
+      },
+      {
+        "name": "college of management studies, kanpur",
+        "state": "uttar pradesh",
+        "count": 2
+      },
+      {
+        "name": "college of pharmacy",
+        "state": "madhya pradesh",
+        "count": 2
+      },
+      {
+        "name": "college of teacher education",
+        "state": "odisha",
+        "count": 2
+      },
+      {
+        "name": "college of veterinary science",
+        "state": "punjab",
+        "count": 2
+      },
+      {
+        "name": "creative computer academy",
+        "state": "madhya pradesh",
+        "count": 2
+      },
+      {
+        "name": "d508 st.thomas degree college raichur",
+        "state": "karnataka",
+        "count": 2
+      },
+      {
+        "name": "dc school of architecture and design",
+        "state": "kerala",
+        "count": 2
+      }
+    ]
+  },
+  "parent_relationship": {
+    "total_university_codes_loaded": 1440,
+    "parent_code_column": "university_aishe_code",
+    "total_colleges": 54333,
+    "null_parent_code": 52,
+    "malformed_parent_codes": 7,
+    "malformed_values": [
+      "U-"
+    ],
+    "valid_matched": 54274,
+    "valid_unmatched": 0,
+    "match_rate_pct": 100.0,
+    "unique_name_mismatches": 9,
+    "name_mismatch_samples": [
+      {
+        "aishe_code": "U-0219",
+        "college_says": "RAICHUR UNIVERSITY",
+        "university_dataset_says": "Gulbarga University, Gulbarga"
+      },
+      {
+        "aishe_code": "U-0270",
+        "college_says": "MADHYA PRADESH AYURVIGYAN VISHWAVIDHLAYA, JABALPUR",
+        "university_dataset_says": "Devi Ahilya Vishwavidyalaya, Indore"
+      },
+      {
+        "aishe_code": "U-0524",
+        "college_says": "MAHAYOGI GURU GORAKHNATH AYUSH UNIVERSITY",
+        "university_dataset_says": "UNIVERSITY OF LUCKNOW"
+      },
+      {
+        "aishe_code": "U-0017",
+        "college_says": "Kakatiya University, Warangal",
+        "university_dataset_says": "Jawaharlal Nehru Technological University, Hyderabad"
+      },
+      {
+        "aishe_code": "U-0413",
+        "college_says": "Govind Guru Tribal University, Banswara",
+        "university_dataset_says": "Mohan Lal Sukhadia University, Uaipur"
+      },
+      {
+        "aishe_code": "U-0015",
+        "college_says": "JAWAHARLAL NEHRU TECHNOLOGICAL UNIVERSITY GURAJADA VIZIANAGARAM",
+        "university_dataset_says": "Jawaharlal Nehru Technological University, Kakinada"
+      },
+      {
+        "aishe_code": "U-0562",
+        "college_says": "SOBAN SINGH JEENA UNIVERSITY",
+        "university_dataset_says": "Kumaun University, Nainital"
+      },
+      {
+        "aishe_code": "U-0135",
+        "college_says": "SARVAJANIK UNIVERSITY",
+        "university_dataset_says": "Gujarat Technological University, Ahmedabad"
+      },
+      {
+        "aishe_code": "U-0280",
+        "college_says": "Anna University, Chennai",
+        "university_dataset_says": "Maharishi  Mahesh Yogi Vedic Vishwavidyalaya"
+      }
+    ],
+    "manual_review_needed": [
+      "52 colleges with NULL parent code",
+      "7 colleges with malformed parent code",
+      "9 unique university name mismatches (mostly spelling/abbreviation differences)"
+    ]
+  }
+}
