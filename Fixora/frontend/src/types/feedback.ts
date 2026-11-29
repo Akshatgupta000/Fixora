@@ -36,6 +36,7 @@ export interface SelectedLocation {
 
 export interface FeedbackItem {
     id: number;
+    user_id?: number;
     title: string;
     body: string;
     location: string | null;

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import api from '@/services/api';
 import { useAuthStore } from '@/store/auth';
 import { toast } from 'sonner';
-import { Plus, Filter, MessageSquare, ThumbsUp, Calendar, MapPin, Image as ImageIcon } from 'lucide-react';
+import { Plus, Filter, MessageSquare, ThumbsUp, Calendar, MapPin, Image as ImageIcon, Trash2 } from 'lucide-react';
 import { formatDateTime } from '@/lib/utils';
 import ReportProblemForm from '@/components/feedback/ReportProblemForm';
 import type { FeedbackItem, PaginatedFeedbackResponse } from '@/types/feedback';
@@ -67,6 +67,18 @@ export default function FeedbackPage() {
         } catch (err: unknown) {
             const axiosErr = err as { response?: { data?: { detail?: string } } };
             toast.error(axiosErr.response?.data?.detail ?? 'Vote failed.');
+        }
+    };
+
+    const handleDelete = async (id: number, title: string) => {
+        if (!window.confirm(`Delete feedback "${title}"? This cannot be undone.`)) return;
+        try {
+            await api.delete(`/api/v1/feedback/${id}`);
+            toast.success('Feedback deleted.');
+            void fetchFeedback(meta.current_page);
+        } catch (err: unknown) {
+            const axiosErr = err as { response?: { data?: { detail?: string } } };
+            toast.error(axiosErr.response?.data?.detail ?? 'Failed to delete feedback.');
         }
     };
 
@@ -220,6 +232,17 @@ export default function FeedbackPage() {
                                         <MessageSquare className="h-3 w-3" />
                                         {fb.comments_count}
                                     </div>
+                                    {user && (user.id === fb.user_id || user.role === 'admin') && (
+                                        <button
+                                            type="button"
+                                            aria-label={`Delete ${fb.title}`}
+                                            onClick={() => handleDelete(fb.id, fb.title)}
+                                            className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                                            title="Delete feedback"
+                                        >
+                                            <Trash2 className="h-4 w-4" />
+                                        </button>
+                                    )}
                                 </div>
                             </div>
                         </div>
