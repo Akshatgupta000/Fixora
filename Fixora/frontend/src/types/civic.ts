@@ -202,3 +202,56 @@ export interface AuditEventItem {
     created_at: string;
 }
 
+export interface AISHEUniversity {
+  id: number;
+  aishe_code: string;
+  name: string;
+  state: string | null;
+  district: string | null;
+  website?: string | null;
+  establishment_year: number | null;
+  location: string | null;
+  university_type: string | null;
+  source_dataset?: string | null;
+  created_at?: string | null;
+}
+
+export interface AISHECollege {
+  id: number;
+  aishe_code: string;
+  name: string;
+  state: string | null;
+  district: string | null;
+  management: string | null;
+  college_type: string | null;
+  reported_university_code?: string | null;
+  reported_university_name: string | null;
+  parent_university_id?: number | null;
+  parent_relationship_status: string;
+  created_at?: string | null;
+}
+
+export interface AISHEStats {
+  total_universities: number;
+  total_colleges: number;
+  states_covered: number;
+  unmatched_colleges: number;
+  last_import: string | null;
+}
+
+export interface PaginatedUniversities {
+  items: AISHEUniversity[];
+  total: number;
+  page: number;
+  page_size: number;
+  total_pages?: number;
+}
+
+export interface PaginatedColleges {
+  items: AISHECollege[];
+  total: number;
+  page: number;
+  page_size: number;
+  total_pages?: number;
+}
+

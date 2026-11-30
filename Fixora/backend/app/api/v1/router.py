@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
 from app.api.v1 import (
+    aishe,
     analytics,
     auth,
     challenges,
@@ -28,3 +29,4 @@ api_router.include_router(organizations.router)
 api_router.include_router(challenges.router)
 api_router.include_router(projects.router)
 api_router.include_router(notifications.router)
+api_router.include_router(aishe.router)

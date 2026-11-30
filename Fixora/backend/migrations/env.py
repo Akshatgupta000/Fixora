@@ -9,7 +9,9 @@ import app.models  # noqa: F401
 
 config = context.config
 settings = get_settings()
-config.set_main_option("sqlalchemy.url", settings.DATABASE_URL)
+# Escape % signs so configparser does not treat them as interpolation sequences
+# (needed when the DATABASE_URL contains percent-encoded characters, e.g. %40 for @)
+config.set_main_option("sqlalchemy.url", settings.DATABASE_URL.replace("%", "%%"))
 
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
