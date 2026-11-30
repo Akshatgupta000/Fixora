@@ -1,7 +1,9 @@
 from datetime import datetime
 from typing import Any, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from app.schemas.aishe import AISHEUniversityListItem
 
 
 # ── Clusters ─────────────────────────────────────────────────────────────────
@@ -137,6 +139,7 @@ class IndustryCapabilityUpsert(BaseModel):
     equipment_available: bool = False
     api_access_available: bool = False
     deployment_support: bool = True
+    details: Optional[dict[str, Any]] = None
 
 
 class IndustryCapabilityOut(BaseModel):
@@ -151,20 +154,43 @@ class IndustryCapabilityOut(BaseModel):
     equipment_available: bool
     api_access_available: bool
     deployment_support: bool
+    details: Optional[dict[str, Any]] = None
 
 
 class OrganizationCreate(BaseModel):
     name: str = Field(..., min_length=2, max_length=255)
     description: Optional[str] = None
     org_type: Literal["university", "government_dept", "industry_company", "startup", "csr_org"] = "university"
-    website: Optional[str] = None
-    contact_email: Optional[str] = None
-    district: str = "General"
-    state: str = "General"
+    website: Optional[str] = Field(None, max_length=255)
+    contact_email: Optional[str] = Field(None, max_length=255)
+    address: Optional[str] = Field(None, max_length=500)
+    city: Optional[str] = Field(None, max_length=120)
+    district: str = Field(default="General", min_length=1, max_length=120)
+    state: str = Field(default="General", min_length=1, max_length=120)
     latitude: Optional[float] = None
     longitude: Optional[float] = None
     areas_of_expertise: list[str] = Field(default_factory=list)
     available_resources: list[str] = Field(default_factory=list)
+    aishe_university_id: Optional[int] = None
+    aishe_code: Optional[str] = Field(None, max_length=32)
+    departments: list[DepartmentCreate] = Field(default_factory=list)
+    faculty_profiles: list[FacultyCreate] = Field(default_factory=list)
+    laboratories: list[LaboratoryCreate] = Field(default_factory=list)
+    industry_capability: Optional[IndustryCapabilityUpsert] = None
+
+    @model_validator(mode="after")
+    def validate_org_specific_fields(self) -> "OrganizationCreate":
+        if not self.name.strip():
+            raise ValueError("Organization name cannot be blank.")
+        if not self.district.strip():
+            raise ValueError("District cannot be blank.")
+        if not self.state.strip():
+            raise ValueError("State cannot be blank.")
+        if self.org_type != "university" and (self.aishe_university_id is not None or (self.aishe_code and self.aishe_code.strip())):
+            raise ValueError("AISHE university linking is only supported for university organizations.")
+        if self.org_type != "university" and (self.departments or self.faculty_profiles or self.laboratories):
+            raise ValueError("Departments, faculty profiles, and laboratories are only valid for university organizations.")
+        return self
 
 
 class OrganizationOut(BaseModel):
@@ -177,6 +203,7 @@ class OrganizationOut(BaseModel):
     verified_status: str
     website: Optional[str] = None
     contact_email: Optional[str] = None
+    address: Optional[str] = None
     district: str
     state: str
     latitude: Optional[float] = None
@@ -184,6 +211,9 @@ class OrganizationOut(BaseModel):
     areas_of_expertise: Optional[list[str]] = Field(default_factory=list)
     available_resources: Optional[list[str]] = Field(default_factory=list)
     is_sample_data: bool = False
+    aishe_university_id: Optional[int] = None
+    aishe_college_id: Optional[int] = None
+    aishe_university: Optional[AISHEUniversityListItem] = None
     departments: list[DepartmentOut] = Field(default_factory=list)
     faculty_profiles: list[FacultyOut] = Field(default_factory=list)
     laboratories: list[LaboratoryOut] = Field(default_factory=list)

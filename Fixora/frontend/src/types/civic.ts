@@ -74,11 +74,18 @@ export interface Organization {
     description: string | null;
     org_type: string;
     verified_status: string;
+    website?: string | null;
+    contact_email?: string | null;
+    address?: string | null;
     district: string;
     state: string;
     areas_of_expertise: string[];
+    available_resources?: string[];
     is_sample_data: boolean;
-    departments: Array<{ id: number; name: string; code: string }>;
+    aishe_university_id?: number | null;
+    aishe_college_id?: number | null;
+    aishe_university?: AISHEUniversity | null;
+    departments: Array<{ id: number; name: string; code: string; head_of_department?: string | null }>;
     faculty_profiles: Array<{
         id: number;
         name: string;
@@ -101,6 +108,7 @@ export interface Organization {
         equipment_available: boolean;
         api_access_available: boolean;
         deployment_support: boolean;
+        details?: Record<string, unknown> | null;
     } | null;
 }
 

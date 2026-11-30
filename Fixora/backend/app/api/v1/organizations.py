@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.api.deps import get_current_user, require_officer_or_admin
 from app.database.session import get_db
+from app.models.aishe import AISHEUniversity
 from app.models.models import (
     FacultyProfile,
     IndustryCapability,
@@ -36,6 +37,7 @@ def list_organizations(
     db: Session = Depends(get_db),
 ) -> list[OrganizationOut]:
     q = db.query(Organization).options(
+        joinedload(Organization.aishe_university),
         joinedload(Organization.departments),
         joinedload(Organization.faculty_profiles),
         joinedload(Organization.laboratories),
@@ -55,14 +57,84 @@ def create_organization(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> OrganizationOut:
+    aishe_uni: AISHEUniversity | None = None
+    if payload.aishe_university_id is not None:
+        aishe_uni = db.query(AISHEUniversity).filter(AISHEUniversity.id == payload.aishe_university_id).first()
+        if not aishe_uni:
+            raise HTTPException(status_code=404, detail="AISHE university not found")
+
+    if payload.aishe_code and payload.aishe_code.strip():
+        code = payload.aishe_code.strip().upper()
+        by_code = db.query(AISHEUniversity).filter(AISHEUniversity.aishe_code == code).first()
+        if not by_code:
+            raise HTTPException(status_code=404, detail=f"AISHE university code '{code}' not found")
+        if aishe_uni and aishe_uni.id != by_code.id:
+            raise HTTPException(
+                status_code=400,
+                detail="aishe_university_id and aishe_code refer to different AISHE universities",
+            )
+        aishe_uni = by_code
+
+    org_data = payload.model_dump(
+        exclude={
+            "city",
+            "aishe_code",
+            "departments",
+            "faculty_profiles",
+            "laboratories",
+            "industry_capability",
+        }
+    )
+    if aishe_uni:
+        org_data["aishe_university_id"] = aishe_uni.id
+        if (not org_data.get("state") or org_data["state"] == "General") and aishe_uni.state:
+            org_data["state"] = aishe_uni.state
+        if (not org_data.get("district") or org_data["district"] == "General") and aishe_uni.district:
+            org_data["district"] = aishe_uni.district
+        if not org_data.get("website") and aishe_uni.website:
+            org_data["website"] = aishe_uni.website
+
+    if payload.city and payload.city.strip() and not org_data.get("address"):
+        org_data["address"] = payload.city.strip()
+
     org = Organization(
-        **payload.model_dump(),
+        **org_data,
         verified_status="verified" if current_user.role in {"admin", "government_officer"} else "pending",
     )
     db.add(org)
+    db.flush()
+
+    for dept in payload.departments:
+        db.add(UniversityDepartment(organization_id=org.id, **dept.model_dump()))
+
+    for fac in payload.faculty_profiles:
+        db.add(FacultyProfile(organization_id=org.id, user_id=current_user.id, **fac.model_dump()))
+
+    for lab in payload.laboratories:
+        db.add(Laboratory(organization_id=org.id, **lab.model_dump()))
+
+    if payload.industry_capability is not None:
+        cap_data = payload.industry_capability.model_dump()
+        if payload.city and payload.city.strip():
+            details = dict(cap_data.get("details") or {})
+            details.setdefault("city", payload.city.strip())
+            cap_data["details"] = details
+        db.add(IndustryCapability(organization_id=org.id, **cap_data))
+
     db.commit()
-    db.refresh(org)
-    return OrganizationOut.model_validate(org)
+    created = (
+        db.query(Organization)
+        .options(
+            joinedload(Organization.aishe_university),
+            joinedload(Organization.departments),
+            joinedload(Organization.faculty_profiles),
+            joinedload(Organization.laboratories),
+            joinedload(Organization.industry_capability),
+        )
+        .filter(Organization.id == org.id)
+        .one()
+    )
+    return OrganizationOut.model_validate(created)
 
 
 @router.post("/{org_id}/verify", response_model=OrganizationOut)
