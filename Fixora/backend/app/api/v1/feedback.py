@@ -28,7 +28,7 @@ from app.schemas.feedback import (
     PriorityDecisionOut,
     PriorityOverrideRequest,
 )
-from app.services.ai_service import find_similar_feedback
+from app.services.ai_service import find_similar_feedback, invalidate_analytics_cache
 from app.services.audit_service import create_notification, record_audit_event
 from app.services.priority_service import override_priority, upsert_priority_assessment
 from app.services.storage_service import save_feedback_image
@@ -291,6 +291,7 @@ async def create_feedback(
         upsert_priority_assessment(db, fb)
         db.commit()
         db.refresh(fb)
+        invalidate_analytics_cache()
     except SQLAlchemyError as exc:
         db.rollback()
         logger.exception("Database error while creating feedback for user_id=%s: %s", current_user.id, exc)
@@ -355,6 +356,7 @@ def update_feedback(
 
     db.commit()
     db.refresh(fb)
+    invalidate_analytics_cache()
     return _serialize_feedback(fb, include_details=True)
 
 
@@ -371,6 +373,7 @@ def delete_feedback(
         raise HTTPException(status_code=403, detail="Not authorized to delete this feedback")
     db.delete(fb)
     db.commit()
+    invalidate_analytics_cache()
     return {"message": "Feedback deleted successfully"}
 
 
@@ -447,6 +450,7 @@ def update_feedback_status(
     )
     db.commit()
     db.refresh(status_entry)
+    invalidate_analytics_cache()
     return FeedbackStatusOut.model_validate(status_entry)
 
 
@@ -487,6 +491,7 @@ def reopen_feedback(
     )
     db.commit()
     db.refresh(status_entry)
+    invalidate_analytics_cache()
     return FeedbackStatusOut.model_validate(status_entry)
 
 
@@ -502,6 +507,7 @@ def calculate_feedback_priority(
     assessment = upsert_priority_assessment(db, fb)
     db.commit()
     db.refresh(assessment)
+    invalidate_analytics_cache()
     return PriorityAssessmentOut.model_validate(assessment)
 
 

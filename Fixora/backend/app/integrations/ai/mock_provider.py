@@ -105,71 +105,88 @@ class MockAIProvider(AIProvider):
         )
 
     def generate_analytics(self, summary_data: dict[str, Any]) -> dict[str, Any]:
+        total_feedback = int(summary_data.get("total_feedback", 0) or 0)
+        real_topics: list[dict[str, Any]] = summary_data.get("topics") or []
         dept_dist: dict[str, int] = summary_data.get("department_distribution", {}) or {}
-        top_depts = sorted(dept_dist.items(), key=lambda x: x[1], reverse=True)
 
-        prioritized_topics = []
-        for idx, (dept, count) in enumerate(top_depts[:5]):
-            prioritized_topics.append({
-                "id": f"topic_{idx + 1}",
-                "topic": f"{dept} Improvements",
-                "category": dept,
-                "description": f"Citizen feedback reports assigned to {dept}",
-                "urgency_score": max(40, 90 - idx * 10),
-                "sentiment_score": 65,
-                "frequency": count,
-                "impact_score": max(50, 88 - idx * 8),
-                "priority_score": max(50, 90 - idx * 8),
-                "department": dept,
-                "feedback_count": count,
-                "locations": ["Downtown", "Citywide"],
-                "timeframe": "Last 30 days",
-                "trend": "up" if idx == 0 else "stable",
-                "recommended_action": f"Review and triage pending {dept} items",
-                "ai_summary": f"{count} citizen submissions currently routed to {dept}.",
-                "related_keywords": [dept.lower(), "service", "community"],
-                "citizen_voices": {"positive": 25, "negative": 55, "neutral": 20},
-            })
+        empty_recs = {
+            "immediate_actions": [],
+            "long_term_strategies": [],
+            "resource_allocation": [],
+            "communication_strategies": [],
+        }
 
+        if total_feedback <= 0 or (not real_topics and not dept_dist):
+            return {
+                "prioritized_topics": [],
+                "ai_recommendations": empty_recs,
+            }
+
+        prioritized_topics = list(real_topics)
         if not prioritized_topics:
-            prioritized_topics.append({
-                "id": "topic_infrastructure",
-                "topic": "Infrastructure Maintenance",
-                "category": "Public Works",
-                "description": "Road repairs, utility maintenance, and infrastructure updates",
-                "urgency_score": 85,
-                "sentiment_score": 70,
-                "frequency": summary_data.get("total_feedback", 0),
-                "impact_score": 88,
-                "priority_score": 88,
-                "department": "Public Works",
-                "feedback_count": summary_data.get("total_feedback", 0),
-                "locations": ["Downtown"],
-                "timeframe": "Last 30 days",
-                "trend": "up",
-                "recommended_action": "Prioritize road repair schedule and increase maintenance frequency",
-                "ai_summary": "Citizens are reporting infrastructure issues requiring attention.",
-                "related_keywords": ["roads", "potholes", "maintenance"],
-                "citizen_voices": {"positive": 20, "negative": 65, "neutral": 15},
-            })
+            top_depts = sorted(dept_dist.items(), key=lambda x: x[1], reverse=True)
+            for idx, (dept, count) in enumerate(top_depts[:5]):
+                prioritized_topics.append({
+                    "id": f"dept_{idx + 1}",
+                    "topic": dept,
+                    "category": dept,
+                    "description": f"Citizen feedback reports assigned to {dept}",
+                    "urgency_score": 50.0,
+                    "sentiment_score": 50.0,
+                    "frequency": count,
+                    "impact_score": 50.0,
+                    "priority_score": 50.0,
+                    "department": dept,
+                    "feedback_count": count,
+                    "locations": [],
+                    "timeframe": "All recorded feedback",
+                    "trend": "stable",
+                    "recommended_action": f"Review and triage {count} item(s) routed to {dept}",
+                    "ai_summary": f"{count} citizen submission(s) currently routed to {dept}.",
+                    "related_keywords": [],
+                    "citizen_voices": {"positive": 0, "negative": 0, "neutral": count},
+                })
+
+        lead = prioritized_topics[0]
+        lead_dept = lead.get("department") or lead.get("topic") or "General Services"
+        lead_count = lead.get("feedback_count", total_feedback)
+        lead_locs = [str(loc) for loc in (lead.get("locations") or []) if loc]
+        loc_phrase = f" in {', '.join(lead_locs[:3])}" if lead_locs else ""
+
+        urgency_breakdown = summary_data.get("urgency_breakdown") or {}
+        urgent_total = int(urgency_breakdown.get("critical", 0) or 0) + int(urgency_breakdown.get("high", 0) or 0)
+
+        immediate_actions = [
+            f"Triage {lead_count} submission(s) under '{lead.get('topic', lead_dept)}' ({lead_dept}){loc_phrase}."
+        ]
+        if urgent_total > 0:
+            immediate_actions.append(
+                f"Prioritize {urgent_total} high/critical-urgency report(s) currently awaiting resolution."
+            )
+
+        long_term_strategies = [
+            f"Review recurring root causes in {lead_dept} across {total_feedback} total submission(s)."
+        ]
+        if len(prioritized_topics) > 1:
+            second = prioritized_topics[1]
+            long_term_strategies.append(
+                f"Coordinate cross-department follow-up between {lead_dept} and {second.get('department', second.get('topic'))}."
+            )
+
+        resource_allocation = [
+            f"Allocate review capacity proportionally to {lead_dept} ({lead_count} of {total_feedback} submissions)."
+        ]
+        communication_strategies = [
+            f"Publish status updates for active {lead_dept} reports{loc_phrase} to keep citizens informed."
+        ]
 
         return {
             "prioritized_topics": prioritized_topics,
             "ai_recommendations": {
-                "immediate_actions": [
-                    "Address critical and high-urgency infrastructure issues first",
-                    "Acknowledge pending citizen submissions under review",
-                ],
-                "long_term_strategies": [
-                    "Establish department-specific SLA response targets",
-                    "Expand proactive neighborhood maintenance schedules",
-                ],
-                "resource_allocation": [
-                    "Allocate additional field crews to highest-volume departments",
-                ],
-                "communication_strategies": [
-                    "Publish regular status updates on resolved and implemented feedback",
-                ],
+                "immediate_actions": immediate_actions,
+                "long_term_strategies": long_term_strategies,
+                "resource_allocation": resource_allocation,
+                "communication_strategies": communication_strategies,
             },
         }
 

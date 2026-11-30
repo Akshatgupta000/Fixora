@@ -86,16 +86,16 @@ class GeminiProvider(AIProvider):
             return self.fallback.chat(messages, max_tokens=max_tokens, temperature=temperature)
 
     def generate_analytics(self, summary_data: dict[str, Any]) -> dict[str, Any]:
+        if int(summary_data.get("total_feedback", 0) or 0) <= 0:
+            return self.fallback.generate_analytics(summary_data)
         if not self.settings.GEMINI_API_KEY:
             return self.fallback.generate_analytics(summary_data)
 
         prompt = (
-            "Based on the following citizen feedback summary, return a JSON object with "
-            "'prioritized_topics' (array of topic objects with id, topic, category, description, "
-            "urgency_score, sentiment_score, frequency, impact_score, priority_score, department, "
-            "feedback_count, locations, timeframe, trend, recommended_action, ai_summary, "
-            "related_keywords, citizen_voices) and 'ai_recommendations' (object with "
-            "immediate_actions, long_term_strategies, resource_allocation, communication_strategies).\n\n"
+            "Based ONLY on the following real citizen feedback summary and topics, return a JSON object with "
+            "'prioritized_topics' (matching the provided topics and counts without inventing new topics, locations, or fake scores) "
+            "and 'ai_recommendations' (object with immediate_actions, long_term_strategies, resource_allocation, "
+            "communication_strategies grounded strictly in the provided data).\n\n"
             f"Summary:\n{json.dumps(summary_data)}"
         )
         try:

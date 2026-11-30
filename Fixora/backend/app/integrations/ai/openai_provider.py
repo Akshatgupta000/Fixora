@@ -91,6 +91,8 @@ class OpenAIProvider(AIProvider):
             return self.fallback.chat(messages, max_tokens=max_tokens, temperature=temperature)
 
     def generate_analytics(self, summary_data: dict[str, Any]) -> dict[str, Any]:
+        if int(summary_data.get("total_feedback", 0) or 0) <= 0:
+            return self.fallback.generate_analytics(summary_data)
         if not self.settings.OPENAI_API_KEY:
             return self.fallback.generate_analytics(summary_data)
 
@@ -103,12 +105,15 @@ class OpenAIProvider(AIProvider):
                 messages=[
                     {
                         "role": "system",
-                        "content": "You are an AI assistant for government analytics. Return valid JSON.",
+                        "content": (
+                            "You are an AI assistant for government analytics. Return valid JSON. "
+                            "Never invent topics, counts, or locations not present in the input."
+                        ),
                     },
                     {
                         "role": "user",
                         "content": (
-                            "Return JSON with 'prioritized_topics' and 'ai_recommendations' based on:\n"
+                            "Return JSON with 'prioritized_topics' and 'ai_recommendations' grounded strictly in:\n"
                             f"{json.dumps(summary_data)}"
                         ),
                     },

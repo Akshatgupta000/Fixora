@@ -6,6 +6,7 @@ from app.api.deps import get_current_user, require_officer_or_admin
 from app.database.session import get_db
 from app.models.models import ClusterMember, Feedback, ProblemCluster, User
 from app.schemas.civic import ClusterCreate, ClusterOut, ClusterSplitRequest, ClusterUpdate
+from app.services.ai_service import invalidate_analytics_cache
 from app.services.audit_service import record_audit_event
 from app.services.clustering_service import (
     _refresh_cluster_population,
@@ -79,6 +80,7 @@ def create_cluster(
     )
     db.commit()
     db.refresh(cluster)
+    invalidate_analytics_cache()
     return ClusterOut.model_validate(cluster)
 
 
@@ -129,6 +131,7 @@ def update_cluster(
     )
     db.commit()
     db.refresh(cluster)
+    invalidate_analytics_cache()
     return ClusterOut.model_validate(cluster)
 
 

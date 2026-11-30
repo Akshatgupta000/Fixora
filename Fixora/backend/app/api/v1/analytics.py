@@ -5,7 +5,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends
 from sqlalchemy import desc, func
 from sqlalchemy.orm import Session, joinedload
 
-from app.api.deps import get_current_user, require_admin
+from app.api.deps import get_current_user, require_admin, require_officer_or_admin
 from app.database.session import get_db
 from app.models.models import AIAnalysis, Feedback, FeedbackComment, FeedbackVote, User
 from app.schemas.analytics import JobProgressOut
@@ -13,6 +13,7 @@ from app.services.ai_service import (
     ANALYTICS_CACHE_KEY,
     ANALYTICS_STATUS_KEY,
     build_fallback_analytics,
+    invalidate_analytics_cache,
 )
 from app.services.cache_service import cache
 from app.tasks.background import run_ai_analytics_sync
@@ -25,17 +26,21 @@ def get_analytics(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> dict[str, Any]:
+    live_total = db.query(func.count(Feedback.id)).scalar() or 0
     cached = cache.get(ANALYTICS_CACHE_KEY)
     if cached:
-        cached["is_cached"] = True
-        return cached
+        cached_total = (cached.get("insights") or {}).get("total_feedback")
+        if cached_total == live_total:
+            cached["is_cached"] = True
+            return cached
+        invalidate_analytics_cache()
     return build_fallback_analytics(db)
 
 
 @router.post("/analytics/generate-ai")
 def generate_analytics(
     background_tasks: BackgroundTasks,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_officer_or_admin),
 ) -> dict[str, str]:
     status_data = cache.get(ANALYTICS_STATUS_KEY)
     if status_data and status_data.get("status") == "processing":
@@ -56,9 +61,8 @@ def generate_analytics(
 
 
 @router.post("/analytics/clear-cache")
-def clear_analytics_cache(current_user: User = Depends(get_current_user)) -> dict[str, str]:
-    cache.delete(ANALYTICS_CACHE_KEY)
-    cache.delete(ANALYTICS_STATUS_KEY)
+def clear_analytics_cache(current_user: User = Depends(require_officer_or_admin)) -> dict[str, str]:
+    invalidate_analytics_cache()
     return {"message": "Cache cleared successfully!"}
 
 
