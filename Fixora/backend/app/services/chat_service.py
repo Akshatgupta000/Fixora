@@ -1,13 +1,14 @@
 import time
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, Optional
 
 from sqlalchemy import case, desc, func, or_
 from sqlalchemy.orm import Session
 
+from app.api.deps import OFFICER_ROLES
 from app.core.config import get_settings
 from app.integrations.ai.factory import get_ai_provider
-from app.models.models import Conversation, Feedback, Message
+from app.models.models import Conversation, Feedback, Message, User
 from app.services.token_service import TokenOptimizationService
 
 COMMON_STOPWORDS = {
@@ -34,7 +35,12 @@ class ChatService:
                 result.append(w)
         return result
 
-    def _get_feedback_context(self, db: Session, user_message: str) -> dict[str, Any]:
+    def _get_feedback_context(
+        self,
+        db: Session,
+        user_message: str,
+        current_user: Optional[User] = None,
+    ) -> dict[str, Any]:
         keywords = self._extract_keywords(user_message)
         urgency_order = case(
             (Feedback.urgency_level == "critical", 1),
@@ -42,7 +48,15 @@ class ChatService:
             (Feedback.urgency_level == "medium", 3),
             else_=4,
         )
-        query = db.query(Feedback).order_by(urgency_order, desc(Feedback.created_at))
+        scoped_query = db.query(Feedback)
+        if current_user is None:
+            scoped_query = scoped_query.filter(Feedback.is_public.is_(True))
+        elif current_user.role not in OFFICER_ROLES:
+            scoped_query = scoped_query.filter(
+                or_(Feedback.is_public.is_(True), Feedback.user_id == current_user.id)
+            )
+
+        query = scoped_query.order_by(urgency_order, desc(Feedback.created_at))
 
         if keywords:
             filters = []
@@ -61,17 +75,17 @@ class ChatService:
         else:
             samples = query.limit(self.settings.CHAT_FEEDBACK_SAMPLE_SIZE).all()
 
-        total_feedback = db.query(func.count(Feedback.id)).scalar() or 0
+        total_feedback = scoped_query.with_entities(func.count(Feedback.id)).scalar() or 0
         sentiment_dist = {
-            "positive": db.query(func.count(Feedback.id)).filter(Feedback.sentiment == "positive").scalar() or 0,
-            "negative": db.query(func.count(Feedback.id)).filter(Feedback.sentiment == "negative").scalar() or 0,
-            "neutral": db.query(func.count(Feedback.id)).filter(Feedback.sentiment == "neutral").scalar() or 0,
+            "positive": scoped_query.filter(Feedback.sentiment == "positive").with_entities(func.count(Feedback.id)).scalar() or 0,
+            "negative": scoped_query.filter(Feedback.sentiment == "negative").with_entities(func.count(Feedback.id)).scalar() or 0,
+            "neutral": scoped_query.filter(Feedback.sentiment == "neutral").with_entities(func.count(Feedback.id)).scalar() or 0,
         }
         urgency_dist = {
-            "critical": db.query(func.count(Feedback.id)).filter(Feedback.urgency_level == "critical").scalar() or 0,
-            "high": db.query(func.count(Feedback.id)).filter(Feedback.urgency_level == "high").scalar() or 0,
-            "medium": db.query(func.count(Feedback.id)).filter(Feedback.urgency_level == "medium").scalar() or 0,
-            "low": db.query(func.count(Feedback.id)).filter(Feedback.urgency_level == "low").scalar() or 0,
+            "critical": scoped_query.filter(Feedback.urgency_level == "critical").with_entities(func.count(Feedback.id)).scalar() or 0,
+            "high": scoped_query.filter(Feedback.urgency_level == "high").with_entities(func.count(Feedback.id)).scalar() or 0,
+            "medium": scoped_query.filter(Feedback.urgency_level == "medium").with_entities(func.count(Feedback.id)).scalar() or 0,
+            "low": scoped_query.filter(Feedback.urgency_level == "low").with_entities(func.count(Feedback.id)).scalar() or 0,
         }
 
         return {
@@ -126,11 +140,18 @@ class ChatService:
             f"RECENT RELEVANT FEEDBACK SAMPLES:\n{sample_summary}\n"
         )
 
-    def process_message(self, db: Session, conversation: Conversation, user_message: str) -> dict[str, Any]:
+    def process_message(
+        self,
+        db: Session,
+        conversation: Conversation,
+        user_message: str,
+        current_user: Optional[User] = None,
+    ) -> dict[str, Any]:
         if self.token_service.should_compress_history(conversation):
             self.token_service.compress_old_messages(db, conversation)
 
-        context = self._get_feedback_context(db, user_message)
+        actor = current_user or db.query(User).filter(User.id == conversation.user_id).first()
+        context = self._get_feedback_context(db, user_message, current_user=actor)
         system_msg = self._build_system_message(context)
         optimized_history = self.token_service.optimize_conversation_history(db, conversation)
 

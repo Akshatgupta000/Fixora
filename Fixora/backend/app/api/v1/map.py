@@ -1,8 +1,8 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import desc
+from sqlalchemy import desc, or_
 from sqlalchemy.orm import Session, joinedload
 
-from app.api.deps import get_current_user
+from app.api.deps import OFFICER_ROLES, get_current_user
 from app.database.session import get_db
 from app.models.models import Feedback, User
 from app.schemas.feedback import MapFeedbackOut
@@ -16,13 +16,14 @@ def get_map_feedback(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> list[MapFeedbackOut]:
-    items = (
+    q = (
         db.query(Feedback)
         .options(joinedload(Feedback.user), joinedload(Feedback.ai_analysis))
         .filter(Feedback.latitude.isnot(None), Feedback.longitude.isnot(None))
-        .order_by(desc(Feedback.created_at))
-        .all()
     )
+    if current_user.role not in OFFICER_ROLES:
+        q = q.filter(or_(Feedback.is_public.is_(True), Feedback.user_id == current_user.id))
+    items = q.order_by(desc(Feedback.created_at)).all()
     return [
         MapFeedbackOut(
             id=fb.id,

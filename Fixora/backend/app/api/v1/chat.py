@@ -81,7 +81,7 @@ def send_message(
 
     service = ChatService()
     try:
-        result = service.process_message(db, conv, payload.message)
+        result = service.process_message(db, conv, payload.message, current_user=current_user)
     except HTTPException:
         raise
     except Exception as exc:
