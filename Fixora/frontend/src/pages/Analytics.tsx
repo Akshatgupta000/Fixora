@@ -137,7 +137,12 @@ export default function AnalyticsPage() {
             if (attempt >= 40) {
                 stopPolling();
                 setGenerating(false);
-                toast.error('AI report generation timed out. Please refresh to check status.');
+                setJobProgress({
+                    progress: 0,
+                    status: 'failed',
+                    message: 'AI report generation timed out while waiting for completion. You can retry safely.',
+                });
+                toast.error('AI report generation timed out. You can retry safely.');
                 return;
             }
             try {
@@ -163,11 +168,35 @@ export default function AnalyticsPage() {
             } catch {
                 stopPolling();
                 setGenerating(false);
+                setJobProgress({
+                    progress: 0,
+                    status: 'failed',
+                    message: 'Unable to check AI report generation progress. Please retry.',
+                });
                 toast.error('Unable to check AI report generation progress.');
             }
         },
         [fetchAnalytics, stopPolling]
     );
+
+    useEffect(() => {
+        if (!isOfficerOrAdmin) return;
+        api.get<JobProgress>(`/api/v1/job-progress/${JOB_STATUS_KEY}`)
+            .then(({ data: prog }) => {
+                if (prog.status === 'processing' || prog.status === 'running') {
+                    setGenerating(true);
+                    setJobProgress(prog);
+                    pollTimerRef.current = window.setTimeout(() => {
+                        pollJobProgress(0);
+                    }, 1500);
+                } else if (prog.status === 'failed') {
+                    setJobProgress(prog);
+                }
+            })
+            .catch(() => {
+                // Non-fatal on mount
+            });
+    }, [isOfficerOrAdmin, pollJobProgress]);
 
     const handleGenerate = async () => {
         stopPolling();
@@ -289,9 +318,20 @@ export default function AnalyticsPage() {
                             : 'bg-blue-50 border-blue-200 text-blue-900'
                     }`}
                 >
-                    <div className="flex items-center justify-between text-xs font-medium">
+                    <div className="flex items-center justify-between text-xs font-medium gap-3">
                         <span>{jobProgress.message}</span>
-                        <span>{jobProgress.progress}%</span>
+                        <div className="flex items-center gap-2 shrink-0">
+                            {jobProgress.status === 'failed' && isOfficerOrAdmin && hasFeedback && !generating && (
+                                <button
+                                    type="button"
+                                    onClick={handleGenerate}
+                                    className="px-2.5 py-1 rounded border border-red-300 bg-white text-red-700 hover:bg-red-100 text-xs font-medium"
+                                >
+                                    Retry Generate AI
+                                </button>
+                            )}
+                            <span>{jobProgress.progress}%</span>
+                        </div>
                     </div>
                     <div className="w-full bg-white/70 rounded-full h-2 overflow-hidden">
                         <div

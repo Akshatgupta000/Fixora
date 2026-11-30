@@ -37,6 +37,7 @@ class Settings(BaseSettings):
     AI_PROVIDER: str = "gemini"  # gemini | openai | mock
     GEMINI_API_KEY: str = ""
     GEMINI_MODEL: str = "gemini-3.8-flash"
+    AI_REQUEST_TIMEOUT: int = 25  # seconds
     OPENAI_API_KEY: str = ""
     OPENAI_MODEL: str = "gpt-4o"
     OPENAI_REQUEST_TIMEOUT: int = 90

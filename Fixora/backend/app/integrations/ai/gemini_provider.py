@@ -17,8 +17,13 @@ class GeminiProvider(AIProvider):
 
     def _get_client(self):
         from google import genai  # type: ignore
+        from google.genai import types  # type: ignore
 
-        return genai.Client(api_key=self.settings.GEMINI_API_KEY)
+        timeout_ms = max(1000, int(self.settings.AI_REQUEST_TIMEOUT * 1000))
+        return genai.Client(
+            api_key=self.settings.GEMINI_API_KEY,
+            http_options=types.HttpOptions(timeout=timeout_ms),
+        )
 
     def analyze_feedback(self, title: str, body: str) -> AIAnalysisResult:
         if not self.settings.GEMINI_API_KEY:

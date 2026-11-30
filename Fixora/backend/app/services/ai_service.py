@@ -16,9 +16,57 @@ from app.services.priority_service import upsert_priority_assessment
 
 ANALYTICS_CACHE_KEY = "ai_analytics_data"
 ANALYTICS_STATUS_KEY = "ai_analytics_status"
+ANALYTICS_PROCESSING_TTL_SECONDS = 180
+ANALYTICS_TERMINAL_TTL_SECONDS = 3600
+ANALYTICS_STALE_SECONDS = 120
 
 _URGENCY_SCORE_MAP = {"critical": 95.0, "high": 75.0, "medium": 50.0, "low": 25.0}
 _URGENCY_LEVEL_NUM = {"critical": 4.0, "high": 3.0, "medium": 2.0, "low": 1.0}
+
+
+def set_analytics_status(
+    *,
+    status: str,
+    message: str,
+    progress: int,
+    started_at: Optional[str] = None,
+    completed_at: Optional[str] = None,
+    failed_at: Optional[str] = None,
+    ttl_seconds: int = ANALYTICS_PROCESSING_TTL_SECONDS,
+) -> dict[str, Any]:
+    """Persist analytics background job status with consistent schema and TTL."""
+    payload: dict[str, Any] = {
+        "status": status,
+        "message": message,
+        "progress": progress,
+    }
+    if started_at is not None:
+        payload["started_at"] = started_at
+    if completed_at is not None:
+        payload["completed_at"] = completed_at
+    if failed_at is not None:
+        payload["failed_at"] = failed_at
+    cache.set(ANALYTICS_STATUS_KEY, payload, ttl_seconds=ttl_seconds)
+    return payload
+
+
+def is_analytics_job_active(status_data: Optional[dict[str, Any]]) -> bool:
+    """Return True only when a processing job exists and is not stale."""
+    if not isinstance(status_data, dict):
+        return False
+    if status_data.get("status") not in ("pending", "processing", "running"):
+        return False
+    started_raw = status_data.get("started_at")
+    if not isinstance(started_raw, str) or not started_raw.strip():
+        return False
+    try:
+        started_dt = datetime.fromisoformat(started_raw)
+        if started_dt.tzinfo is None:
+            started_dt = started_dt.replace(tzinfo=timezone.utc)
+    except ValueError:
+        return False
+    age_seconds = (datetime.now(timezone.utc) - started_dt).total_seconds()
+    return age_seconds < ANALYTICS_STALE_SECONDS
 
 
 def invalidate_analytics_cache() -> None:
@@ -260,7 +308,11 @@ def _build_topic_record(
     }
 
 
-def _compute_analytics_snapshot(db: Session, use_ai_provider: bool = False) -> dict[str, Any]:
+def _compute_analytics_snapshot(
+    db: Session,
+    use_ai_provider: bool = False,
+    on_ai_stage: Optional[Any] = None,
+) -> dict[str, Any]:
     """Compute real database metrics, topics, and grounded recommendations."""
     feedbacks = (
         db.query(Feedback)
@@ -457,6 +509,8 @@ def _compute_analytics_snapshot(db: Session, use_ai_provider: bool = False) -> d
         "topics": prioritized_topics,
     }
 
+    if on_ai_stage is not None:
+        on_ai_stage()
     provider = get_ai_provider() if use_ai_provider else MockAIProvider()
     ai_parts = provider.generate_analytics(provider_context)
 
@@ -511,41 +565,56 @@ def build_fallback_analytics(db: Session) -> dict[str, Any]:
 
 def generate_and_cache_analytics(db: Session, user_id: Optional[int] = None) -> dict[str, Any]:
     """Run AI analytics generation grounded in real DB records and cache results."""
-    cache.set(
-        ANALYTICS_STATUS_KEY,
-        {
-            "status": "processing",
-            "message": "Generating AI analytics...",
-            "started_at": datetime.now(timezone.utc).isoformat(),
-            "progress": 25,
-        },
-        ttl_seconds=3600,
+    existing_status = cache.get(ANALYTICS_STATUS_KEY)
+    started_at = (
+        existing_status.get("started_at")
+        if isinstance(existing_status, dict) and existing_status.get("started_at")
+        else datetime.now(timezone.utc).isoformat()
+    )
+    set_analytics_status(
+        status="processing",
+        message="Preparing database analytics...",
+        progress=25,
+        started_at=started_at,
+        ttl_seconds=ANALYTICS_PROCESSING_TTL_SECONDS,
     )
     try:
-        data = _compute_analytics_snapshot(db, use_ai_provider=True)
+        def _mark_ai_stage() -> None:
+            set_analytics_status(
+                status="processing",
+                message="Generating AI insights...",
+                progress=60,
+                started_at=started_at,
+                ttl_seconds=ANALYTICS_PROCESSING_TTL_SECONDS,
+            )
+
+        data = _compute_analytics_snapshot(db, use_ai_provider=True, on_ai_stage=_mark_ai_stage)
+        set_analytics_status(
+            status="processing",
+            message="Saving analytics results...",
+            progress=90,
+            started_at=started_at,
+            ttl_seconds=ANALYTICS_PROCESSING_TTL_SECONDS,
+        )
         data["is_cached"] = True
         cache.set(ANALYTICS_CACHE_KEY, data, ttl_seconds=86400)
-        cache.set(
-            ANALYTICS_STATUS_KEY,
-            {
-                "status": "completed",
-                "message": "AI analysis completed successfully!",
-                "completed_at": datetime.now(timezone.utc).isoformat(),
-                "progress": 100,
-            },
-            ttl_seconds=3600,
+        set_analytics_status(
+            status="completed",
+            message="AI analysis completed successfully!",
+            progress=100,
+            started_at=started_at,
+            completed_at=datetime.now(timezone.utc).isoformat(),
+            ttl_seconds=ANALYTICS_TERMINAL_TTL_SECONDS,
         )
         return data
     except Exception as exc:
-        cache.set(
-            ANALYTICS_STATUS_KEY,
-            {
-                "status": "failed",
-                "message": f"Analysis failed: {exc}",
-                "failed_at": datetime.now(timezone.utc).isoformat(),
-                "progress": 0,
-            },
-            ttl_seconds=3600,
+        set_analytics_status(
+            status="failed",
+            message=f"Analysis failed: {type(exc).__name__}",
+            progress=0,
+            started_at=started_at,
+            failed_at=datetime.now(timezone.utc).isoformat(),
+            ttl_seconds=ANALYTICS_TERMINAL_TTL_SECONDS,
         )
         raise
 

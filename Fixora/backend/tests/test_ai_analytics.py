@@ -2,6 +2,8 @@
 
 from datetime import datetime, timedelta, timezone
 
+import pytest
+
 from app.core.security import create_access_token, hash_password
 from app.integrations.ai.mock_provider import MockAIProvider
 from app.models.models import (
@@ -296,3 +298,125 @@ def test_analytics_cache_invalidation_and_rbac(client, db_session, citizen_user,
     )
     assert create_res.status_code == 201
     assert cache.get(ANALYTICS_CACHE_KEY) is None
+
+
+# ── Gemini Timeout, 503 Fallback, Job Lifecycle & Stale Recovery ─────────────
+
+
+def test_gemini_client_uses_millisecond_timeout_and_falls_back_on_timeout_and_503(monkeypatch):
+    from unittest.mock import MagicMock
+    from app.integrations.ai.gemini_provider import GeminiProvider
+
+    provider = GeminiProvider()
+    monkeypatch.setattr(provider.settings, "GEMINI_API_KEY", "fake-test-key")
+    monkeypatch.setattr(provider.settings, "AI_REQUEST_TIMEOUT", 25)
+
+    # Verify HttpOptions timeout is configured in milliseconds (25 * 1000 = 25000 ms)
+    client_obj = provider._get_client()
+    assert client_obj._api_client._http_options.timeout == 25000
+
+    summary = {
+        "total_feedback": 2,
+        "department_distribution": {"Public Works": 2},
+        "topics": [{"id": "dept_1", "topic": "Public Works", "department": "Public Works", "feedback_count": 2}],
+    }
+
+    # 1. Timeout exception -> falls back cleanly to MockAIProvider
+    timeout_client = MagicMock()
+    timeout_client.models.generate_content.side_effect = TimeoutError("Read timed out")
+    monkeypatch.setattr(provider, "_get_client", lambda: timeout_client)
+    res_timeout = provider.generate_analytics(summary)
+    assert len(res_timeout["prioritized_topics"]) == 1
+    assert res_timeout["prioritized_topics"][0]["department"] == "Public Works"
+
+    # 2. 503 UNAVAILABLE exception -> falls back cleanly to MockAIProvider
+    unavailable_client = MagicMock()
+    unavailable_client.models.generate_content.side_effect = RuntimeError("503 UNAVAILABLE")
+    monkeypatch.setattr(provider, "_get_client", lambda: unavailable_client)
+    res_503 = provider.generate_analytics(summary)
+    assert len(res_503["prioritized_topics"]) == 1
+    assert len(res_503["ai_recommendations"]["immediate_actions"]) > 0
+
+
+def test_analytics_job_progress_completion_and_failure_transition(
+    db_session, citizen_user, monkeypatch
+):
+    from app.services import ai_service
+    from app.services.ai_service import ANALYTICS_STATUS_KEY, generate_and_cache_analytics
+
+    invalidate_analytics_cache()
+    _seed_analytics_dataset(db_session, citizen_user)
+
+    recorded_progress: list[tuple[str, int]] = []
+    orig_set = ai_service.set_analytics_status
+
+    def _spy_set(**kwargs):
+        recorded_progress.append((kwargs["status"], kwargs["progress"]))
+        return orig_set(**kwargs)
+
+    monkeypatch.setattr(ai_service, "set_analytics_status", _spy_set)
+
+    # Successful run reaches 100% completed through 25 -> 60 -> 90 -> 100
+    generate_and_cache_analytics(db_session, user_id=citizen_user.id)
+    assert recorded_progress == [
+        ("processing", 25),
+        ("processing", 60),
+        ("processing", 90),
+        ("completed", 100),
+    ]
+    assert cache.get(ANALYTICS_STATUS_KEY)["status"] == "completed"
+    assert cache.get(ANALYTICS_STATUS_KEY)["progress"] == 100
+
+    # Unexpected exception transitions job to failed (never stuck at 25% or completed)
+    monkeypatch.setattr(
+        ai_service,
+        "_compute_analytics_snapshot",
+        lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("Simulated failure")),
+    )
+    with pytest.raises(RuntimeError):
+        generate_and_cache_analytics(db_session, user_id=citizen_user.id)
+
+    failed_status = cache.get(ANALYTICS_STATUS_KEY)
+    assert failed_status["status"] == "failed"
+    assert failed_status["progress"] == 0
+    assert "RuntimeError" in failed_status["message"]
+
+
+def test_stale_processing_job_recovered_and_active_job_not_duplicated(
+    client, admin_headers, monkeypatch
+):
+    from app.services.ai_service import ANALYTICS_STATUS_KEY, set_analytics_status
+
+    invalidate_analytics_cache()
+    # Prevent actual background task from overwriting status during endpoint test
+    monkeypatch.setattr("app.api.v1.analytics.run_ai_analytics_sync", lambda *args, **kwargs: None)
+
+    # 1. Active job (< 120s old) is NOT duplicated
+    fresh_started = (datetime.now(timezone.utc) - timedelta(seconds=15)).isoformat()
+    set_analytics_status(
+        status="processing",
+        message="Generating AI insights...",
+        progress=60,
+        started_at=fresh_started,
+    )
+    dup_res = client.post("/api/v1/analytics/generate-ai", headers=admin_headers)
+    assert dup_res.status_code == 200
+    assert dup_res.json()["message"] == "Analysis is already in progress."
+    assert cache.get(ANALYTICS_STATUS_KEY)["progress"] == 60
+
+    # 2. Stale job (> 120s old) IS recovered and starts fresh at 10%
+    stale_started = (datetime.now(timezone.utc) - timedelta(seconds=180)).isoformat()
+    set_analytics_status(
+        status="processing",
+        message="Preparing database analytics...",
+        progress=25,
+        started_at=stale_started,
+    )
+    rec_res = client.post("/api/v1/analytics/generate-ai", headers=admin_headers)
+    assert rec_res.status_code == 200
+    assert "started" in rec_res.json()["message"].lower()
+    new_status = cache.get(ANALYTICS_STATUS_KEY)
+    assert new_status["status"] == "processing"
+    assert new_status["progress"] == 10
+    assert new_status["started_at"] != stale_started
+

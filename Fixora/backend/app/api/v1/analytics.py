@@ -20,9 +20,12 @@ from app.models.models import (
 from app.schemas.analytics import JobProgressOut
 from app.services.ai_service import (
     ANALYTICS_CACHE_KEY,
+    ANALYTICS_PROCESSING_TTL_SECONDS,
     ANALYTICS_STATUS_KEY,
     build_fallback_analytics,
     invalidate_analytics_cache,
+    is_analytics_job_active,
+    set_analytics_status,
 )
 from app.services.cache_service import cache
 from app.tasks.background import run_ai_analytics_sync
@@ -49,21 +52,18 @@ def get_analytics(
 @router.post("/analytics/generate-ai")
 def generate_analytics(
     background_tasks: BackgroundTasks,
-    current_user: User = Depends(require_officer_or_admin),
+    current_user: User = Depends(require_admin),
 ) -> dict[str, str]:
     status_data = cache.get(ANALYTICS_STATUS_KEY)
-    if status_data and status_data.get("status") == "processing":
+    if is_analytics_job_active(status_data):
         return {"message": "Analysis is already in progress."}
 
-    cache.set(
-        ANALYTICS_STATUS_KEY,
-        {
-            "status": "processing",
-            "message": "Starting AI analysis...",
-            "started_at": datetime.now(timezone.utc).isoformat(),
-            "progress": 10,
-        },
-        ttl_seconds=3600,
+    set_analytics_status(
+        status="processing",
+        message="Job accepted, queuing AI analytics...",
+        progress=10,
+        started_at=datetime.now(timezone.utc).isoformat(),
+        ttl_seconds=ANALYTICS_PROCESSING_TTL_SECONDS,
     )
     background_tasks.add_task(run_ai_analytics_sync, current_user.id)
     return {"message": "AI analysis started! Results will be available shortly."}
