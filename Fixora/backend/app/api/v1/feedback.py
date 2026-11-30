@@ -236,6 +236,7 @@ async def create_feedback(
             "subdomain": str(form.get("subdomain") or "").strip() or None,
             "district": str(form.get("district") or "").strip() or None,
             "severity": str(form.get("severity") or "medium").strip(),
+            "urgency_level": (str(form.get("urgency_level") or "").strip().lower() or None),
             "estimated_affected_population": _parse_optional_int(form.get("estimated_affected_population"), default=0),
             "public_safety_concern": _parse_bool(form.get("public_safety_concern"), default=False),
             "recurrence": str(form.get("recurrence") or "once").strip(),
@@ -258,6 +259,8 @@ async def create_feedback(
                 body_json["address"] = str(body_json["address"])[:255]
             if body_json.get("location"):
                 body_json["location"] = str(body_json["location"])[:255]
+            if isinstance(body_json.get("urgency_level"), str):
+                body_json["urgency_level"] = body_json["urgency_level"].strip().lower() or None
         try:
             payload = FeedbackCreate.model_validate(body_json)
         except ValidationError as exc:
@@ -281,6 +284,7 @@ async def create_feedback(
         subdomain=payload.subdomain,
         district=payload.district or payload.location,
         severity=payload.severity or "medium",
+        urgency_level=payload.urgency_level,
         estimated_affected_population=payload.estimated_affected_population,
         public_safety_concern=payload.public_safety_concern,
         recurrence=payload.recurrence or "once",

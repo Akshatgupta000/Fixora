@@ -12,7 +12,8 @@ from app.models.models import User
 bearer_scheme = HTTPBearer(auto_error=False)
 
 AUTH_COOKIE_NAME = "fixora_access_token"
-OFFICER_ROLES = {"admin", "government_officer"}
+# Current phase supports only Admin and Citizen; future roles (e.g. government_officer) can be added here.
+OFFICER_ROLES = {"admin"}
 
 
 def get_optional_user(
@@ -65,16 +66,26 @@ def require_admin(current_user: User = Depends(get_current_user)) -> User:
     if current_user.role != "admin":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="You are not authorized to access this resource",
+            detail="Admin privileges required",
+        )
+    return current_user
+
+
+def require_citizen(current_user: User = Depends(get_current_user)) -> User:
+    if current_user.role != "citizen":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Citizen privileges required",
         )
     return current_user
 
 
 def require_officer_or_admin(current_user: User = Depends(get_current_user)) -> User:
+    """Enforce administrative access (currently Admin-only; extensible for future officer roles)."""
     if current_user.role not in OFFICER_ROLES:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Government officer or admin privileges required",
+            detail="Admin privileges required",
         )
     return current_user
 

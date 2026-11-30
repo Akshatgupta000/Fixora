@@ -16,19 +16,21 @@ import {
     FolderKanban,
     Bell,
     LogOut,
+    UserCog,
 } from 'lucide-react';
 
-const navItems = [
-    { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { href: '/feedback', label: 'Feedback', icon: MessageSquare },
-    { href: '/clusters', label: 'Clusters', icon: Layers },
-    { href: '/challenges', label: 'Challenges', icon: Trophy },
-    { href: '/universities', label: 'Partners', icon: GraduationCap },
-    { href: '/projects', label: 'Projects & IRL', icon: FolderKanban },
-    { href: '/analytics', label: 'Analytics', icon: BarChart3 },
-    { href: '/map', label: 'Map', icon: Map },
-    { href: '/chat', label: 'AI Chat', icon: Bot },
-    { href: '/notifications', label: 'Notifications', icon: Bell },
+const allNavItems = [
+    { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, adminOnly: false },
+    { href: '/feedback', label: 'Feedback', icon: MessageSquare, adminOnly: false },
+    { href: '/clusters', label: 'Clusters', icon: Layers, adminOnly: true },
+    { href: '/challenges', label: 'Challenges', icon: Trophy, adminOnly: true },
+    { href: '/universities', label: 'Partners', icon: GraduationCap, adminOnly: true },
+    { href: '/projects', label: 'Projects & IRL', icon: FolderKanban, adminOnly: true },
+    { href: '/analytics', label: 'Analytics', icon: BarChart3, adminOnly: true },
+    { href: '/map', label: 'Map', icon: Map, adminOnly: false },
+    { href: '/chat', label: 'AI Chat', icon: Bot, adminOnly: false },
+    { href: '/notifications', label: 'Notifications', icon: Bell, adminOnly: false },
+    { href: '/admin/users', label: 'User Management', icon: UserCog, adminOnly: true },
 ];
 
 const settingsItems = [
@@ -40,6 +42,8 @@ export default function AppLayout() {
     const location = useLocation();
     const navigate = useNavigate();
     const displayName = user?.name || 'Guest';
+    const isAdmin = user?.role === 'admin';
+    const navItems = allNavItems.filter((item) => !item.adminOnly || isAdmin);
 
     const handleLogout = async () => {
         try {
@@ -113,8 +117,21 @@ export default function AppLayout() {
                             </span>
                         </div>
                         <div className="flex-1 min-w-0">
-                            <p className="text-sm font-medium text-sidebar-foreground truncate">{displayName}</p>
-                            <p className="text-xs text-muted-foreground truncate">{user?.email || user?.role || 'visitor'}</p>
+                            <div className="flex items-center gap-1.5">
+                                <p className="text-sm font-medium text-sidebar-foreground truncate">{displayName}</p>
+                                {user?.role && (
+                                    <span
+                                        className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium capitalize shrink-0 ${
+                                            isAdmin
+                                                ? 'bg-purple-100 text-purple-800'
+                                                : 'bg-blue-100 text-blue-800'
+                                        }`}
+                                    >
+                                        {user.role}
+                                    </span>
+                                )}
+                            </div>
+                            <p className="text-xs text-muted-foreground truncate">{user?.email || 'visitor'}</p>
                         </div>
                     </div>
                     <button

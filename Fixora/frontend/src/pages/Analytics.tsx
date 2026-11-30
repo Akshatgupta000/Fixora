@@ -92,7 +92,7 @@ const trendIcon = (t: string) =>
 
 export default function AnalyticsPage() {
     const { user } = useAuthStore();
-    const isOfficerOrAdmin = user?.role === 'admin' || user?.role === 'government_officer';
+    const isOfficerOrAdmin = user?.role === 'admin';
 
     const [data, setData] = useState<AnalyticsData | null>(null);
     const [loading, setLoading] = useState(true);

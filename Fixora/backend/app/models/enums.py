@@ -4,11 +4,17 @@ from enum import Enum
 class UserRole(str, Enum):
     ADMIN = "admin"
     CITIZEN = "citizen"
+    # Future phase roles (deferred; do not activate until phase 2+):
     GOVERNMENT_OFFICER = "government_officer"
     UNIVERSITY_ADMIN = "university_admin"
     FACULTY = "faculty"
     STUDENT = "student"
     INDUSTRY_PARTNER = "industry_partner"
+
+
+# Active roles enforced in the current development phase
+ACTIVE_USER_ROLES: tuple[str, ...] = (UserRole.ADMIN.value, UserRole.CITIZEN.value)
+ACTIVE_ROLES_SET: set[str] = set(ACTIVE_USER_ROLES)
 
 
 class FeedbackSentiment(str, Enum):

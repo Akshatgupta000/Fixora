@@ -19,6 +19,7 @@ import ChallengesPage from '@/pages/Challenges';
 import UniversitiesPage from '@/pages/Universities';
 import ProjectsPage from '@/pages/Projects';
 import NotificationsPage from '@/pages/Notifications';
+import AdminUsersPage from '@/pages/AdminUsers';
 import ProfilePage from '@/pages/settings/Profile';
 import PasswordPage from '@/pages/settings/Password';
 
@@ -38,6 +39,15 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
     const isAuthReady = useAuthStore((s) => s.isAuthReady);
     if (!isAuthReady) return <AuthLoadingScreen />;
     if (!user) return <Navigate to="/login" replace />;
+    return <>{children}</>;
+}
+
+function RequireAdmin({ children }: { children: React.ReactNode }) {
+    const user = useAuthStore((s) => s.user);
+    const isAuthReady = useAuthStore((s) => s.isAuthReady);
+    if (!isAuthReady) return <AuthLoadingScreen />;
+    if (!user) return <Navigate to="/login" replace />;
+    if (user.role !== 'admin') return <Navigate to="/dashboard" replace />;
     return <>{children}</>;
 }
 
@@ -88,11 +98,12 @@ export default function App() {
                     <Route path="/dashboard" element={<DashboardPage />} />
                     <Route path="/feedback" element={<FeedbackPage />} />
                     <Route path="/feedback/:id" element={<FeedbackShowPage />} />
-                    <Route path="/clusters" element={<ClustersPage />} />
-                    <Route path="/challenges" element={<ChallengesPage />} />
-                    <Route path="/universities" element={<UniversitiesPage />} />
-                    <Route path="/projects" element={<ProjectsPage />} />
-                    <Route path="/analytics" element={<AnalyticsPage />} />
+                    <Route path="/clusters" element={<RequireAdmin><ClustersPage /></RequireAdmin>} />
+                    <Route path="/challenges" element={<RequireAdmin><ChallengesPage /></RequireAdmin>} />
+                    <Route path="/universities" element={<RequireAdmin><UniversitiesPage /></RequireAdmin>} />
+                    <Route path="/projects" element={<RequireAdmin><ProjectsPage /></RequireAdmin>} />
+                    <Route path="/analytics" element={<RequireAdmin><AnalyticsPage /></RequireAdmin>} />
+                    <Route path="/admin/users" element={<RequireAdmin><AdminUsersPage /></RequireAdmin>} />
                     <Route path="/map" element={<MapPage />} />
                     <Route path="/chat" element={<ChatPage />} />
                     <Route path="/notifications" element={<NotificationsPage />} />

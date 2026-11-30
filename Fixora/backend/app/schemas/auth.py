@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Optional
+from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
@@ -65,4 +65,37 @@ class PasswordUpdate(BaseModel):
 
 class AccountDelete(BaseModel):
     password: str
+
+
+class PaginatedUsersOut(BaseModel):
+    items: list[UserOut]
+    total: int
+    page: int
+    page_size: int
+    total_pages: int
+
+
+class UserRoleUpdate(BaseModel):
+    role: Literal["admin", "citizen"]
+    reason: Optional[str] = Field(None, max_length=500)
+
+
+class UserStatusUpdate(BaseModel):
+    is_active: bool
+    reason: Optional[str] = Field(None, max_length=500)
+
+
+class AuditEventOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    actor_id: Optional[int] = None
+    actor_role: str
+    action: str
+    resource_type: str
+    resource_id: str
+    before_state: Optional[dict[str, Any]] = None
+    after_state: Optional[dict[str, Any]] = None
+    reason: Optional[str] = None
+    created_at: Optional[datetime] = None
 

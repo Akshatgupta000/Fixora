@@ -1,24 +1,32 @@
 from collections import defaultdict
 from datetime import datetime, timezone
+import math
 import time
+from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
+from sqlalchemy import desc, func
 from sqlalchemy.orm import Session
 
-from app.api.deps import AUTH_COOKIE_NAME, get_current_user
+from app.api.deps import AUTH_COOKIE_NAME, get_current_user, require_admin
 from app.core.config import get_settings
 from app.core.security import create_access_token, hash_password, verify_password
 from app.database.session import get_db
-from app.models.models import User
+from app.models.models import AuditEvent, User
 from app.schemas.auth import (
     AccountDelete,
+    AuditEventOut,
+    PaginatedUsersOut,
     PasswordUpdate,
     ProfileUpdate,
     TokenResponse,
     UserLogin,
     UserOut,
     UserRegister,
+    UserRoleUpdate,
+    UserStatusUpdate,
 )
+from app.services.audit_service import record_audit_event
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
@@ -184,4 +192,140 @@ def delete_account(
     db.delete(current_user)
     db.commit()
     return {"message": "Account deleted successfully"}
+
+
+# ---------------------------------------------------------------------------
+# Admin User Management & Audit Logs (Admin-only)
+# ---------------------------------------------------------------------------
+
+
+@router.get("/users", response_model=PaginatedUsersOut)
+def list_users(
+    page: int = Query(1, ge=1),
+    page_size: int = Query(20, ge=1, le=100),
+    search: Optional[str] = Query(None, max_length=120),
+    role: Optional[str] = Query(None),
+    is_active: Optional[bool] = Query(None),
+    db: Session = Depends(get_db),
+    _admin: User = Depends(require_admin),
+) -> PaginatedUsersOut:
+    q = db.query(User)
+    if search and search.strip():
+        pattern = f"%{search.strip()}%"
+        q = q.filter(User.name.ilike(pattern) | User.email.ilike(pattern))
+    if role and role.strip():
+        q = q.filter(User.role == role.strip().lower())
+    if is_active is not None:
+        q = q.filter(User.is_active.is_(is_active))
+
+    total = q.with_entities(func.count(User.id)).scalar() or 0
+    items = (
+        q.order_by(desc(User.created_at), User.id.asc())
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+        .all()
+    )
+    return PaginatedUsersOut(
+        items=[UserOut.model_validate(u) for u in items],
+        total=total,
+        page=page,
+        page_size=page_size,
+        total_pages=math.ceil(total / page_size) if total else 0,
+    )
+
+
+@router.get("/users/{user_id}", response_model=UserOut)
+def get_user_detail(
+    user_id: int,
+    db: Session = Depends(get_db),
+    _admin: User = Depends(require_admin),
+) -> UserOut:
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    return UserOut.model_validate(user)
+
+
+@router.patch("/users/{user_id}/role", response_model=UserOut)
+def update_user_role(
+    user_id: int,
+    payload: UserRoleUpdate,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+) -> UserOut:
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    if user.id == admin.id and payload.role != "admin":
+        raise HTTPException(
+            status_code=400,
+            detail="Cannot change your own role to avoid admin self-lockout.",
+        )
+
+    prev_role = user.role
+    if prev_role != payload.role:
+        user.role = payload.role
+        record_audit_event(
+            db,
+            actor_id=admin.id,
+            actor_role=admin.role,
+            action="USER_ROLE_UPDATED",
+            resource_type="User",
+            resource_id=user.id,
+            before_state={"role": prev_role},
+            after_state={"role": payload.role},
+            reason=payload.reason,
+        )
+        db.commit()
+        db.refresh(user)
+    return UserOut.model_validate(user)
+
+
+@router.patch("/users/{user_id}/status", response_model=UserOut)
+def update_user_status(
+    user_id: int,
+    payload: UserStatusUpdate,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+) -> UserOut:
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    if user.id == admin.id and not payload.is_active:
+        raise HTTPException(
+            status_code=400,
+            detail="Cannot deactivate your own active admin account.",
+        )
+
+    prev_active = bool(user.is_active)
+    if prev_active != payload.is_active:
+        user.is_active = payload.is_active
+        record_audit_event(
+            db,
+            actor_id=admin.id,
+            actor_role=admin.role,
+            action="USER_STATUS_UPDATED",
+            resource_type="User",
+            resource_id=user.id,
+            before_state={"is_active": prev_active},
+            after_state={"is_active": payload.is_active},
+            reason=payload.reason,
+        )
+        db.commit()
+        db.refresh(user)
+    return UserOut.model_validate(user)
+
+
+@router.get("/audit-logs", response_model=list[AuditEventOut])
+def list_audit_logs(
+    limit: int = Query(50, ge=1, le=200),
+    resource_type: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+    _admin: User = Depends(require_admin),
+) -> list[AuditEventOut]:
+    q = db.query(AuditEvent)
+    if resource_type and resource_type.strip():
+        q = q.filter(AuditEvent.resource_type == resource_type.strip())
+    events = q.order_by(desc(AuditEvent.created_at), desc(AuditEvent.id)).limit(limit).all()
+    return [AuditEventOut.model_validate(e) for e in events]
 

@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import desc
 from sqlalchemy.orm import Session, joinedload
 
-from app.api.deps import get_current_user, require_officer_or_admin
+from app.api.deps import OFFICER_ROLES, get_current_user, require_officer_or_admin
 from app.database.session import get_db
 from app.models.aishe import AISHEUniversity
 from app.models.models import (
@@ -99,7 +99,7 @@ def create_organization(
 
     org = Organization(
         **org_data,
-        verified_status="verified" if current_user.role in {"admin", "government_officer"} else "pending",
+        verified_status="verified" if current_user.role in OFFICER_ROLES else "pending",
     )
     db.add(org)
     db.flush()

@@ -72,6 +72,7 @@ export default function ReportProblemForm({ onSuccess, onCancel }: ReportProblem
     const [title, setTitle] = useState('');
     const [body, setBody] = useState('');
     const [feedbackType, setFeedbackType] = useState<FeedbackCategoryValue>('problem');
+    const [urgencyLevel, setUrgencyLevel] = useState<'low' | 'medium' | 'high' | 'critical'>('medium');
     const [isPublic, setIsPublic] = useState(true);
 
     const [imageFile, setImageFile] = useState<File | null>(null);
@@ -114,6 +115,7 @@ export default function ReportProblemForm({ onSuccess, onCancel }: ReportProblem
         setTitle('');
         setBody('');
         setFeedbackType('problem');
+        setUrgencyLevel('medium');
         setIsPublic(true);
         setImageFile(null);
         setImagePreviewUrl(null);
@@ -144,6 +146,7 @@ export default function ReportProblemForm({ onSuccess, onCancel }: ReportProblem
             formData.append('title', title.trim());
             formData.append('body', body.trim());
             formData.append('feedback_type', feedbackType);
+            formData.append('urgency_level', urgencyLevel);
             formData.append('is_public', String(isPublic));
 
             const locationLabel = (manualLocationText.trim() || selectedLocation?.label || '').slice(0, 255);
@@ -297,6 +300,30 @@ export default function ReportProblemForm({ onSuccess, onCancel }: ReportProblem
                                         );
                                     })}
                                 </div>
+                            </div>
+
+                            {/* Urgency Level */}
+                            <div>
+                                <label htmlFor="report-urgency" className="block text-sm font-medium mb-1">
+                                    Urgency Level
+                                </label>
+                                <select
+                                    id="report-urgency"
+                                    disabled={submitting}
+                                    value={urgencyLevel}
+                                    onChange={(e) =>
+                                        setUrgencyLevel(e.target.value as 'low' | 'medium' | 'high' | 'critical')
+                                    }
+                                    className="w-full border rounded-md px-3 py-2 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-ring"
+                                >
+                                    <option value="low">Low — Minor inconvenience, routine scheduling</option>
+                                    <option value="medium">Medium — Standard civic issue needing attention</option>
+                                    <option value="high">High — Significant disruption or safety concern</option>
+                                    <option value="critical">Critical — Immediate hazard requiring urgent response</option>
+                                </select>
+                                <p className="text-xs text-muted-foreground mt-1">
+                                    Select how urgently this issue affects safety or daily public services.
+                                </p>
                             </div>
 
                             {/* Title */}

@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import desc
 from sqlalchemy.orm import Session, joinedload
 
-from app.api.deps import get_current_user, require_officer_or_admin
+from app.api.deps import OFFICER_ROLES, get_current_user, require_officer_or_admin
 from app.database.session import get_db
 from app.models.models import (
     Collaboration,
@@ -193,8 +193,8 @@ def update_milestone(
     ms = db.query(ProjectMilestone).filter(ProjectMilestone.id == milestone_id).first()
     if not ms:
         raise HTTPException(status_code=404, detail="Milestone not found")
-    if payload.status in ("approved", "rejected") and current_user.role not in {"admin", "government_officer", "faculty"}:
-        raise HTTPException(status_code=403, detail="Only officers or faculty can approve/reject milestones")
+    if payload.status in ("approved", "rejected") and current_user.role not in OFFICER_ROLES:
+        raise HTTPException(status_code=403, detail="Admin privileges required to approve or reject milestones")
     ms.status = payload.status
     if payload.notes is not None:
         ms.notes = payload.notes

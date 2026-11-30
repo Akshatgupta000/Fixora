@@ -153,6 +153,7 @@ class FeedbackCreate(BaseModel):
     subdomain: Optional[str] = Field(None, max_length=120)
     district: Optional[str] = Field(None, max_length=120)
     severity: Optional[Literal["low", "medium", "high", "critical"]] = "medium"
+    urgency_level: Optional[Literal["low", "medium", "high", "critical"]] = None
     estimated_affected_population: int = Field(default=0, ge=0)
     public_safety_concern: bool = False
     recurrence: Optional[Literal["once", "recurring_daily", "recurring_weekly", "recurring_seasonal", "continuous"]] = "once"

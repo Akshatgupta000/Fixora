@@ -7,7 +7,16 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.api.deps import get_current_user, require_admin, require_officer_or_admin
 from app.database.session import get_db
-from app.models.models import AIAnalysis, Feedback, FeedbackComment, FeedbackVote, User
+from app.models.models import (
+    AIAnalysis,
+    Feedback,
+    FeedbackComment,
+    FeedbackVote,
+    InnovationChallenge,
+    Organization,
+    Project,
+    User,
+)
 from app.schemas.analytics import JobProgressOut
 from app.services.ai_service import (
     ANALYTICS_CACHE_KEY,
@@ -24,7 +33,7 @@ router = APIRouter(tags=["Analytics & Dashboard"])
 @router.get("/analytics")
 def get_analytics(
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_admin),
 ) -> dict[str, Any]:
     live_total = db.query(func.count(Feedback.id)).scalar() or 0
     cached = cache.get(ANALYTICS_CACHE_KEY)
@@ -169,6 +178,62 @@ def get_dashboard_summary(
         "sentiment_distribution": sentiment_distribution,
         "location_distribution": location_distribution,
         "recent_feedback": recent_feedback,
+    }
+
+
+@router.get("/dashboard/admin-summary")
+def get_admin_dashboard_summary(
+    db: Session = Depends(get_db),
+    _admin: User = Depends(require_admin),
+) -> dict[str, Any]:
+    total_users = db.query(func.count(User.id)).scalar() or 0
+    total_citizens = db.query(func.count(User.id)).filter(User.role == "citizen").scalar() or 0
+    total_admins = db.query(func.count(User.id)).filter(User.role == "admin").scalar() or 0
+
+    total_feedback = db.query(func.count(Feedback.id)).scalar() or 0
+    analyzed_feedback = (
+        db.query(func.count(Feedback.id)).filter(Feedback.sentiment.isnot(None)).scalar() or 0
+    )
+    resolved_feedback = (
+        db.query(func.count(Feedback.id))
+        .filter(Feedback.status.in_(["resolved", "implemented"]))
+        .scalar()
+        or 0
+    )
+    pending_feedback = max(0, total_feedback - resolved_feedback)
+    high_critical_feedback = (
+        db.query(func.count(Feedback.id))
+        .filter(Feedback.urgency_level.in_(["high", "critical"]))
+        .scalar()
+        or 0
+    )
+
+    active_organizations = db.query(func.count(Organization.id)).scalar() or 0
+    active_challenges = (
+        db.query(func.count(InnovationChallenge.id))
+        .filter(InnovationChallenge.status.notin_(["closed", "archived"]))
+        .scalar()
+        or 0
+    )
+    active_projects = (
+        db.query(func.count(Project.id))
+        .filter(Project.status.notin_(["archived", "cancelled"]))
+        .scalar()
+        or 0
+    )
+
+    return {
+        "total_users": total_users,
+        "total_citizens": total_citizens,
+        "total_admins": total_admins,
+        "total_feedback": total_feedback,
+        "analyzed_feedback": analyzed_feedback,
+        "pending_feedback": pending_feedback,
+        "resolved_feedback": resolved_feedback,
+        "high_critical_feedback": high_critical_feedback,
+        "active_organizations": active_organizations,
+        "active_challenges": active_challenges,
+        "active_projects": active_projects,
     }
 
 

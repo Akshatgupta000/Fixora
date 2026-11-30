@@ -260,13 +260,16 @@ def test_analytics_cache_invalidation_and_rbac(client, db_session, citizen_user,
     assert client.post("/api/v1/analytics/generate-ai").status_code == 401
     assert client.post("/api/v1/analytics/clear-cache").status_code == 401
 
-    # Citizen -> 403 on generate-ai and clear-cache
+    # Citizen & deferred government_officer -> 403 on admin-only analytics endpoints
+    assert client.get("/api/v1/analytics", headers=citizen_headers).status_code == 403
     assert client.post("/api/v1/analytics/generate-ai", headers=citizen_headers).status_code == 403
     assert client.post("/api/v1/analytics/clear-cache", headers=citizen_headers).status_code == 403
+    assert client.post("/api/v1/analytics/generate-ai", headers=officer_headers).status_code == 403
+    assert client.post("/api/v1/analytics/clear-cache", headers=officer_headers).status_code == 403
 
-    # Officer & Admin -> 200
-    assert client.post("/api/v1/analytics/generate-ai", headers=officer_headers).status_code == 200
-    assert client.post("/api/v1/analytics/clear-cache", headers=officer_headers).status_code == 200
+    # Admin -> 200
+    assert client.post("/api/v1/analytics/generate-ai", headers=admin_headers).status_code == 200
+    assert client.post("/api/v1/analytics/clear-cache", headers=admin_headers).status_code == 200
 
     # Stale cache detection when DB total_feedback changes
     cache.set(
