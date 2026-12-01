@@ -74,8 +74,8 @@ fixora/
 │   └── pyproject.toml
 │
 ├── docker-compose.yml
-├── run_all.ps1                # Windows PowerShell setup & run script
-├── run_all.sh                 # Linux/macOS setup & run script
+├── run_all.ps1                # Supported Windows PowerShell launcher (validates local PostgreSQL, checks ports 8000 & 5174, runs migrations)
+├── run_all.sh                 # Legacy Linux/macOS script (unverified; lacks local PostgreSQL safety checks)
 └── README.md
 ```
 
@@ -91,15 +91,17 @@ fixora/
 
 ### Run the project (single command)
 
-#### Windows (PowerShell)
+#### Windows (PowerShell — Supported)
 
 ```powershell
 .\run_all.ps1
 ```
 
-> If PowerShell blocks script execution, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once and retry. Pass `-ReinstallDeps` to explicitly reinstall backend/frontend dependencies.
+> `run_all.ps1` is the currently supported Windows development launcher. If PowerShell blocks script execution, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once and retry. Pass `-ReinstallDeps` to explicitly reinstall backend/frontend dependencies.
 
-*`run_all.ps1` uses the project-root `.venv`, verifies `backend\.env` exists (never modifying `.env` files), checks that ports `8000` and `5174` are free, validates that `get_settings().DATABASE_URL` targets local PostgreSQL (`postgresql+psycopg`, `localhost:5432`, database `fixora`, user `fixora`), runs a `SELECT 1` check, applies `alembic upgrade head`, starts FastAPI on **http://localhost:8000**, and launches Vite on **http://localhost:5174**. Press **Ctrl+C** to stop both frontend and backend servers.*
+*`run_all.ps1` uses the project-root `.venv`, verifies `backend\.env` exists (never modifying `.env` files), checks that ports `8000` and `5174` are free (aborting if either is occupied without killing unrelated processes), validates that `get_settings().DATABASE_URL` targets local PostgreSQL (`postgresql+psycopg`, `localhost:5432`, database `fixora`, user `fixora`), runs a `SELECT 1` check, applies `alembic upgrade head`, starts FastAPI on **http://127.0.0.1:8000**, and launches Vite on **http://localhost:5174**. Press **Ctrl+C** to stop both frontend and backend servers.*
+
+> **Note on `run_all.sh`:** `run_all.sh` is a legacy, unverified Linux/macOS script that does not include `run_all.ps1`'s local PostgreSQL safety checks, port checks, or `.env` protection, and is **not recommended** for use. On Linux/macOS, use the manual setup steps below.
 
 ### Manual Setup (Step-by-Step)
 
@@ -372,8 +374,8 @@ fixora/
 │
 ├── uploads/                   # Uploaded feedback images (generated at runtime, ignored by git)
 │
-├── run_all.ps1                # Windows PowerShell setup & run script (kills stale port 8000, runs migrations, starts backend & frontend)
-├── run_all.sh                 # Linux/macOS counterpart
+├── run_all.ps1                # Supported Windows PowerShell launcher (checks ports 8000 & 5174 and aborts if occupied, validates local PostgreSQL, runs migrations, starts backend & frontend)
+├── run_all.sh                 # Legacy Linux/macOS script (unverified; lacks local PostgreSQL safety checks — not recommended)
 └── README.md
 ```
 
@@ -430,8 +432,8 @@ fixora/
 │
 ├── uploads/                   # Uploaded feedback images (generated at runtime, ignored by git)
 │
-├── run_all.ps1                # Windows PowerShell setup & run script (kills stale port 8000, runs migrations, starts backend & frontend)
-├── run_all.sh                 # Linux/macOS counterpart
+├── run_all.ps1                # Supported Windows PowerShell launcher (checks ports 8000 & 5174 and aborts if occupied, validates local PostgreSQL, runs migrations, starts backend & frontend)
+├── run_all.sh                 # Legacy Linux/macOS script (unverified; lacks local PostgreSQL safety checks — not recommended)
 └── README.md
 ```
 

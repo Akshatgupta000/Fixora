@@ -159,7 +159,7 @@ $backendProc = $null
 try {
     Write-Host "Starting FastAPI backend on http://localhost:8000 ..." -ForegroundColor Cyan
     $backendProc = Start-Process -FilePath $VenvPython `
-        -ArgumentList "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000" `
+        -ArgumentList "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "8000" `
         -WorkingDirectory $BackendDir `
         -RedirectStandardOutput $BackendOutLog `
         -RedirectStandardError $BackendErrLog `
