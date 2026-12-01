@@ -261,7 +261,7 @@ graph TB
     FE -->|"Axios + JWT (/api/v1/*)"| BE["FastAPI Backend (Python 3.12)"]
     BE --> Auth["JWT & Role Guards (python-jose + bcrypt)"]
     BE --> Services["Service Layer (AI, Chat, Priority, Clustering, Audit, Cache)"]
-    Services --> DB[("PostgreSQL 16 / SQLite")]
+    Services --> DB[("PostgreSQL 16 (Local / Supabase Prod)")]
     Services --> Cache["In-Memory Cache (Optional Redis)"]
     Services --> AI["AIProvider (Gemini / OpenAI / Mock)"]
     BE --> BG["FastAPI BackgroundTasks (Optional Celery)"]
@@ -270,7 +270,7 @@ graph TB
 
 - **Frontend:** Built with React 19, TypeScript, Vite 6, Tailwind CSS v4, Zustand (persisted auth state), Axios (JWT bearer injection), React Router v7, Sonner (toasts), Lucide icons, and Leaflet / `react-leaflet` for maps.
 - **Backend:** Python 3.12 with FastAPI, Pydantic v2, SQLAlchemy 2.x ORM, Alembic migrations, and modular service/router layers.
-- **Database:** Configured for PostgreSQL 16 (`psycopg`) in Docker/production and SQLite (`sqlite:///./backend/fixora.db`) for zero-setup local development.
+- **Database:** PostgreSQL 16 (`postgresql+psycopg`) for local development (`localhost:5432`, db `fixora`, user `fixora`) and Supabase PostgreSQL for production. Automated `pytest` unit tests use an isolated in-memory SQLite fixture (`tests/conftest.py`).
 - **Cache & Background Tasks:** Thread-safe in-memory TTL cache (`CacheService`) that automatically connects to Redis if reachable; `BackgroundTasks` by default with optional Celery worker definitions.
 - **Deployment:** `docker-compose.yml` orchestrates `postgres` (`postgres:16-alpine`), `backend` (Uvicorn on port `8000`, mapped to host `8001`), and `frontend` (multi-stage build served via `nginx`, mapped to host `5173`).
 
@@ -289,7 +289,7 @@ graph TB
 | **FastAPI** | Backend | High-performance Python API framework with automatic OpenAPI docs (`/api/docs`) |
 | **Pydantic v2 / pydantic-settings** | Backend | Request/response schema validation and typed `.env` configuration |
 | **SQLAlchemy 2.x + Alembic** | Database | Relational ORM modeling and versioned schema migrations |
-| **PostgreSQL 16 / SQLite** | Database | Production-grade relational storage (Postgres) with zero-config local fallback (SQLite) |
+| **PostgreSQL 16** | Database | Production-grade relational storage (local PostgreSQL 16 for development, Supabase PostgreSQL for production; in-memory SQLite for pytest only) |
 | **python-jose + bcrypt** | Authentication | HS256 JWT token issuance/verification and salted password hashing (`$2y$` compatible) |
 | **google-genai & openai** | AI | Official SDKs for Gemini and OpenAI behind a swappable `AIProvider` interface |
 | **Celery + Redis** *(optional)* | Background / Cache | Optional distributed task queue and cache backend when scaling beyond single-process memory |

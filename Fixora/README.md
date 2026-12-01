@@ -29,7 +29,7 @@ Fixora is a full-stack civic engagement platform that enables:
 |---|---|
 | Frontend | React 19 + TypeScript + Vite + Tailwind CSS v4 |
 | Backend | Python 3.12 + FastAPI + Pydantic v2 |
-| Database | PostgreSQL 16 (SQLite supported for local dev) |
+| Database | PostgreSQL 16 (`postgresql+psycopg` locally; Supabase PostgreSQL in production; in-memory SQLite for pytest only) |
 | ORM | SQLAlchemy 2.x + Alembic migrations |
 | Auth | JWT (python-jose + bcrypt, Laravel `$2y$` compatible) |
 | AI | Gemini 2.0 Flash / OpenAI GPT-4o / Mock (configurable) |
@@ -87,72 +87,78 @@ fixora/
 
 - Python 3.12+
 - Node.js 20+
-- PostgreSQL 16+ (or use SQLite for quick dev)
+- PostgreSQL 16+ running locally on `localhost:5432` (local development uses PostgreSQL, not SQLite)
 
 ### Run the project (single command)
 
 #### Windows (PowerShell)
 
 ```powershell
-`.\run_all.ps1`
+.\run_all.ps1
 ```
 
-> If PowerShell blocks script execution, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once and retry. Pass `-ReinstallDeps` to force reinstalling backend packages.
+> If PowerShell blocks script execution, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once and retry. Pass `-ReinstallDeps` to explicitly reinstall backend/frontend dependencies.
 
-#### Linux / macOS
-
-```bash
-chmod +x run_all.sh && ./run_all.sh
-```
-
-*The script sets up `.venv`, installs dependencies, ensures `backend/.env` exists, runs database migrations, starts the FastAPI backend on **http://localhost:8000**, and launches the Vite React frontend on **http://localhost:5174**.*
+*`run_all.ps1` uses the project-root `.venv`, verifies `backend\.env` exists (never modifying `.env` files), checks that ports `8000` and `5174` are free, validates that `get_settings().DATABASE_URL` targets local PostgreSQL (`postgresql+psycopg`, `localhost:5432`, database `fixora`, user `fixora`), runs a `SELECT 1` check, applies `alembic upgrade head`, starts FastAPI on **http://localhost:8000**, and launches Vite on **http://localhost:5174**. Press **Ctrl+C** to stop both frontend and backend servers.*
 
 ### Manual Setup (Step-by-Step)
 
 #### 1. Clone & configure
 
-```bash
+```powershell
 git clone https://github.com/Akshatgupta000/Fixora.git
 cd Fixora
 
-# Backend env
-cp backend/.env.example backend/.env
-# Edit backend/.env — set DATABASE_URL, SECRET_KEY, AI_PROVIDER + keys
+# Backend env (configure local PostgreSQL; never commit .env files)
+Copy-Item backend\.env.example backend\.env
 ```
 
-#### 2. Backend (FastAPI)
+Edit `backend\.env` (and ensure any root `.env` or shell `$env:DATABASE_URL` does not override it with a remote URL):
 
-```bash
-cd backend
+```env
+DATABASE_URL=postgresql+psycopg://fixora:<your-local-password>@localhost:5432/fixora
+SECRET_KEY=<your-random-secret-key>
+AI_PROVIDER=gemini
+GEMINI_API_KEY=<your-gemini-api-key>
+```
 
-# Create and activate virtual environment
-python3 -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
+> **Production separation:** Production uses Supabase PostgreSQL. Keep production credentials out of local `.env` files; local scripts and migrations must never target Supabase.
 
-# Install dependencies
-python -m pip install -e ".[dev]"
+#### 2. Backend (FastAPI, using project-root `.venv`)
 
-# Run database migrations
-python -m alembic upgrade head
+```powershell
+# From project root (D:\Capstone\Fix\Fixora\Fixora)
+.\.venv\Scripts\Activate.ps1
+
+# Install dependencies if creating a fresh venv
+.\.venv\Scripts\python.exe -m pip install -e ".\backend[dev]"
+
+# Run database migrations from backend\
+Set-Location backend
+..\.venv\Scripts\python.exe -m alembic -c alembic.ini upgrade head
+
+# Create the first local Admin account (interactive, never promotes existing Citizens)
+..\.venv\Scripts\python.exe -m app.scripts.create_admin
 
 # Start the backend
-python -m uvicorn app.main:app --reload --port 8000
+..\.venv\Scripts\uvicorn.exe app.main:app --reload --port 8000
 ```
 
-Backend available at: **http://localhost:8000**
-API docs: **http://localhost:8000/api/docs**
+Backend available at: **http://localhost:8000**  
+API docs: **http://localhost:8000/api/docs**  
+Press **Ctrl+C** in the terminal to stop the backend.
 
 #### 3. Frontend (React)
 
-```bash
-cd frontend
-npm install
+```powershell
+Set-Location frontend
+npm install   # first run only
 npm run dev
 ```
 
-Frontend available at: **http://localhost:5174**
+Frontend available at: **http://localhost:5174** (Press **Ctrl+C** to stop).
 
-Vite auto-proxies `/api/*` → `http://localhost:8000` (no extra config needed).
+Vite auto-proxies `/api/*` → `http://localhost:8000` (configured in `frontend/vite.config.ts`).
 
 ---
 
@@ -178,38 +184,30 @@ docker compose up --build
 
 ## Database
 
-### SQLite (zero-setup local dev)
+Local development uses **PostgreSQL 16** (`localhost:5432`, database `fixora`, user `fixora`, SQLAlchemy driver `postgresql+psycopg`). SQLite is used **only** as an in-memory database inside automated `pytest` unit tests.
 
-```bash
+### Local PostgreSQL 16
+
+```powershell
 # In backend/.env:
-DATABASE_URL=sqlite:///./fixora.db
+DATABASE_URL=postgresql+psycopg://fixora:<your-local-password>@localhost:5432/fixora
 
-cd backend
-python -m alembic upgrade head
+Set-Location backend
+..\.venv\Scripts\python.exe -m alembic -c alembic.ini upgrade head
 ```
 
-### PostgreSQL (recommended)
+### Production (Supabase PostgreSQL)
 
-```bash
-# Start Postgres
-docker run -d --name fixora-pg \
-  -e POSTGRES_USER=fixora -e POSTGRES_PASSWORD=fixora -e POSTGRES_DB=fixora \
-  -p 5432:5432 postgres:16-alpine
-
-# In backend/.env:
-DATABASE_URL=postgresql+psycopg://fixora:fixora@localhost:5432/fixora
-
-cd backend
-python -m alembic upgrade head
-```
+Production deployments use Supabase PostgreSQL and must be configured separately in production environment variables. Never point local `.env` files or `run_all.ps1` at Supabase.
 
 ### Alembic commands
 
-```bash
-cd backend
-python -m alembic upgrade head           # apply all migrations
-python -m alembic downgrade -1           # roll back one step
-python -m alembic revision --autogenerate -m "description"  # create new migration
+```powershell
+Set-Location backend
+..\.venv\Scripts\python.exe -m alembic -c alembic.ini current          # check current revision
+..\.venv\Scripts\python.exe -m alembic -c alembic.ini upgrade head     # apply all migrations
+..\.venv\Scripts\python.exe -m alembic -c alembic.ini downgrade -1     # roll back one step
+..\.venv\Scripts\python.exe -m alembic -c alembic.ini revision --autogenerate -m "description"
 ```
 
 ---
@@ -264,23 +262,12 @@ Full interactive docs: **http://localhost:8000/api/docs**
 
 ## Running Tests
 
-```bash
-cd backend
-source .venv/bin/activate
-python -m pytest tests/ -v
+```powershell
+Set-Location backend
+..\.venv\Scripts\python.exe -m pytest tests/ -v
 ```
 
-Expected output:
-```
-tests/test_api.py::test_health_check PASSED
-tests/test_api.py::test_auth_register_login_me_and_laravel_hash PASSED
-tests/test_api.py::test_feedback_crud_comments_votes_and_ai PASSED
-tests/test_api.py::test_analytics_dashboard_and_chat PASSED
-
-4 passed in ~3s
-```
-
-Tests use an in-memory SQLite database and mock AI provider — no external dependencies required.
+Tests use an in-memory SQLite database (`tests/conftest.py`) and mock AI provider — no external database or API key required.
 
 ---
 
@@ -315,10 +302,14 @@ celery -A app.tasks.celery_app worker --loglevel=info --concurrency=2
 
 ## User Roles
 
+Currently active roles:
+
 | Role | Capabilities |
 |---|---|
-| `citizen` | Submit, view, vote, comment on feedback |
-| `admin` | All citizen actions + status updates, AI analysis triggers, analytics |
+| `citizen` | Public registration, submit/view/vote/comment on feedback, Map, AI Chat, Notifications |
+| `admin` | Full platform administration, User Management, AI Analytics generation, Clusters, Challenges, Partners, Projects & IRL, AISHE import audit |
+
+See [docs/RBAC_AND_ADMIN_GUIDE.md](docs/RBAC_AND_ADMIN_GUIDE.md) for Admin bootstrap instructions and deferred future roles.
 
 ---
 
