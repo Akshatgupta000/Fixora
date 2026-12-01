@@ -27,6 +27,7 @@ from app.schemas.civic import (
     PilotCreate,
     ProjectCreate,
     ProjectOut,
+    ProjectUpdate,
 )
 from app.services.audit_service import record_audit_event
 from app.services.lifecycle_service import (
@@ -71,6 +72,34 @@ def create_project(
         resource_type="Project",
         resource_id=project.id,
         after_state={"title": project.title, "current_irl": project.current_irl},
+    )
+    db.commit()
+    db.refresh(project)
+    return ProjectOut.model_validate(project)
+
+
+@router.patch("/{project_id}", response_model=ProjectOut)
+def update_project_workspace(
+    project_id: int,
+    payload: ProjectUpdate,
+    db: Session = Depends(get_db),
+    officer: User = Depends(require_officer_or_admin),
+) -> ProjectOut:
+    project = db.query(Project).filter(Project.id == project_id).first()
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+    for field, value in payload.model_dump(exclude_unset=True).items():
+        setattr(project, field, value)
+    if payload.status == "completed" and project.completed_at is None:
+        project.completed_at = datetime.now(timezone.utc)
+    record_audit_event(
+        db,
+        actor_id=officer.id,
+        actor_role=officer.role,
+        action="PROJECT_WORKSPACE_UPDATED",
+        resource_type="Project",
+        resource_id=project.id,
+        after_state=payload.model_dump(exclude_unset=True),
     )
     db.commit()
     db.refresh(project)
@@ -158,6 +187,9 @@ def get_project_detail(project_id: int, db: Session = Depends(get_db)) -> dict[s
                 "raw_beneficiaries_count": ia.raw_beneficiaries_count,
                 "verified_beneficiaries_count": ia.verified_beneficiaries_count,
                 "factor_breakdown": ia.factor_breakdown,
+                "measurement_stage": ia.measurement_stage,
+                "methodology_notes": ia.methodology_notes,
+                "evidence_links": ia.evidence_links,
                 "status": ia.status,
                 "verification_notes": ia.verification_notes,
             }
@@ -321,6 +353,9 @@ def create_impact_assessment(
         raw_beneficiaries_count=payload.raw_beneficiaries_count,
         verified_beneficiaries_count=payload.verified_beneficiaries_count,
         citizen_satisfaction_avg=payload.citizen_satisfaction_avg,
+        measurement_stage=payload.measurement_stage,
+        methodology_notes=payload.methodology_notes,
+        evidence_links=payload.evidence_links,
         status="submitted",
         **calc,
     )
@@ -347,6 +382,8 @@ def verify_impact_assessment(
         raise HTTPException(status_code=404, detail="Impact assessment not found")
     prev_status = ia.status
     ia.status = payload.status
+    if payload.status == "verified":
+        ia.measurement_stage = "VERIFIED"
     ia.verification_notes = payload.verification_notes
     ia.verified_by_id = officer.id
     ia.verified_at = datetime.now(timezone.utc)

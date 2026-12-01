@@ -7,7 +7,7 @@ import { Trophy, Plus, Sparkles, Users, FileText, CheckCircle, XCircle } from 'l
 
 export default function ChallengesPage() {
     const { user } = useAuthStore();
-    const isOfficer = user?.role === 'admin' || user?.role === 'government_officer';
+    const isOfficer = user?.role === 'admin';
     const [challenges, setChallenges] = useState<InnovationChallenge[]>([]);
     const [selectedId, setSelectedId] = useState<number | null>(null);
     const [detail, setDetail] = useState<{

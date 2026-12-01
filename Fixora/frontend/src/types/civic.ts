@@ -124,6 +124,10 @@ export interface InnovationChallenge {
     priority: string;
     status: string;
     required_expertise: string[];
+    required_capabilities?: string[];
+    suggested_org_types?: string[];
+    complexity_level?: string;
+    ai_summary?: string | null;
     estimated_beneficiaries: number;
     created_at: string;
 }
@@ -178,6 +182,10 @@ export interface Project {
     department: string | null;
     status: string;
     current_irl: string;
+    repository_url?: string | null;
+    prototype_url?: string | null;
+    documentation_url?: string | null;
+    completion_report?: string | null;
     created_at: string;
 }
 
@@ -262,4 +270,81 @@ export interface PaginatedColleges {
   page_size: number;
   total_pages?: number;
 }
+
+export interface SmartMatchDimension {
+  dimension: string;
+  label: string;
+  weight: number;
+  raw_score: number;
+  weighted_contribution: number;
+  evidence: string[];
+}
+
+export interface SmartMatchRecommendation {
+  id: number;
+  challenge_id: number;
+  organization_id: number;
+  organization_name: string;
+  org_type: string;
+  verified_status: string;
+  aishe_linked: boolean;
+  district: string;
+  state: string;
+  is_sample_data: boolean;
+  total_score: number;
+  match_category: 'STRONG_MATCH' | 'MODERATE_MATCH' | 'SUPPORTING_MATCH' | 'LOW_MATCH' | string;
+  confidence_level: 'HIGH' | 'MEDIUM' | 'LOW' | string;
+  score_coverage: number;
+  domain_match_score: number;
+  capability_match_score: number;
+  geographic_proximity_score: number;
+  resource_readiness_score: number;
+  support_fit_score: number;
+  track_record_score: number;
+  capacity_fit_score: number;
+  credibility_score: number;
+  rank: number;
+  matched_capabilities: string[];
+  missing_capabilities: string[];
+  recommended_collaboration_type: string;
+  dimension_breakdown: SmartMatchDimension[];
+  why_recommended: string;
+  algorithm_version: string;
+  admin_status: string;
+  review_notes?: string | null;
+  generated_at?: string | null;
+}
+
+export interface AISHEOutreachItem {
+  aishe_kind: string;
+  aishe_id: number;
+  aishe_code: string;
+  name: string;
+  district: string | null;
+  state: string | null;
+  institution_type: string;
+  specialization?: string | null;
+  is_registered_partner: boolean;
+}
+
+export interface CollaborationItem {
+  id: number;
+  challenge_id: number | null;
+  challenge_title?: string | null;
+  project_id: number | null;
+  industry_org_id: number;
+  organization_name?: string | null;
+  organization_type?: string | null;
+  smart_match_id?: number | null;
+  proposed_by_type: string;
+  collaboration_type: string;
+  description: string;
+  resource_commitment?: string | null;
+  status: string;
+  status_notes?: string | null;
+  approved_at?: string | null;
+  partner_responded_at?: string | null;
+  created_at?: string | null;
+}
+
 

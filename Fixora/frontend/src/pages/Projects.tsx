@@ -7,23 +7,32 @@ import { FolderKanban, ArrowUpRight, Rocket, BarChart2, CheckCircle } from 'luci
 
 export default function ProjectsPage() {
     const { user } = useAuthStore();
-    const isOfficer = user?.role === 'admin' || user?.role === 'government_officer';
+    const isOfficer = user?.role === 'admin';
     const [projects, setProjects] = useState<Project[]>([]);
     const [selectedId, setSelectedId] = useState<number | null>(null);
     const [detail, setDetail] = useState<{
         project: Project;
         irl_definitions: IRLDefinition[];
+        milestones: Array<{ id: number; title: string; target_irl: string; status: string }>;
+        collaborations: Array<{ id: number; industry_org_id: number; collaboration_type: string; description: string; status: string }>;
         pilots: Array<{ id: number; target_community: string; location: string; status: string }>;
         deployments: Array<{ id: number; location: string; operational_status: string; estimated_beneficiaries: number }>;
         impact_assessments: Array<{
             id: number;
             total_impact_score: number;
             status: string;
+            measurement_stage?: string;
+            methodology_notes?: string | null;
             reduction_percentage: number | null;
         }>;
     } | null>(null);
 
     const [irlReason, setIrlReason] = useState('');
+    const [milestoneTitle, setMilestoneTitle] = useState('');
+    const [pilotCommunity, setPilotCommunity] = useState('');
+    const [pilotLocation, setPilotLocation] = useState('');
+    const [deployLocation, setDeployLocation] = useState('');
+    const [deployBeneficiaries, setDeployBeneficiaries] = useState(250);
     const [impactForm, setImpactForm] = useState({
         target_population: 500,
         raw_beneficiaries_count: 350,
@@ -32,6 +41,8 @@ export default function ProjectsPage() {
         citizen_satisfaction_avg: 4.3,
         has_sustainability_plan: true,
         is_deployment_active: true,
+        measurement_stage: 'MEASURED',
+        methodology_notes: '',
     });
 
     const loadProjects = () => {
@@ -73,6 +84,57 @@ export default function ProjectsPage() {
             loadProjects();
         } catch (err: any) {
             toast.error(err.response?.data?.detail ?? 'IRL advancement blocked');
+        }
+    };
+
+    const handleAddMilestone = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!detail || !milestoneTitle.trim()) return;
+        try {
+            await api.post(`/api/v1/projects/${detail.project.id}/milestones`, {
+                title: milestoneTitle.trim(),
+                target_irl: detail.project.current_irl,
+            });
+            toast.success('Milestone added');
+            setMilestoneTitle('');
+            loadDetail(detail.project.id);
+        } catch {
+            toast.error('Failed to add milestone');
+        }
+    };
+
+    const handleAddPilot = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!detail || !pilotCommunity.trim() || !pilotLocation.trim()) return;
+        try {
+            await api.post(`/api/v1/projects/${detail.project.id}/pilots`, {
+                target_community: pilotCommunity.trim(),
+                location: pilotLocation.trim(),
+                objectives: `Community pilot for ${detail.project.title}`,
+            });
+            toast.success('Pilot registered');
+            setPilotCommunity('');
+            setPilotLocation('');
+            loadDetail(detail.project.id);
+        } catch {
+            toast.error('Failed to register pilot');
+        }
+    };
+
+    const handleAddDeployment = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!detail || !deployLocation.trim()) return;
+        try {
+            await api.post(`/api/v1/projects/${detail.project.id}/deployments`, {
+                location: deployLocation.trim(),
+                operational_status: 'active',
+                estimated_beneficiaries: deployBeneficiaries,
+            });
+            toast.success('Deployment registered');
+            setDeployLocation('');
+            loadDetail(detail.project.id);
+        } catch {
+            toast.error('Failed to register deployment');
         }
     };
 
@@ -199,12 +261,87 @@ export default function ProjectsPage() {
                                             {pl.target_community} — {pl.location} ({pl.status})
                                         </div>
                                     ))}
+                                    {isOfficer && (
+                                        <form onSubmit={handleAddPilot} className="flex gap-1.5 pt-2">
+                                            <input
+                                                placeholder="Community"
+                                                value={pilotCommunity}
+                                                onChange={(e) => setPilotCommunity(e.target.value)}
+                                                className="flex-1 border rounded px-2 py-1 text-xs bg-background"
+                                            />
+                                            <input
+                                                placeholder="Location"
+                                                value={pilotLocation}
+                                                onChange={(e) => setPilotLocation(e.target.value)}
+                                                className="flex-1 border rounded px-2 py-1 text-xs bg-background"
+                                            />
+                                            <button type="submit" className="px-2.5 py-1 bg-secondary text-secondary-foreground rounded text-xs">
+                                                Add
+                                            </button>
+                                        </form>
+                                    )}
                                 </div>
                                 <div className="bg-card border rounded-xl p-5 space-y-2">
                                     <h3 className="font-semibold text-sm">Deployments ({detail.deployments.length})</h3>
                                     {detail.deployments.map((dp) => (
                                         <div key={dp.id} className="text-xs bg-muted/40 rounded p-2">
                                             {dp.location} · {dp.operational_status} · Est. {dp.estimated_beneficiaries} beneficiaries
+                                        </div>
+                                    ))}
+                                    {isOfficer && (
+                                        <form onSubmit={handleAddDeployment} className="flex gap-1.5 pt-2">
+                                            <input
+                                                placeholder="Deployment Location"
+                                                value={deployLocation}
+                                                onChange={(e) => setDeployLocation(e.target.value)}
+                                                className="flex-1 border rounded px-2 py-1 text-xs bg-background"
+                                            />
+                                            <input
+                                                type="number"
+                                                value={deployBeneficiaries}
+                                                onChange={(e) => setDeployBeneficiaries(Number(e.target.value))}
+                                                className="w-20 border rounded px-2 py-1 text-xs bg-background"
+                                            />
+                                            <button type="submit" className="px-2.5 py-1 bg-secondary text-secondary-foreground rounded text-xs">
+                                                Add
+                                            </button>
+                                        </form>
+                                    )}
+                                </div>
+                            </div>
+
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div className="bg-card border rounded-xl p-5 space-y-2">
+                                    <h3 className="font-semibold text-sm">Milestones ({detail.milestones?.length ?? 0})</h3>
+                                    {(detail.milestones || []).map((ms) => (
+                                        <div key={ms.id} className="text-xs bg-muted/40 rounded p-2 flex justify-between">
+                                            <span>{ms.title}</span>
+                                            <span className="font-mono text-muted-foreground">{ms.target_irl} · {ms.status}</span>
+                                        </div>
+                                    ))}
+                                    {isOfficer && (
+                                        <form onSubmit={handleAddMilestone} className="flex gap-1.5 pt-2">
+                                            <input
+                                                placeholder="New milestone title"
+                                                value={milestoneTitle}
+                                                onChange={(e) => setMilestoneTitle(e.target.value)}
+                                                className="flex-1 border rounded px-2 py-1 text-xs bg-background"
+                                            />
+                                            <button type="submit" className="px-2.5 py-1 bg-secondary text-secondary-foreground rounded text-xs">
+                                                Add
+                                            </button>
+                                        </form>
+                                    )}
+                                </div>
+                                <div className="bg-card border rounded-xl p-5 space-y-2">
+                                    <h3 className="font-semibold text-sm">Partner Collaborations ({detail.collaborations?.length ?? 0})</h3>
+                                    {(detail.collaborations || []).map((col) => (
+                                        <div key={col.id} className="text-xs bg-muted/40 rounded p-2 space-y-0.5">
+                                            <div className="flex justify-between font-medium">
+                                                <span>{col.collaboration_type}</span>
+                                                <span className="text-primary">{col.status}</span>
+                                            </div>
+                                            <p className="text-muted-foreground">{col.description}</p>
                                         </div>
                                     ))}
                                 </div>
@@ -215,13 +352,19 @@ export default function ProjectsPage() {
                                     <BarChart2 className="h-4 w-4" /> Impact Assessments ({detail.impact_assessments.length})
                                 </h3>
                                 {detail.impact_assessments.map((ia) => (
-                                    <div key={ia.id} className="border rounded-lg p-3 flex items-center justify-between">
+                                    <div key={ia.id} className="border rounded-lg p-3 flex items-center justify-between gap-2">
                                         <div>
                                             <span className="font-bold text-primary text-lg">{ia.total_impact_score}/100</span>
+                                            <span className="ml-2 text-[11px] px-2 py-0.5 rounded bg-secondary text-secondary-foreground font-medium">
+                                                {ia.measurement_stage || 'ESTIMATED'}
+                                            </span>
                                             <span className="text-xs text-muted-foreground ml-2 capitalize">
                                                 Status: {ia.status}
                                                 {ia.reduction_percentage != null && ` · Problem reduced ${ia.reduction_percentage}%`}
                                             </span>
+                                            {ia.methodology_notes && (
+                                                <p className="text-xs text-muted-foreground mt-1">{ia.methodology_notes}</p>
+                                            )}
                                         </div>
                                         {isOfficer && ia.status !== 'verified' && (
                                             <button
@@ -234,7 +377,19 @@ export default function ProjectsPage() {
                                     </div>
                                 ))}
 
-                                <form onSubmit={handleAddImpact} className="grid grid-cols-2 md:grid-cols-4 gap-3 pt-3 border-t">
+                                <form onSubmit={handleAddImpact} className="grid grid-cols-2 md:grid-cols-6 gap-3 pt-3 border-t">
+                                    <div>
+                                        <label className="text-xs text-muted-foreground">Stage</label>
+                                        <select
+                                            value={impactForm.measurement_stage}
+                                            onChange={(e) => setImpactForm({ ...impactForm, measurement_stage: e.target.value })}
+                                            className="w-full border rounded px-2 py-1 text-sm bg-background"
+                                        >
+                                            <option value="PLANNED">PLANNED</option>
+                                            <option value="ESTIMATED">ESTIMATED</option>
+                                            <option value="MEASURED">MEASURED</option>
+                                        </select>
+                                    </div>
                                     <div>
                                         <label className="text-xs text-muted-foreground">Beneficiaries</label>
                                         <input
@@ -259,6 +414,15 @@ export default function ProjectsPage() {
                                             type="number"
                                             value={impactForm.post_deployment_value}
                                             onChange={(e) => setImpactForm({ ...impactForm, post_deployment_value: Number(e.target.value) })}
+                                            className="w-full border rounded px-2 py-1 text-sm bg-background"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="text-xs text-muted-foreground">Methodology</label>
+                                        <input
+                                            placeholder="Field survey / sensor logs"
+                                            value={impactForm.methodology_notes}
+                                            onChange={(e) => setImpactForm({ ...impactForm, methodology_notes: e.target.value })}
                                             className="w-full border rounded px-2 py-1 text-sm bg-background"
                                         />
                                     </div>

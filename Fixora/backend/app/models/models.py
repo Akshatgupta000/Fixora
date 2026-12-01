@@ -12,6 +12,7 @@ from sqlalchemy import (
     JSON,
     String,
     Text,
+    UniqueConstraint,
     func,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -427,6 +428,9 @@ class Organization(Base):
     longitude: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     areas_of_expertise: Mapped[Optional[Any]] = mapped_column(JSON, nullable=True, default=list)
     available_resources: Mapped[Optional[Any]] = mapped_column(JSON, nullable=True, default=list)
+    capacity_status: Mapped[str] = mapped_column(String(40), nullable=False, default="available", server_default="available")
+    max_active_projects: Mapped[int] = mapped_column(Integer, nullable=False, default=5, server_default="5")
+    available_for_matching: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="true")
     is_sample_data: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     aishe_university_id: Mapped[Optional[int]] = mapped_column(
         ForeignKey("aishe_universities.id", ondelete="SET NULL"),
@@ -567,6 +571,10 @@ class InnovationChallenge(Base):
     evaluation_criteria: Mapped[Optional[Any]] = mapped_column(JSON, nullable=True)
     submission_deadline: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     required_expertise: Mapped[Any] = mapped_column(JSON, nullable=False, default=list)
+    required_capabilities: Mapped[Any] = mapped_column(JSON, nullable=False, default=list, server_default="[]")
+    suggested_org_types: Mapped[Any] = mapped_column(JSON, nullable=False, default=list, server_default="[]")
+    complexity_level: Mapped[str] = mapped_column(String(30), nullable=False, default="medium", server_default="medium")
+    ai_summary: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     estimated_beneficiaries: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     created_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[Optional[datetime]] = mapped_column(
@@ -579,6 +587,9 @@ class InnovationChallenge(Base):
         back_populates="challenge", cascade="all, delete-orphan"
     )
     industry_recommendations: Mapped[list["IndustryRecommendation"]] = relationship(
+        back_populates="challenge", cascade="all, delete-orphan"
+    )
+    smart_matches: Mapped[list["SmartMatchRecommendation"]] = relationship(
         back_populates="challenge", cascade="all, delete-orphan"
     )
     teams: Mapped[list["Team"]] = relationship(back_populates="challenge")
@@ -631,6 +642,46 @@ class IndustryRecommendation(Base):
 
     challenge: Mapped["InnovationChallenge"] = relationship(back_populates="industry_recommendations")
     industry_org: Mapped["Organization"] = relationship()
+
+
+class SmartMatchRecommendation(Base):
+    __tablename__ = "smart_match_recommendations"
+    __table_args__ = (
+        UniqueConstraint("challenge_id", "organization_id", name="uq_smart_match_challenge_org"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    challenge_id: Mapped[int] = mapped_column(ForeignKey("innovation_challenges.id", ondelete="CASCADE"), nullable=False, index=True)
+    organization_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
+    org_type: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
+    total_score: Mapped[float] = mapped_column(Float, nullable=False)
+    match_category: Mapped[str] = mapped_column(String(30), nullable=False, index=True)
+    confidence_level: Mapped[str] = mapped_column(String(20), nullable=False, default="MEDIUM")
+    score_coverage: Mapped[float] = mapped_column(Float, nullable=False, default=1.0)
+    domain_match_score: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    capability_match_score: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    geographic_proximity_score: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    resource_readiness_score: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    support_fit_score: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    track_record_score: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    capacity_fit_score: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    credibility_score: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    rank: Mapped[int] = mapped_column(Integer, nullable=False)
+    matched_capabilities: Mapped[Any] = mapped_column(JSON, nullable=False, default=list)
+    missing_capabilities: Mapped[Any] = mapped_column(JSON, nullable=False, default=list)
+    recommended_collaboration_type: Mapped[str] = mapped_column(String(50), nullable=False, default="RESEARCH")
+    dimension_breakdown: Mapped[Any] = mapped_column(JSON, nullable=False, default=list)
+    why_recommended: Mapped[str] = mapped_column(Text, nullable=False)
+    algorithm_version: Mapped[str] = mapped_column(String(50), nullable=False, default="smart-match-v2.0.0")
+    admin_status: Mapped[str] = mapped_column(String(30), nullable=False, default="pending_review", index=True)
+    reviewed_by_id: Mapped[Optional[int]] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    reviewed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    review_notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    generated_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    challenge: Mapped["InnovationChallenge"] = relationship(back_populates="smart_matches")
+    organization: Mapped["Organization"] = relationship()
+    reviewed_by: Mapped[Optional["User"]] = relationship()
 
 
 class Team(Base):
@@ -790,11 +841,19 @@ class Collaboration(Base):
     challenge_id: Mapped[Optional[int]] = mapped_column(ForeignKey("innovation_challenges.id", ondelete="SET NULL"), nullable=True)
     project_id: Mapped[Optional[int]] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), nullable=True)
     industry_org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
+    smart_match_id: Mapped[Optional[int]] = mapped_column(ForeignKey("smart_match_recommendations.id", ondelete="SET NULL"), nullable=True, index=True)
     proposed_by_type: Mapped[str] = mapped_column(String(50), nullable=False, default="INDUSTRY")
     collaboration_type: Mapped[str] = mapped_column(String(50), nullable=False, default="mentorship")
     description: Mapped[str] = mapped_column(Text, nullable=False)
     resource_commitment: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     status: Mapped[str] = mapped_column(String(50), nullable=False, default="proposed", index=True)
+    initiated_by_id: Mapped[Optional[int]] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    approved_by_id: Mapped[Optional[int]] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    approved_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    partner_responded_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    status_notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    target_start_date: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    target_end_date: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[Optional[datetime]] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
@@ -802,6 +861,7 @@ class Collaboration(Base):
 
     project: Mapped[Optional["Project"]] = relationship(back_populates="collaborations")
     industry_org: Mapped["Organization"] = relationship()
+    smart_match: Mapped[Optional["SmartMatchRecommendation"]] = relationship()
 
 
 class Pilot(Base):
@@ -879,6 +939,9 @@ class ImpactAssessment(Base):
     citizen_satisfaction_avg: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     factor_breakdown: Mapped[Any] = mapped_column(JSON, nullable=False, default=list)
     algorithm_version: Mapped[str] = mapped_column(String(50), nullable=False, default="impact-v1.0.0")
+    measurement_stage: Mapped[str] = mapped_column(String(30), nullable=False, default="ESTIMATED", server_default="ESTIMATED")
+    methodology_notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    evidence_links: Mapped[Any] = mapped_column(JSON, nullable=False, default=list, server_default="[]")
     status: Mapped[str] = mapped_column(String(50), nullable=False, default="submitted", index=True)
     verified_by_id: Mapped[Optional[int]] = mapped_column(ForeignKey("users.id"), nullable=True)
     verification_notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)

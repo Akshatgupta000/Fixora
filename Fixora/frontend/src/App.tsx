@@ -16,6 +16,7 @@ import ChatPage from '@/pages/Chat';
 import MapPage from '@/pages/Map';
 import ClustersPage from '@/pages/Clusters';
 import ChallengesPage from '@/pages/Challenges';
+import MatchingPage from '@/pages/Matching';
 import UniversitiesPage from '@/pages/Universities';
 import ProjectsPage from '@/pages/Projects';
 import NotificationsPage from '@/pages/Notifications';
@@ -100,6 +101,7 @@ export default function App() {
                     <Route path="/feedback/:id" element={<FeedbackShowPage />} />
                     <Route path="/clusters" element={<RequireAdmin><ClustersPage /></RequireAdmin>} />
                     <Route path="/challenges" element={<RequireAdmin><ChallengesPage /></RequireAdmin>} />
+                    <Route path="/matching" element={<RequireAdmin><MatchingPage /></RequireAdmin>} />
                     <Route path="/universities" element={<RequireAdmin><UniversitiesPage /></RequireAdmin>} />
                     <Route path="/projects" element={<RequireAdmin><ProjectsPage /></RequireAdmin>} />
                     <Route path="/analytics" element={<RequireAdmin><AnalyticsPage /></RequireAdmin>} />

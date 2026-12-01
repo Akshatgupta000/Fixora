@@ -262,6 +262,10 @@ class ChallengeOut(BaseModel):
     evaluation_criteria: Optional[list[str]] = None
     submission_deadline: Optional[datetime] = None
     required_expertise: list[str] = Field(default_factory=list)
+    required_capabilities: list[str] = Field(default_factory=list)
+    suggested_org_types: list[str] = Field(default_factory=list)
+    complexity_level: str = "medium"
+    ai_summary: Optional[str] = None
     estimated_beneficiaries: int = 0
     created_at: Optional[datetime] = None
 
@@ -354,6 +358,14 @@ class ProjectCreate(BaseModel):
     repository_url: Optional[str] = None
     prototype_url: Optional[str] = None
     documentation_url: Optional[str] = None
+
+
+class ProjectUpdate(BaseModel):
+    status: Optional[Literal["active", "pilot", "completed", "on_hold"]] = None
+    repository_url: Optional[str] = None
+    prototype_url: Optional[str] = None
+    documentation_url: Optional[str] = None
+    completion_report: Optional[str] = None
 
 
 class ProjectOut(BaseModel):
@@ -451,6 +463,9 @@ class ImpactCreate(BaseModel):
     sustainability_rating: Optional[float] = Field(None, ge=0.0, le=100.0)
     has_sustainability_plan: bool = False
     is_deployment_active: bool = False
+    measurement_stage: Literal["PLANNED", "ESTIMATED", "MEASURED", "VERIFIED"] = "ESTIMATED"
+    methodology_notes: Optional[str] = None
+    evidence_links: list[str] = Field(default_factory=list)
 
 
 class ImpactVerifyRequest(BaseModel):
