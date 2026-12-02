@@ -304,6 +304,18 @@ function PartnerOrgsTab({
     const [newDept, setNewDept] = useState({ name: '', code: '' });
     const [newFac, setNewFac] = useState({ name: '', designation: 'Professor', expertise_areas: '' });
     const [newLab, setNewLab] = useState({ name: '', code: '', capabilities: '', equipment_list: '' });
+    const [industryCapEditMode, setIndustryCapEditMode] = useState(false);
+    const [industryCapForm, setIndustryCapForm] = useState({
+        domains: '',
+        tech_stack: '',
+        services_capabilities: '',
+        collaboration_interests: '',
+        mentorship_available: true,
+        funding_available: false,
+        equipment_available: false,
+        api_access_available: false,
+        deployment_support: true,
+    });
 
     // AISHE University quick-search for prefilling
     const [aisheQuery, setAisheQuery] = useState('');
@@ -343,6 +355,22 @@ function PartnerOrgsTab({
                 capacity_status: data.capacity_status || 'available',
                 max_active_projects: data.max_active_projects ?? 5,
                 available_for_matching: data.available_for_matching ?? true,
+            });
+            const ic = data.industry_capability;
+            const details = (ic?.details || {}) as Record<string, unknown>;
+            setIndustryCapEditMode(false);
+            setIndustryCapForm({
+                domains: (ic?.domains || []).join(', '),
+                tech_stack: (ic?.tech_stack || []).join(', '),
+                services_capabilities: typeof details.services_capabilities === 'string' ? details.services_capabilities : '',
+                collaboration_interests: Array.isArray(details.collaboration_interests)
+                    ? (details.collaboration_interests as string[]).join(', ')
+                    : '',
+                mentorship_available: ic?.mentorship_available ?? true,
+                funding_available: ic?.funding_available ?? false,
+                equipment_available: ic?.equipment_available ?? false,
+                api_access_available: ic?.api_access_available ?? false,
+                deployment_support: ic?.deployment_support ?? true,
             });
         } catch {
             toast.error('Failed to load partner organization details');
@@ -679,6 +707,41 @@ function PartnerOrgsTab({
             loadOrgs();
         } catch {
             toast.error('Failed to remove laboratory');
+        }
+    };
+
+    const handleSaveIndustryCapability = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!selectedOrg) return;
+        const domains = splitCsv(industryCapForm.domains);
+        const techStack = splitCsv(industryCapForm.tech_stack);
+        if (domains.length === 0 && techStack.length === 0) {
+            toast.error('Please specify at least one domain or technology stack item.');
+            return;
+        }
+        try {
+            const existingDetails = (selectedOrg.industry_capability?.details || {}) as Record<string, unknown>;
+            await api.put(`/api/v1/organizations/${selectedOrg.id}/industry-capability`, {
+                domains,
+                tech_stack: techStack,
+                mentorship_available: industryCapForm.mentorship_available,
+                funding_available: industryCapForm.funding_available,
+                equipment_available: industryCapForm.equipment_available,
+                api_access_available: industryCapForm.api_access_available,
+                deployment_support: industryCapForm.deployment_support,
+                details: {
+                    ...existingDetails,
+                    services_capabilities: industryCapForm.services_capabilities.trim() || undefined,
+                    collaboration_interests: splitCsv(industryCapForm.collaboration_interests),
+                },
+            });
+            toast.success('Industry capabilities saved');
+            setIndustryCapEditMode(false);
+            openOrgDetail(selectedOrg.id);
+            loadOrgs();
+        } catch (err: unknown) {
+            const detail = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
+            toast.error(typeof detail === 'string' ? detail : 'Failed to save industry capabilities');
         }
     };
 
@@ -1649,6 +1712,119 @@ function PartnerOrgsTab({
                                         </form>
                                     )}
                                 </div>
+                            </div>
+                        )}
+
+                        {/* Industry, Startup & CSR Capability Management */}
+                        {selectedOrg.org_type !== 'university' && (
+                            <div className="border rounded-lg p-4 space-y-3">
+                                <div className="flex items-center justify-between">
+                                    <h4 className="text-sm font-semibold">Industry &amp; Partner Capabilities</h4>
+                                    {isOfficer && (
+                                        <button
+                                            onClick={() => setIndustryCapEditMode(!industryCapEditMode)}
+                                            className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
+                                        >
+                                            <Edit3 className="h-3.5 w-3.5" /> {industryCapEditMode ? 'Cancel' : 'Edit Capabilities'}
+                                        </button>
+                                    )}
+                                </div>
+
+                                {industryCapEditMode ? (
+                                    <form onSubmit={handleSaveIndustryCapability} className="space-y-3 text-xs">
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                            <div>
+                                                <label className="font-medium block mb-1">Technical Domains (comma-separated)</label>
+                                                <input
+                                                    placeholder="e.g., Waste & Environment, CleanTech, Water"
+                                                    value={industryCapForm.domains}
+                                                    onChange={(e) => setIndustryCapForm({ ...industryCapForm, domains: e.target.value })}
+                                                    className="w-full border rounded px-2.5 py-1.5 bg-background"
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className="font-medium block mb-1">Technology Stack (comma-separated)</label>
+                                                <input
+                                                    placeholder="e.g., IoT, Python, GIS, SCADA"
+                                                    value={industryCapForm.tech_stack}
+                                                    onChange={(e) => setIndustryCapForm({ ...industryCapForm, tech_stack: e.target.value })}
+                                                    className="w-full border rounded px-2.5 py-1.5 bg-background"
+                                                />
+                                            </div>
+                                        </div>
+                                        <div>
+                                            <label className="font-medium block mb-1">Services Offered</label>
+                                            <textarea
+                                                rows={2}
+                                                placeholder="Describe engineering, testing, or deployment services offered…"
+                                                value={industryCapForm.services_capabilities}
+                                                onChange={(e) => setIndustryCapForm({ ...industryCapForm, services_capabilities: e.target.value })}
+                                                className="w-full border rounded px-2.5 py-1.5 bg-background"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="font-medium block mb-1">Collaboration Types / Interests (comma-separated)</label>
+                                            <input
+                                                placeholder="e.g., Pilot Deployments, Mentorship, CSR Grant, Co-R&D"
+                                                value={industryCapForm.collaboration_interests}
+                                                onChange={(e) => setIndustryCapForm({ ...industryCapForm, collaboration_interests: e.target.value })}
+                                                className="w-full border rounded px-2.5 py-1.5 bg-background"
+                                            />
+                                        </div>
+                                        <div className="flex flex-wrap gap-4 pt-1">
+                                            {[
+                                                { key: 'mentorship_available', label: 'Mentorship' },
+                                                { key: 'funding_available', label: 'Funding / CSR' },
+                                                { key: 'equipment_available', label: 'Equipment / Infra' },
+                                                { key: 'api_access_available', label: 'APIs / Cloud' },
+                                                { key: 'deployment_support', label: 'Field Deployment' },
+                                            ].map((flag) => (
+                                                <label key={flag.key} className="flex items-center gap-1.5 cursor-pointer">
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={Boolean(industryCapForm[flag.key as keyof typeof industryCapForm])}
+                                                        onChange={(e) =>
+                                                            setIndustryCapForm({
+                                                                ...industryCapForm,
+                                                                [flag.key]: e.target.checked,
+                                                            })
+                                                        }
+                                                    />
+                                                    {flag.label}
+                                                </label>
+                                            ))}
+                                        </div>
+                                        <button type="submit" className="px-3 py-1.5 bg-primary text-primary-foreground rounded font-medium">
+                                            Save Industry Capabilities
+                                        </button>
+                                    </form>
+                                ) : selectedOrg.industry_capability ? (
+                                    <div className="text-xs space-y-1.5 text-muted-foreground">
+                                        <div><strong>Domains:</strong> {selectedOrg.industry_capability.domains.join(', ') || 'None'}</div>
+                                        <div><strong>Tech Stack:</strong> {selectedOrg.industry_capability.tech_stack.join(', ') || 'None'}</div>
+                                        {typeof selectedOrg.industry_capability.details?.services_capabilities === 'string' && (
+                                            <div><strong>Services:</strong> {selectedOrg.industry_capability.details.services_capabilities}</div>
+                                        )}
+                                        {Array.isArray(selectedOrg.industry_capability.details?.collaboration_interests) &&
+                                            selectedOrg.industry_capability.details.collaboration_interests.length > 0 && (
+                                                <div>
+                                                    <strong>Collaboration:</strong>{' '}
+                                                    {(selectedOrg.industry_capability.details.collaboration_interests as string[]).join(', ')}
+                                                </div>
+                                            )}
+                                        <div className="flex flex-wrap gap-1.5 pt-1">
+                                            {selectedOrg.industry_capability.mentorship_available && <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">Mentorship</span>}
+                                            {selectedOrg.industry_capability.funding_available && <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">Funding</span>}
+                                            {selectedOrg.industry_capability.equipment_available && <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">Equipment</span>}
+                                            {selectedOrg.industry_capability.api_access_available && <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">APIs / Cloud</span>}
+                                            {selectedOrg.industry_capability.deployment_support && <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">Deployment</span>}
+                                        </div>
+                                    </div>
+                                ) : (
+                                    <p className="text-xs text-muted-foreground">
+                                        No industry capability profile added yet. Click <strong>Edit Capabilities</strong> to configure domains, tech stack, services, and collaboration support.
+                                    </p>
+                                )}
                             </div>
                         )}
                     </div>

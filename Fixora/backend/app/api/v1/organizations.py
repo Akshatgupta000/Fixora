@@ -539,13 +539,34 @@ def upsert_industry_capability(
     org = db.query(Organization).filter(Organization.id == org_id).first()
     if not org:
         raise HTTPException(status_code=404, detail="Organization not found")
+    if org.org_type == "university":
+        raise HTTPException(
+            status_code=422,
+            detail="Industry capabilities apply to industry, startup, and CSR partners; use departments, faculty, and laboratories for universities.",
+        )
     cap = db.query(IndustryCapability).filter(IndustryCapability.organization_id == org.id).first()
+    prev_state = (
+        {"domains": cap.domains, "tech_stack": cap.tech_stack}
+        if cap
+        else None
+    )
     if cap:
         for k, v in payload.model_dump().items():
             setattr(cap, k, v)
     else:
         cap = IndustryCapability(organization_id=org.id, **payload.model_dump())
         db.add(cap)
+    db.flush()
+    record_audit_event(
+        db,
+        actor_id=current_user.id,
+        actor_role=current_user.role,
+        action="ORGANIZATION_INDUSTRY_CAPABILITY_UPDATED",
+        resource_type="Organization",
+        resource_id=org.id,
+        before_state=prev_state,
+        after_state={"domains": cap.domains, "tech_stack": cap.tech_stack},
+    )
     db.commit()
     db.refresh(cap)
     return IndustryCapabilityOut.model_validate(cap)

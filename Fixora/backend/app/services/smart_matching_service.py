@@ -275,6 +275,13 @@ def _collect_org_tokens(org: Organization) -> tuple[list[str], list[str], list[s
         domain_tokens.extend(ic.domains or [])
         cap_tokens.extend(ic.domains or [])
         cap_tokens.extend(ic.tech_stack or [])
+        if isinstance(ic.details, dict):
+            svc = ic.details.get("services_capabilities")
+            if isinstance(svc, str) and svc.strip():
+                cap_tokens.append(svc.strip())
+            sec = ic.details.get("industry_sector")
+            if isinstance(sec, str) and sec.strip():
+                domain_tokens.append(sec.strip())
         if ic.mentorship_available:
             resource_tokens.append("Mentorship")
         if ic.funding_available:
