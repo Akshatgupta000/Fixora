@@ -307,9 +307,21 @@ function PartnerOrgsTab({
         max_active_projects: 5,
         available_for_matching: true,
     });
-    const [newDept, setNewDept] = useState({ name: '', code: '' });
-    const [newFac, setNewFac] = useState({ name: '', designation: 'Professor', expertise_areas: '' });
-    const [newLab, setNewLab] = useState({ name: '', code: '', capabilities: '', equipment_list: '' });
+    const [newDept, setNewDept] = useState({ name: '', code: '', source_url: '' });
+    const [newFac, setNewFac] = useState({ name: '', designation: 'Professor', expertise_areas: '', source_url: '' });
+    const [newLab, setNewLab] = useState({ name: '', code: '', capabilities: '', equipment_list: '', source_url: '' });
+    const [modalTab, setModalTab] = useState<'overview' | 'departments' | 'faculty' | 'labs' | 'industry' | 'import'>('overview');
+    const [capSearch, setCapSearch] = useState('');
+    const [showArchivedCaps, setShowArchivedCaps] = useState(false);
+    const [csvText, setCsvText] = useState('kind,name,code,domains_or_expertise,equipment,source_url\n');
+    const [csvPreview, setCsvPreview] = useState<{
+        valid_count: number;
+        duplicate_count: number;
+        error_count: number;
+        valid_rows: Array<{ row: number; kind: string; name: string; code: string; tags: string[] }>;
+        duplicate_rows: Array<{ row: number; kind: string; name: string; reason: string }>;
+        error_rows: Array<{ row: number; name: string; error: string }>;
+    } | null>(null);
     const [industryCapEditMode, setIndustryCapEditMode] = useState(false);
     const [industryCapForm, setIndustryCapForm] = useState({
         domains: '',
@@ -350,6 +362,9 @@ function PartnerOrgsTab({
         try {
             const { data } = await api.get<Organization>(`/api/v1/organizations/${orgId}`);
             setSelectedOrg(data);
+            setModalTab('overview');
+            setCapSearch('');
+            setCsvPreview(null);
             setVerifyNotes(data.verification_notes ?? '');
             setEditMode(false);
             setEditForm({
@@ -656,13 +671,79 @@ function PartnerOrgsTab({
             await api.post(`/api/v1/organizations/${selectedOrg.id}/departments`, {
                 name: newDept.name.trim(),
                 code: newDept.code.trim().toUpperCase(),
+                source_url: newDept.source_url.trim() || undefined,
             });
             toast.success('Department added');
-            setNewDept({ name: '', code: '' });
+            setNewDept({ name: '', code: '', source_url: '' });
             openOrgDetail(selectedOrg.id);
             loadOrgs();
         } catch {
             toast.error('Failed to add department');
+        }
+    };
+
+    const handleVerifyCapability = async (
+        capType: 'department' | 'faculty' | 'laboratory' | 'industry',
+        capId: number,
+        status: 'VERIFIED' | 'REJECTED' | 'PENDING_VERIFICATION'
+    ) => {
+        if (!selectedOrg) return;
+        try {
+            await api.patch(`/api/v1/organizations/${selectedOrg.id}/capabilities/${capType}/${capId}/verify`, {
+                status,
+                verification_notes: `${capType} marked ${status} by Admin`,
+            });
+            toast.success(`Capability marked ${status}`);
+            openOrgDetail(selectedOrg.id);
+            loadOrgs();
+        } catch {
+            toast.error('Failed to update capability verification');
+        }
+    };
+
+    const handleArchiveCapability = async (
+        capType: 'departments' | 'faculty' | 'laboratories',
+        capId: number,
+        archived: boolean
+    ) => {
+        if (!selectedOrg) return;
+        try {
+            await api.patch(`/api/v1/organizations/${selectedOrg.id}/${capType}/${capId}`, {
+                is_archived: archived,
+            });
+            toast.success(archived ? 'Capability archived' : 'Capability restored');
+            openOrgDetail(selectedOrg.id);
+            loadOrgs();
+        } catch {
+            toast.error('Failed to update archive state');
+        }
+    };
+
+    const handlePreviewCsvImport = async () => {
+        if (!selectedOrg || !csvText.trim()) return;
+        try {
+            const { data } = await api.post(`/api/v1/organizations/${selectedOrg.id}/capabilities/import-preview`, {
+                csv_text: csvText,
+            });
+            setCsvPreview(data);
+        } catch (err: unknown) {
+            const detail = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
+            toast.error(typeof detail === 'string' ? detail : 'CSV preview failed');
+        }
+    };
+
+    const handleCommitCsvImport = async () => {
+        if (!selectedOrg || !csvText.trim()) return;
+        try {
+            const { data } = await api.post(`/api/v1/organizations/${selectedOrg.id}/capabilities/import-commit`, {
+                csv_text: csvText,
+            });
+            toast.success(`Imported ${data.inserted_count} capability record(s) as Pending Verification`);
+            setCsvPreview(null);
+            openOrgDetail(selectedOrg.id);
+            loadOrgs();
+        } catch {
+            toast.error('CSV import failed');
         }
     };
 
@@ -686,9 +767,10 @@ function PartnerOrgsTab({
                 name: newFac.name.trim(),
                 designation: newFac.designation.trim() || 'Professor',
                 expertise_areas: splitCsv(newFac.expertise_areas),
+                source_url: newFac.source_url.trim() || undefined,
             });
             toast.success('Faculty capability added');
-            setNewFac({ name: '', designation: 'Professor', expertise_areas: '' });
+            setNewFac({ name: '', designation: 'Professor', expertise_areas: '', source_url: '' });
             openOrgDetail(selectedOrg.id);
             loadOrgs();
         } catch {
@@ -717,9 +799,10 @@ function PartnerOrgsTab({
                 code: newLab.code.trim().toUpperCase(),
                 capabilities: splitCsv(newLab.capabilities),
                 equipment_list: splitCsv(newLab.equipment_list),
+                source_url: newLab.source_url.trim() || undefined,
             });
             toast.success('Laboratory added');
-            setNewLab({ name: '', code: '', capabilities: '', equipment_list: '' });
+            setNewLab({ name: '', code: '', capabilities: '', equipment_list: '', source_url: '' });
             openOrgDetail(selectedOrg.id);
             loadOrgs();
         } catch {
@@ -1561,8 +1644,57 @@ function PartnerOrgsTab({
                             </button>
                         </div>
 
+                        {/* Modal Navigation Tabs */}
+                        <div className="flex flex-wrap gap-1 border-b pb-2 text-xs">
+                            {(
+                                selectedOrg.org_type === 'university'
+                                    ? [
+                                          { id: 'overview', label: 'Overview & Verification' },
+                                          { id: 'departments', label: `Departments (${selectedOrg.departments.length})` },
+                                          { id: 'faculty', label: `Faculty (${selectedOrg.faculty_profiles.length})` },
+                                          { id: 'labs', label: `Labs & Equipment (${selectedOrg.laboratories.length})` },
+                                          { id: 'import', label: 'CSV Import' },
+                                      ]
+                                    : [
+                                          { id: 'overview', label: 'Overview & Verification' },
+                                          { id: 'industry', label: 'Industry Capabilities' },
+                                      ]
+                            ).map((t) => (
+                                <button
+                                    key={t.id}
+                                    onClick={() => setModalTab(t.id as typeof modalTab)}
+                                    className={`px-3 py-1.5 rounded-md font-medium ${
+                                        modalTab === t.id
+                                            ? 'bg-primary text-primary-foreground'
+                                            : 'text-muted-foreground hover:bg-muted'
+                                    }`}
+                                >
+                                    {t.label}
+                                </button>
+                            ))}
+                        </div>
+
+                        {modalTab !== 'overview' && modalTab !== 'industry' && modalTab !== 'import' && (
+                            <div className="flex flex-wrap items-center gap-3 text-xs">
+                                <input
+                                    placeholder="Filter capabilities by name or keyword…"
+                                    value={capSearch}
+                                    onChange={(e) => setCapSearch(e.target.value)}
+                                    className="flex-1 min-w-[200px] border rounded px-2.5 py-1.5 bg-background"
+                                />
+                                <label className="flex items-center gap-1.5 cursor-pointer">
+                                    <input
+                                        type="checkbox"
+                                        checked={showArchivedCaps}
+                                        onChange={(e) => setShowArchivedCaps(e.target.checked)}
+                                    />
+                                    Show Archived
+                                </label>
+                            </div>
+                        )}
+
                         {/* Admin Verification Workflow */}
-                        {isOfficer && (
+                        {modalTab === 'overview' && isOfficer && (
                             <div className="bg-muted/30 border rounded-lg p-4 space-y-3">
                                 <div className="text-xs font-semibold flex items-center gap-1.5">
                                     <ShieldCheck className="h-4 w-4 text-primary" /> Admin Verification Lifecycle
@@ -1603,6 +1735,7 @@ function PartnerOrgsTab({
                         )}
 
                         {/* Profile & Availability Edit */}
+                        {modalTab === 'overview' && (
                         <div className="border rounded-lg p-4 space-y-3">
                             <div className="flex items-center justify-between">
                                 <h4 className="text-sm font-semibold">Profile &amp; Availability</h4>
@@ -1680,82 +1813,193 @@ function PartnerOrgsTab({
                                 </div>
                             )}
                         </div>
+                        )}
 
                         {/* Capability Management (Departments, Faculty, Labs) */}
                         {selectedOrg.org_type === 'university' && (
                             <div className="space-y-4">
                                 {/* Departments */}
+                                {modalTab === 'departments' && (
                                 <div className="border rounded-lg p-4 space-y-2">
                                     <h4 className="text-sm font-semibold">Departments ({selectedOrg.departments.length})</h4>
-                                    {selectedOrg.departments.map((d) => (
-                                        <div key={d.id} className="flex items-center justify-between text-xs bg-muted/40 rounded px-2.5 py-1.5">
-                                            <span><strong>{d.name}</strong> ({d.code})</span>
-                                            {isOfficer && (
-                                                <button onClick={() => handleDeleteDept(d.id)} className="text-red-500 hover:text-red-700">
-                                                    <Trash2 className="h-3.5 w-3.5" />
-                                                </button>
-                                            )}
-                                        </div>
-                                    ))}
+                                    {selectedOrg.departments.filter((d) => (showArchivedCaps || !d.is_archived) && (!capSearch.trim() || `${d.name} ${d.code}`.toLowerCase().includes(capSearch.toLowerCase()))).length === 0 ? (
+                                        <p className="text-xs text-muted-foreground py-3">No departments match the current filter.</p>
+                                    ) : (
+                                        selectedOrg.departments
+                                            .filter((d) => (showArchivedCaps || !d.is_archived) && (!capSearch.trim() || `${d.name} ${d.code}`.toLowerCase().includes(capSearch.toLowerCase())))
+                                            .map((d) => (
+                                            <div key={d.id} className="flex flex-wrap items-center justify-between gap-2 text-xs bg-muted/40 rounded px-2.5 py-2">
+                                                <div className="space-y-0.5">
+                                                    <div className="flex items-center gap-2">
+                                                        <strong>{d.name}</strong> ({d.code})
+                                                        <span className={`px-1.5 py-0.5 rounded text-[10px] border ${orgVerificationBadge(d.verification_status || 'PENDING').cls}`}>
+                                                            {orgVerificationBadge(d.verification_status || 'PENDING').label}
+                                                        </span>
+                                                        {d.is_archived && <span className="px-1.5 py-0.5 rounded bg-gray-200 text-gray-700 text-[10px]">Archived</span>}
+                                                    </div>
+                                                    <div className="text-[11px] text-muted-foreground">
+                                                        Source: {d.source || 'organization_profile'} {d.source_url ? `· ${d.source_url}` : ''}
+                                                    </div>
+                                                </div>
+                                                {isOfficer && (
+                                                    <div className="flex items-center gap-1.5">
+                                                        <button onClick={() => handleVerifyCapability('department', d.id, 'VERIFIED')} className="px-2 py-0.5 rounded bg-emerald-600 text-white text-[10px]">Verify</button>
+                                                        <button onClick={() => handleVerifyCapability('department', d.id, 'REJECTED')} className="px-2 py-0.5 rounded border text-red-600 text-[10px]">Reject</button>
+                                                        <button onClick={() => handleArchiveCapability('departments', d.id, !d.is_archived)} className="px-2 py-0.5 rounded border text-[10px]">{d.is_archived ? 'Restore' : 'Archive'}</button>
+                                                        <button onClick={() => handleDeleteDept(d.id)} className="text-red-500 hover:text-red-700"><Trash2 className="h-3.5 w-3.5" /></button>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        ))
+                                    )}
                                     {isOfficer && (
-                                        <form onSubmit={handleAddDept} className="flex gap-2 pt-1">
-                                            <input placeholder="Department Name" value={newDept.name} onChange={(e) => setNewDept({ ...newDept, name: e.target.value })} className="flex-1 border rounded px-2 py-1 text-xs bg-background" />
-                                            <input placeholder="Code (e.g. ENV)" value={newDept.code} onChange={(e) => setNewDept({ ...newDept, code: e.target.value })} className="w-28 border rounded px-2 py-1 text-xs bg-background" />
-                                            <button type="submit" className="px-3 py-1 bg-secondary text-secondary-foreground rounded text-xs font-medium">Add</button>
+                                        <form onSubmit={handleAddDept} className="grid grid-cols-1 md:grid-cols-4 gap-2 pt-2">
+                                            <input placeholder="Department Name" value={newDept.name} onChange={(e) => setNewDept({ ...newDept, name: e.target.value })} className="border rounded px-2 py-1 text-xs bg-background" />
+                                            <input placeholder="Code (e.g. ENV)" value={newDept.code} onChange={(e) => setNewDept({ ...newDept, code: e.target.value })} className="border rounded px-2 py-1 text-xs bg-background" />
+                                            <input placeholder="Source URL (optional)" value={newDept.source_url} onChange={(e) => setNewDept({ ...newDept, source_url: e.target.value })} className="border rounded px-2 py-1 text-xs bg-background" />
+                                            <button type="submit" className="px-3 py-1 bg-secondary text-secondary-foreground rounded text-xs font-medium">Add Department</button>
                                         </form>
                                     )}
                                 </div>
+                                )}
 
                                 {/* Faculty */}
+                                {modalTab === 'faculty' && (
                                 <div className="border rounded-lg p-4 space-y-2">
-                                    <h4 className="text-sm font-semibold">Faculty Expertise ({selectedOrg.faculty_profiles.length})</h4>
-                                    {selectedOrg.faculty_profiles.map((f) => (
-                                        <div key={f.id} className="flex items-center justify-between text-xs bg-muted/40 rounded px-2.5 py-1.5">
-                                            <span><strong>{f.name}</strong> ({f.designation}) — {(f.expertise_areas || []).join(', ')}</span>
-                                            {isOfficer && (
-                                                <button onClick={() => handleDeleteFac(f.id)} className="text-red-500 hover:text-red-700">
-                                                    <Trash2 className="h-3.5 w-3.5" />
-                                                </button>
-                                            )}
-                                        </div>
-                                    ))}
+                                    <h4 className="text-sm font-semibold">Faculty &amp; Researchers ({selectedOrg.faculty_profiles.length})</h4>
+                                    {selectedOrg.faculty_profiles.filter((f) => (showArchivedCaps || !f.is_archived) && (!capSearch.trim() || `${f.name} ${(f.expertise_areas || []).join(' ')}`.toLowerCase().includes(capSearch.toLowerCase()))).length === 0 ? (
+                                        <p className="text-xs text-muted-foreground py-3">No faculty profiles match the current filter.</p>
+                                    ) : (
+                                        selectedOrg.faculty_profiles
+                                            .filter((f) => (showArchivedCaps || !f.is_archived) && (!capSearch.trim() || `${f.name} ${(f.expertise_areas || []).join(' ')}`.toLowerCase().includes(capSearch.toLowerCase())))
+                                            .map((f) => (
+                                            <div key={f.id} className="flex flex-wrap items-center justify-between gap-2 text-xs bg-muted/40 rounded px-2.5 py-2">
+                                                <div className="space-y-0.5">
+                                                    <div className="flex items-center gap-2">
+                                                        <strong>{f.name}</strong> ({f.designation})
+                                                        <span className={`px-1.5 py-0.5 rounded text-[10px] border ${orgVerificationBadge(f.verification_status || 'PENDING').cls}`}>
+                                                            {orgVerificationBadge(f.verification_status || 'PENDING').label}
+                                                        </span>
+                                                        {f.is_archived && <span className="px-1.5 py-0.5 rounded bg-gray-200 text-gray-700 text-[10px]">Archived</span>}
+                                                    </div>
+                                                    <div className="text-[11px] text-muted-foreground">
+                                                        Expertise: {(f.expertise_areas || []).join(', ') || 'None'} · Source: {f.source || 'organization_profile'}
+                                                    </div>
+                                                </div>
+                                                {isOfficer && (
+                                                    <div className="flex items-center gap-1.5">
+                                                        <button onClick={() => handleVerifyCapability('faculty', f.id, 'VERIFIED')} className="px-2 py-0.5 rounded bg-emerald-600 text-white text-[10px]">Verify</button>
+                                                        <button onClick={() => handleVerifyCapability('faculty', f.id, 'REJECTED')} className="px-2 py-0.5 rounded border text-red-600 text-[10px]">Reject</button>
+                                                        <button onClick={() => handleArchiveCapability('faculty', f.id, !f.is_archived)} className="px-2 py-0.5 rounded border text-[10px]">{f.is_archived ? 'Restore' : 'Archive'}</button>
+                                                        <button onClick={() => handleDeleteFac(f.id)} className="text-red-500 hover:text-red-700"><Trash2 className="h-3.5 w-3.5" /></button>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        ))
+                                    )}
                                     {isOfficer && (
-                                        <form onSubmit={handleAddFac} className="grid grid-cols-1 md:grid-cols-4 gap-2 pt-1">
+                                        <form onSubmit={handleAddFac} className="grid grid-cols-1 md:grid-cols-5 gap-2 pt-2">
                                             <input placeholder="Faculty Name" value={newFac.name} onChange={(e) => setNewFac({ ...newFac, name: e.target.value })} className="border rounded px-2 py-1 text-xs bg-background" />
                                             <input placeholder="Designation" value={newFac.designation} onChange={(e) => setNewFac({ ...newFac, designation: e.target.value })} className="border rounded px-2 py-1 text-xs bg-background" />
                                             <input placeholder="Expertise (comma-sep)" value={newFac.expertise_areas} onChange={(e) => setNewFac({ ...newFac, expertise_areas: e.target.value })} className="border rounded px-2 py-1 text-xs bg-background" />
+                                            <input placeholder="Source URL (optional)" value={newFac.source_url} onChange={(e) => setNewFac({ ...newFac, source_url: e.target.value })} className="border rounded px-2 py-1 text-xs bg-background" />
                                             <button type="submit" className="px-3 py-1 bg-secondary text-secondary-foreground rounded text-xs font-medium">Add Faculty</button>
                                         </form>
                                     )}
                                 </div>
+                                )}
 
                                 {/* Laboratories */}
+                                {modalTab === 'labs' && (
                                 <div className="border rounded-lg p-4 space-y-2">
                                     <h4 className="text-sm font-semibold">Laboratories &amp; Equipment ({selectedOrg.laboratories.length})</h4>
-                                    {selectedOrg.laboratories.map((l) => (
-                                        <div key={l.id} className="flex items-center justify-between text-xs bg-muted/40 rounded px-2.5 py-1.5">
-                                            <span><strong>{l.name}</strong> ({l.code}) — {(l.capabilities || []).join(', ')}</span>
-                                            {isOfficer && (
-                                                <button onClick={() => handleDeleteLab(l.id)} className="text-red-500 hover:text-red-700">
-                                                    <Trash2 className="h-3.5 w-3.5" />
-                                                </button>
-                                            )}
-                                        </div>
-                                    ))}
+                                    {selectedOrg.laboratories.filter((l) => (showArchivedCaps || !l.is_archived) && (!capSearch.trim() || `${l.name} ${(l.capabilities || []).join(' ')}`.toLowerCase().includes(capSearch.toLowerCase()))).length === 0 ? (
+                                        <p className="text-xs text-muted-foreground py-3">No laboratories match the current filter.</p>
+                                    ) : (
+                                        selectedOrg.laboratories
+                                            .filter((l) => (showArchivedCaps || !l.is_archived) && (!capSearch.trim() || `${l.name} ${(l.capabilities || []).join(' ')}`.toLowerCase().includes(capSearch.toLowerCase())))
+                                            .map((l) => (
+                                            <div key={l.id} className="flex flex-wrap items-center justify-between gap-2 text-xs bg-muted/40 rounded px-2.5 py-2">
+                                                <div className="space-y-0.5">
+                                                    <div className="flex items-center gap-2">
+                                                        <strong>{l.name}</strong> ({l.code})
+                                                        <span className={`px-1.5 py-0.5 rounded text-[10px] border ${orgVerificationBadge(l.verification_status || 'PENDING').cls}`}>
+                                                            {orgVerificationBadge(l.verification_status || 'PENDING').label}
+                                                        </span>
+                                                        {l.is_archived && <span className="px-1.5 py-0.5 rounded bg-gray-200 text-gray-700 text-[10px]">Archived</span>}
+                                                    </div>
+                                                    <div className="text-[11px] text-muted-foreground">
+                                                        Capabilities: {(l.capabilities || []).join(', ') || 'None'} · Equipment: {(l.equipment_list || []).join(', ') || 'None'}
+                                                    </div>
+                                                </div>
+                                                {isOfficer && (
+                                                    <div className="flex items-center gap-1.5">
+                                                        <button onClick={() => handleVerifyCapability('laboratory', l.id, 'VERIFIED')} className="px-2 py-0.5 rounded bg-emerald-600 text-white text-[10px]">Verify</button>
+                                                        <button onClick={() => handleVerifyCapability('laboratory', l.id, 'REJECTED')} className="px-2 py-0.5 rounded border text-red-600 text-[10px]">Reject</button>
+                                                        <button onClick={() => handleArchiveCapability('laboratories', l.id, !l.is_archived)} className="px-2 py-0.5 rounded border text-[10px]">{l.is_archived ? 'Restore' : 'Archive'}</button>
+                                                        <button onClick={() => handleDeleteLab(l.id)} className="text-red-500 hover:text-red-700"><Trash2 className="h-3.5 w-3.5" /></button>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        ))
+                                    )}
                                     {isOfficer && (
-                                        <form onSubmit={handleAddLab} className="grid grid-cols-1 md:grid-cols-4 gap-2 pt-1">
+                                        <form onSubmit={handleAddLab} className="grid grid-cols-1 md:grid-cols-5 gap-2 pt-2">
                                             <input placeholder="Lab Name" value={newLab.name} onChange={(e) => setNewLab({ ...newLab, name: e.target.value })} className="border rounded px-2 py-1 text-xs bg-background" />
                                             <input placeholder="Code (e.g. LAB1)" value={newLab.code} onChange={(e) => setNewLab({ ...newLab, code: e.target.value })} className="border rounded px-2 py-1 text-xs bg-background" />
                                             <input placeholder="Capabilities (comma-sep)" value={newLab.capabilities} onChange={(e) => setNewLab({ ...newLab, capabilities: e.target.value })} className="border rounded px-2 py-1 text-xs bg-background" />
+                                            <input placeholder="Equipment (comma-sep)" value={newLab.equipment_list} onChange={(e) => setNewLab({ ...newLab, equipment_list: e.target.value })} className="border rounded px-2 py-1 text-xs bg-background" />
                                             <button type="submit" className="px-3 py-1 bg-secondary text-secondary-foreground rounded text-xs font-medium">Add Lab</button>
                                         </form>
                                     )}
                                 </div>
+                                )}
+
+                                {/* CSV Capability Import */}
+                                {modalTab === 'import' && isOfficer && (
+                                    <div className="border rounded-lg p-4 space-y-3 text-xs">
+                                        <div>
+                                            <h4 className="text-sm font-semibold">CSV Capability Import (Preview &amp; Provenance)</h4>
+                                            <p className="text-muted-foreground">
+                                                Imported records always start as <strong>Pending Verification</strong> and are checked for duplicates before commit. Use semicolons (`;`) between multiple tags.
+                                            </p>
+                                        </div>
+                                        <textarea
+                                            rows={5}
+                                            value={csvText}
+                                            onChange={(e) => setCsvText(e.target.value)}
+                                            className="w-full border rounded p-2 font-mono text-[11px] bg-background"
+                                        />
+                                        <div className="flex gap-2">
+                                            <button type="button" onClick={handlePreviewCsvImport} className="px-3 py-1.5 border rounded font-medium">
+                                                Preview Import
+                                            </button>
+                                            {csvPreview && csvPreview.valid_count > 0 && (
+                                                <button type="button" onClick={handleCommitCsvImport} className="px-3 py-1.5 bg-primary text-primary-foreground rounded font-medium">
+                                                    Commit {csvPreview.valid_count} Valid Record(s)
+                                                </button>
+                                            )}
+                                        </div>
+                                        {csvPreview && (
+                                            <div className="bg-muted/30 border rounded p-3 space-y-1.5">
+                                                <div>
+                                                    <strong>Preview:</strong> {csvPreview.valid_count} valid · {csvPreview.duplicate_count} duplicates · {csvPreview.error_count} errors
+                                                </div>
+                                                {csvPreview.error_rows.map((er) => (
+                                                    <div key={er.row} className="text-red-600">Row {er.row}: {er.error}</div>
+                                                ))}
+                                                {csvPreview.duplicate_rows.map((dr) => (
+                                                    <div key={dr.row} className="text-amber-700">Row {dr.row} ({dr.name}): {dr.reason}</div>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </div>
+                                )}
                             </div>
                         )}
 
                         {/* Industry, Startup & CSR Capability Management */}
-                        {selectedOrg.org_type !== 'university' && (
+                        {selectedOrg.org_type !== 'university' && modalTab === 'industry' && (
                             <div className="border rounded-lg p-4 space-y-3">
                                 <div className="flex items-center justify-between">
                                     <h4 className="text-sm font-semibold">Industry &amp; Partner Capabilities</h4>

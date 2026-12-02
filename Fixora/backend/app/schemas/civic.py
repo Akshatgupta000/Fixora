@@ -69,7 +69,17 @@ class DepartmentCreate(BaseModel):
     description: Optional[str] = None
     head_of_department: Optional[str] = None
     source: str = "organization_profile"
+    source_url: Optional[str] = Field(None, max_length=500)
     verification_status: str = "PENDING"
+
+
+class DepartmentUpdate(BaseModel):
+    name: Optional[str] = Field(None, min_length=2, max_length=255)
+    code: Optional[str] = Field(None, min_length=1, max_length=50)
+    description: Optional[str] = None
+    head_of_department: Optional[str] = None
+    source_url: Optional[str] = Field(None, max_length=500)
+    is_archived: Optional[bool] = None
 
 
 class DepartmentOut(BaseModel):
@@ -82,7 +92,12 @@ class DepartmentOut(BaseModel):
     description: Optional[str] = None
     head_of_department: Optional[str] = None
     source: str = "organization_profile"
+    source_url: Optional[str] = None
     verification_status: str = "PENDING"
+    verification_notes: Optional[str] = None
+    verified_by_id: Optional[int] = None
+    verified_at: Optional[datetime] = None
+    is_archived: bool = False
 
 
 class FacultyCreate(BaseModel):
@@ -95,6 +110,22 @@ class FacultyCreate(BaseModel):
     publication_count: int = Field(default=0, ge=0)
     citations_count: int = Field(default=0, ge=0)
     previous_deployment_count: int = Field(default=0, ge=0)
+    source: str = "organization_profile"
+    source_url: Optional[str] = Field(None, max_length=500)
+
+
+class FacultyUpdate(BaseModel):
+    department_id: Optional[int] = None
+    name: Optional[str] = Field(None, min_length=2, max_length=255)
+    designation: Optional[str] = None
+    expertise_areas: Optional[list[str]] = None
+    research_interests: Optional[list[str]] = None
+    bio: Optional[str] = None
+    publication_count: Optional[int] = Field(None, ge=0)
+    citations_count: Optional[int] = Field(None, ge=0)
+    previous_deployment_count: Optional[int] = Field(None, ge=0)
+    source_url: Optional[str] = Field(None, max_length=500)
+    is_archived: Optional[bool] = None
 
 
 class FacultyOut(BaseModel):
@@ -112,7 +143,12 @@ class FacultyOut(BaseModel):
     citations_count: int = 0
     previous_deployment_count: int = 0
     source: str = "organization_profile"
+    source_url: Optional[str] = None
     verification_status: str = "PENDING"
+    verification_notes: Optional[str] = None
+    verified_by_id: Optional[int] = None
+    verified_at: Optional[datetime] = None
+    is_archived: bool = False
 
 
 class LaboratoryCreate(BaseModel):
@@ -123,7 +159,19 @@ class LaboratoryCreate(BaseModel):
     equipment_list: list[str] = Field(default_factory=list)
     facility_description: Optional[str] = None
     source: str = "organization_profile"
+    source_url: Optional[str] = Field(None, max_length=500)
     verification_status: str = "PENDING"
+
+
+class LaboratoryUpdate(BaseModel):
+    department_id: Optional[int] = None
+    name: Optional[str] = Field(None, min_length=2, max_length=255)
+    code: Optional[str] = Field(None, min_length=1, max_length=50)
+    capabilities: Optional[list[str]] = None
+    equipment_list: Optional[list[str]] = None
+    facility_description: Optional[str] = None
+    source_url: Optional[str] = Field(None, max_length=500)
+    is_archived: Optional[bool] = None
 
 
 class LaboratoryOut(BaseModel):
@@ -138,7 +186,12 @@ class LaboratoryOut(BaseModel):
     equipment_list: list[str] = Field(default_factory=list)
     facility_description: Optional[str] = None
     source: str = "organization_profile"
+    source_url: Optional[str] = None
     verification_status: str = "PENDING"
+    verification_notes: Optional[str] = None
+    verified_by_id: Optional[int] = None
+    verified_at: Optional[datetime] = None
+    is_archived: bool = False
 
 
 class IndustryCapabilityUpsert(BaseModel):
@@ -150,6 +203,8 @@ class IndustryCapabilityUpsert(BaseModel):
     api_access_available: bool = False
     deployment_support: bool = True
     details: Optional[dict[str, Any]] = None
+    source: str = "organization_profile"
+    source_url: Optional[str] = Field(None, max_length=500)
 
 
 class IndustryCapabilityOut(BaseModel):
@@ -165,6 +220,22 @@ class IndustryCapabilityOut(BaseModel):
     api_access_available: bool
     deployment_support: bool
     details: Optional[dict[str, Any]] = None
+    source: str = "organization_profile"
+    source_url: Optional[str] = None
+    verification_status: str = "PENDING_VERIFICATION"
+    verification_notes: Optional[str] = None
+    verified_by_id: Optional[int] = None
+    verified_at: Optional[datetime] = None
+
+
+class CapabilityVerificationRequest(BaseModel):
+    status: Literal["UNVERIFIED", "PENDING_VERIFICATION", "VERIFIED", "REJECTED"]
+    verification_notes: Optional[str] = Field(None, max_length=1500)
+
+
+class CapabilityCsvImportRequest(BaseModel):
+    csv_text: str = Field(..., min_length=5)
+    source_label: str = Field(default="csv_import", max_length=60)
 
 
 class OrganizationCreate(BaseModel):

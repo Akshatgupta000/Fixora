@@ -1,5 +1,7 @@
+import csv
+import io
 from datetime import datetime, timezone
-from typing import Any, Optional
+from typing import Any, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import desc, or_
@@ -8,7 +10,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.api.deps import OFFICER_ROLES, get_current_user, get_optional_user, require_officer_or_admin
 from app.database.session import get_db
-from app.models.aishe import AISHECollege, AISHEUniversity
+from app.models.aishe import AISHECollege, AISHEUniversity, DataImportBatch
 from app.models.models import (
     FacultyProfile,
     IndustryCapability,
@@ -18,14 +20,19 @@ from app.models.models import (
     User,
 )
 from app.schemas.civic import (
+    CapabilityCsvImportRequest,
+    CapabilityVerificationRequest,
     DepartmentCreate,
     DepartmentOut,
+    DepartmentUpdate,
     FacultyCreate,
     FacultyOut,
+    FacultyUpdate,
     IndustryCapabilityOut,
     IndustryCapabilityUpsert,
     LaboratoryCreate,
     LaboratoryOut,
+    LaboratoryUpdate,
     OrganizationCreate,
     OrganizationFromAISHERequest,
     OrganizationOut,
@@ -677,6 +684,298 @@ def upsert_industry_capability(
     db.commit()
     db.refresh(cap)
     return IndustryCapabilityOut.model_validate(cap)
+
+
+@router.patch("/{org_id}/departments/{dept_id}", response_model=DepartmentOut)
+def update_department(
+    org_id: int,
+    dept_id: int,
+    payload: DepartmentUpdate,
+    db: Session = Depends(get_db),
+    officer: User = Depends(require_officer_or_admin),
+) -> DepartmentOut:
+    dept = db.query(UniversityDepartment).filter(UniversityDepartment.id == dept_id, UniversityDepartment.organization_id == org_id).first()
+    if not dept:
+        raise HTTPException(status_code=404, detail="Department not found")
+    for k, v in payload.model_dump(exclude_unset=True).items():
+        setattr(dept, k, v)
+    record_audit_event(
+        db,
+        actor_id=officer.id,
+        actor_role=officer.role,
+        action="ORGANIZATION_DEPARTMENT_UPDATED",
+        resource_type="UniversityDepartment",
+        resource_id=dept.id,
+        after_state=payload.model_dump(exclude_unset=True),
+    )
+    db.commit()
+    db.refresh(dept)
+    return DepartmentOut.model_validate(dept)
+
+
+@router.patch("/{org_id}/faculty/{faculty_id}", response_model=FacultyOut)
+def update_faculty(
+    org_id: int,
+    faculty_id: int,
+    payload: FacultyUpdate,
+    db: Session = Depends(get_db),
+    officer: User = Depends(require_officer_or_admin),
+) -> FacultyOut:
+    fac = db.query(FacultyProfile).filter(FacultyProfile.id == faculty_id, FacultyProfile.organization_id == org_id).first()
+    if not fac:
+        raise HTTPException(status_code=404, detail="Faculty profile not found")
+    for k, v in payload.model_dump(exclude_unset=True).items():
+        setattr(fac, k, v)
+    record_audit_event(
+        db,
+        actor_id=officer.id,
+        actor_role=officer.role,
+        action="ORGANIZATION_FACULTY_UPDATED",
+        resource_type="FacultyProfile",
+        resource_id=fac.id,
+        after_state=payload.model_dump(exclude_unset=True),
+    )
+    db.commit()
+    db.refresh(fac)
+    return FacultyOut.model_validate(fac)
+
+
+@router.patch("/{org_id}/laboratories/{lab_id}", response_model=LaboratoryOut)
+def update_laboratory(
+    org_id: int,
+    lab_id: int,
+    payload: LaboratoryUpdate,
+    db: Session = Depends(get_db),
+    officer: User = Depends(require_officer_or_admin),
+) -> LaboratoryOut:
+    lab = db.query(Laboratory).filter(Laboratory.id == lab_id, Laboratory.organization_id == org_id).first()
+    if not lab:
+        raise HTTPException(status_code=404, detail="Laboratory not found")
+    for k, v in payload.model_dump(exclude_unset=True).items():
+        setattr(lab, k, v)
+    record_audit_event(
+        db,
+        actor_id=officer.id,
+        actor_role=officer.role,
+        action="ORGANIZATION_LABORATORY_UPDATED",
+        resource_type="Laboratory",
+        resource_id=lab.id,
+        after_state=payload.model_dump(exclude_unset=True),
+    )
+    db.commit()
+    db.refresh(lab)
+    return LaboratoryOut.model_validate(lab)
+
+
+@router.patch("/{org_id}/capabilities/{cap_type}/{cap_id}/verify")
+def verify_capability_record(
+    org_id: int,
+    cap_type: Literal["department", "faculty", "laboratory", "industry"],
+    cap_id: int,
+    payload: CapabilityVerificationRequest,
+    db: Session = Depends(get_db),
+    officer: User = Depends(require_officer_or_admin),
+) -> dict[str, Any]:
+    model_map = {
+        "department": UniversityDepartment,
+        "faculty": FacultyProfile,
+        "laboratory": Laboratory,
+        "industry": IndustryCapability,
+    }
+    model_cls = model_map[cap_type]
+    rec = db.query(model_cls).filter(model_cls.id == cap_id, model_cls.organization_id == org_id).first()
+    if not rec:
+        raise HTTPException(status_code=404, detail=f"{cap_type.title()} capability record not found")
+
+    prev = rec.verification_status
+    rec.verification_status = payload.status
+    rec.verification_notes = payload.verification_notes
+    rec.verified_by_id = officer.id
+    rec.verified_at = datetime.now(timezone.utc)
+
+    record_audit_event(
+        db,
+        actor_id=officer.id,
+        actor_role=officer.role,
+        action="CAPABILITY_VERIFICATION_UPDATED",
+        resource_type=model_cls.__name__,
+        resource_id=rec.id,
+        before_state={"verification_status": prev},
+        after_state={"verification_status": payload.status},
+        reason=payload.verification_notes,
+    )
+    db.commit()
+    return {
+        "id": rec.id,
+        "organization_id": org_id,
+        "cap_type": cap_type,
+        "verification_status": rec.verification_status,
+        "verification_notes": rec.verification_notes,
+    }
+
+
+def _parse_capability_csv(db: Session, org_id: int, csv_text: str) -> dict[str, Any]:
+    reader = csv.DictReader(io.StringIO(csv_text.strip()))
+    required_cols = {"kind", "name"}
+    if not reader.fieldnames or not required_cols.issubset({c.strip().lower() for c in reader.fieldnames}):
+        raise HTTPException(
+            status_code=422,
+            detail="CSV must include header columns: kind,name (optional: code,domains_or_expertise,equipment,source_url,designation)",
+        )
+
+    existing_depts = {d.name.strip().lower() for d in db.query(UniversityDepartment).filter(UniversityDepartment.organization_id == org_id).all()}
+    existing_fac = {f.name.strip().lower() for f in db.query(FacultyProfile).filter(FacultyProfile.organization_id == org_id).all()}
+    existing_labs = {l.name.strip().lower() for l in db.query(Laboratory).filter(Laboratory.organization_id == org_id).all()}
+
+    valid_rows: list[dict[str, Any]] = []
+    duplicate_rows: list[dict[str, Any]] = []
+    error_rows: list[dict[str, Any]] = []
+
+    for idx, raw in enumerate(reader, start=2):
+        row = {str(k).strip().lower(): (v or "").strip() for k, v in raw.items() if k is not None}
+        kind = row.get("kind", "").lower()
+        name = row.get("name", "")
+        if kind not in ("department", "faculty", "laboratory"):
+            error_rows.append({"row": idx, "name": name, "error": f"Invalid kind '{kind}' (expected department, faculty, or laboratory)"})
+            continue
+        if len(name) < 2:
+            error_rows.append({"row": idx, "name": name, "error": "Name must be at least 2 characters"})
+            continue
+
+        name_l = name.lower()
+        is_dup = (
+            (kind == "department" and name_l in existing_depts)
+            or (kind == "faculty" and name_l in existing_fac)
+            or (kind == "laboratory" and name_l in existing_labs)
+        )
+        if is_dup:
+            duplicate_rows.append({"row": idx, "kind": kind, "name": name, "reason": "Already exists for this organization"})
+            continue
+
+        item = {
+            "row": idx,
+            "kind": kind,
+            "name": name,
+            "code": (row.get("code") or name[:6].upper().replace(" ", "")),
+            "tags": [t.strip() for t in row.get("domains_or_expertise", "").split(";") if t.strip()],
+            "equipment": [e.strip() for e in row.get("equipment", "").split(";") if e.strip()],
+            "designation": row.get("designation") or "Professor",
+            "source_url": row.get("source_url") or None,
+        }
+        valid_rows.append(item)
+
+    return {"valid_rows": valid_rows, "duplicate_rows": duplicate_rows, "error_rows": error_rows}
+
+
+@router.post("/{org_id}/capabilities/import-preview")
+def preview_capability_csv_import(
+    org_id: int,
+    payload: CapabilityCsvImportRequest,
+    db: Session = Depends(get_db),
+    officer: User = Depends(require_officer_or_admin),
+) -> dict[str, Any]:
+    org = db.query(Organization).filter(Organization.id == org_id).first()
+    if not org:
+        raise HTTPException(status_code=404, detail="Organization not found")
+    if org.org_type != "university":
+        raise HTTPException(status_code=422, detail="CSV capability import applies to university/college partners")
+    parsed = _parse_capability_csv(db, org_id, payload.csv_text)
+    return {
+        "organization_id": org_id,
+        "valid_count": len(parsed["valid_rows"]),
+        "duplicate_count": len(parsed["duplicate_rows"]),
+        "error_count": len(parsed["error_rows"]),
+        **parsed,
+    }
+
+
+@router.post("/{org_id}/capabilities/import-commit", status_code=status.HTTP_201_CREATED)
+def commit_capability_csv_import(
+    org_id: int,
+    payload: CapabilityCsvImportRequest,
+    db: Session = Depends(get_db),
+    officer: User = Depends(require_officer_or_admin),
+) -> dict[str, Any]:
+    org = db.query(Organization).filter(Organization.id == org_id).first()
+    if not org:
+        raise HTTPException(status_code=404, detail="Organization not found")
+    if org.org_type != "university":
+        raise HTTPException(status_code=422, detail="CSV capability import applies to university/college partners")
+
+    parsed = _parse_capability_csv(db, org_id, payload.csv_text)
+    inserted = 0
+    for item in parsed["valid_rows"]:
+        if item["kind"] == "department":
+            db.add(
+                UniversityDepartment(
+                    organization_id=org_id,
+                    name=item["name"],
+                    code=item["code"][:50],
+                    description="; ".join(item["tags"]) or None,
+                    source=payload.source_label,
+                    source_url=item["source_url"],
+                    verification_status="PENDING_VERIFICATION",
+                )
+            )
+        elif item["kind"] == "faculty":
+            db.add(
+                FacultyProfile(
+                    organization_id=org_id,
+                    user_id=officer.id,
+                    name=item["name"],
+                    designation=item["designation"],
+                    expertise_areas=item["tags"],
+                    source=payload.source_label,
+                    source_url=item["source_url"],
+                    verification_status="PENDING_VERIFICATION",
+                )
+            )
+        elif item["kind"] == "laboratory":
+            db.add(
+                Laboratory(
+                    organization_id=org_id,
+                    name=item["name"],
+                    code=item["code"][:50],
+                    capabilities=item["tags"],
+                    equipment_list=item["equipment"],
+                    source=payload.source_label,
+                    source_url=item["source_url"],
+                    verification_status="PENDING_VERIFICATION",
+                )
+            )
+        inserted += 1
+
+    batch = DataImportBatch(
+        dataset_name=f"capability_csv_{payload.source_label}",
+        source_file=f"org_{org_id}_capability_csv",
+        total_records=len(parsed["valid_rows"]) + len(parsed["duplicate_rows"]) + len(parsed["error_rows"]),
+        inserted_records=inserted,
+        updated_records=0,
+        skipped_records=len(parsed["duplicate_rows"]),
+        failed_records=len(parsed["error_rows"]),
+        import_status="completed",
+        completed_at=datetime.now(timezone.utc),
+        error_summary={"errors": parsed["error_rows"]} if parsed["error_rows"] else None,
+    )
+    db.add(batch)
+    record_audit_event(
+        db,
+        actor_id=officer.id,
+        actor_role=officer.role,
+        action="CAPABILITIES_CSV_IMPORTED",
+        resource_type="Organization",
+        resource_id=org_id,
+        after_state={"inserted": inserted, "skipped": len(parsed["duplicate_rows"]), "errors": len(parsed["error_rows"])},
+    )
+    db.commit()
+    return {
+        "organization_id": org_id,
+        "batch_id": batch.id,
+        "inserted_count": inserted,
+        "duplicate_count": len(parsed["duplicate_rows"]),
+        "error_count": len(parsed["error_rows"]),
+        "initial_verification_status": "PENDING_VERIFICATION",
+    }
 
 
 @router.post("/seed-examples")

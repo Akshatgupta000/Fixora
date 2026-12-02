@@ -251,27 +251,45 @@ def create_challenge_from_source(
     return challenge
 
 
-def _collect_org_tokens(org: Organization) -> tuple[list[str], list[str], list[str]]:
-    """Return (domain_tokens, capability_tokens, resource_tokens) for any Organization."""
+def _is_active_capability(rec: Any) -> bool:
+    if getattr(rec, "is_archived", False):
+        return False
+    vs = (getattr(rec, "verification_status", "") or "").upper()
+    return vs != "REJECTED"
+
+
+def _collect_org_tokens(org: Organization) -> tuple[list[str], list[str], list[str], dict[str, int]]:
+    """Return (domain_tokens, capability_tokens, resource_tokens, verification_counts) for any Organization."""
     domain_tokens: list[str] = [*(org.areas_of_expertise or [])]
     cap_tokens: list[str] = [*(org.areas_of_expertise or [])]
     resource_tokens: list[str] = [*(org.available_resources or [])]
+    ver_counts = {"verified": 0, "unverified": 0}
 
     for dept in org.departments:
+        if not _is_active_capability(dept):
+            continue
+        ver_counts["verified" if (dept.verification_status or "").upper() == "VERIFIED" else "unverified"] += 1
         domain_tokens.append(dept.name)
         if dept.description:
             domain_tokens.append(dept.description)
     for fac in org.faculty_profiles:
+        if not _is_active_capability(fac):
+            continue
+        ver_counts["verified" if (fac.verification_status or "").upper() == "VERIFIED" else "unverified"] += 1
         cap_tokens.extend(fac.expertise_areas or [])
         cap_tokens.extend(fac.research_interests or [])
     for lab in org.laboratories:
+        if not _is_active_capability(lab):
+            continue
+        ver_counts["verified" if (lab.verification_status or "").upper() == "VERIFIED" else "unverified"] += 1
         resource_tokens.append(lab.name)
         resource_tokens.extend(lab.capabilities or [])
         resource_tokens.extend(lab.equipment_list or [])
         cap_tokens.extend(lab.capabilities or [])
 
-    if org.industry_capability:
+    if org.industry_capability and _is_active_capability(org.industry_capability):
         ic = org.industry_capability
+        ver_counts["verified" if (ic.verification_status or "").upper() == "VERIFIED" else "unverified"] += 1
         domain_tokens.extend(ic.domains or [])
         cap_tokens.extend(ic.domains or [])
         cap_tokens.extend(ic.tech_stack or [])
@@ -282,6 +300,9 @@ def _collect_org_tokens(org: Organization) -> tuple[list[str], list[str], list[s
             sec = ic.details.get("industry_sector")
             if isinstance(sec, str) and sec.strip():
                 domain_tokens.append(sec.strip())
+            coll = ic.details.get("collaboration_interests")
+            if isinstance(coll, list):
+                resource_tokens.extend(str(x) for x in coll if x)
         if ic.mentorship_available:
             resource_tokens.append("Mentorship")
         if ic.funding_available:
@@ -297,6 +318,7 @@ def _collect_org_tokens(org: Organization) -> tuple[list[str], list[str], list[s
         [str(t).strip() for t in domain_tokens if t and str(t).strip()],
         [str(t).strip() for t in cap_tokens if t and str(t).strip()],
         [str(t).strip() for t in resource_tokens if t and str(t).strip()],
+        ver_counts,
     )
 
 
@@ -560,7 +582,7 @@ def run_smart_matching_for_challenge(
 
     scored: list[dict[str, Any]] = []
     for org in orgs:
-        domain_tokens, cap_tokens, resource_tokens = _collect_org_tokens(org)
+        domain_tokens, cap_tokens, resource_tokens, ver_counts = _collect_org_tokens(org)
 
         domain_score, domain_ev = _compute_domain_score(challenge, domain_tokens)
         cap_score, matched_caps, missing_caps = _compute_capability_score(required_caps, cap_tokens)
@@ -670,8 +692,12 @@ def run_smart_matching_for_challenge(
             why_parts.append(f"Local proximity ({org.district})")
         if sup_ev:
             why_parts.append(sup_ev[0])
-        if org.verified_status == "verified":
+        if org.verified_status == "verified" or (org.verified_status or "").upper() == "VERIFIED":
             why_parts.append("Verified partner")
+        if ver_counts["verified"] or ver_counts["unverified"]:
+            why_parts.append(
+                f"Capabilities: {ver_counts['verified']} verified, {ver_counts['unverified']} unverified/pending"
+            )
         why_recommended = " | ".join(why_parts) or "Baseline civic domain alignment"
 
         prev_rev = existing_reviews.get(org.id, {})

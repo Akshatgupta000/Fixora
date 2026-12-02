@@ -93,22 +93,44 @@ export interface Organization {
     aishe_college_id?: number | null;
     aishe_university?: AISHEUniversity | null;
     aishe_college?: AISHECollege | null;
-    departments: Array<{ id: number; name: string; code: string; head_of_department?: string | null }>;
+    departments: Array<{
+        id: number;
+        name: string;
+        code: string;
+        description?: string | null;
+        head_of_department?: string | null;
+        source?: string;
+        source_url?: string | null;
+        verification_status?: string;
+        is_archived?: boolean;
+    }>;
     faculty_profiles: Array<{
         id: number;
         name: string;
         designation: string;
         expertise_areas: string[];
+        research_interests?: string[];
         publication_count: number;
         previous_deployment_count: number;
+        source?: string;
+        source_url?: string | null;
+        verification_status?: string;
+        is_archived?: boolean;
     }>;
     laboratories: Array<{
         id: number;
         name: string;
         code: string;
         capabilities: string[];
+        equipment_list?: string[];
+        facility_description?: string | null;
+        source?: string;
+        source_url?: string | null;
+        verification_status?: string;
+        is_archived?: boolean;
     }>;
     industry_capability?: {
+        id?: number;
         domains: string[];
         tech_stack: string[];
         mentorship_available: boolean;
@@ -117,6 +139,9 @@ export interface Organization {
         api_access_available: boolean;
         deployment_support: boolean;
         details?: Record<string, unknown> | null;
+        source?: string;
+        source_url?: string | null;
+        verification_status?: string;
     } | null;
 }
 
