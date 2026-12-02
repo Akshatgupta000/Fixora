@@ -24,6 +24,8 @@ class AISHEUniversityListItem(BaseModel):
     university_type: Optional[str] = None
     establishment_year: Optional[int] = None
     location: Optional[str] = None
+    registered_organization_id: Optional[int] = None
+    registered_verification_status: Optional[str] = None
 
 
 class AISHEUniversityOut(BaseModel):
@@ -44,6 +46,8 @@ class AISHEUniversityOut(BaseModel):
     source_dataset: Optional[str] = None
     created_at: Optional[datetime] = None
     updated_at: Optional[datetime] = None
+    registered_organization_id: Optional[int] = None
+    registered_verification_status: Optional[str] = None
 
 
 class PaginatedUniversities(BaseModel):
@@ -101,6 +105,8 @@ class AISHECollegeOut(BaseModel):
     source_dataset: Optional[str] = None
     created_at: Optional[datetime] = None
     updated_at: Optional[datetime] = None
+    registered_organization_id: Optional[int] = None
+    registered_verification_status: Optional[str] = None
 
 
 class PaginatedColleges(BaseModel):

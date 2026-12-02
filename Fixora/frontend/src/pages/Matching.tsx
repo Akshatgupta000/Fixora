@@ -52,6 +52,13 @@ export default function MatchingPage() {
 
     const [matches, setMatches] = useState<SmartMatchRecommendation[]>([]);
     const [aisheOutreach, setAisheOutreach] = useState<AISHEOutreachItem[]>([]);
+    const [eligibilityDiagnostics, setEligibilityDiagnostics] = useState<{
+        total_registered_partners: number;
+        verified_eligible_partners: number;
+        pending_or_draft_partners: number;
+        excluded_rejected_or_suspended: number;
+        summary: string;
+    } | null>(null);
     const [collaborations, setCollaborations] = useState<CollaborationItem[]>([]);
     const [expandedMatchId, setExpandedMatchId] = useState<number | null>(null);
     const [running, setRunning] = useState(false);
@@ -108,6 +115,8 @@ export default function MatchingPage() {
             setSelectedChallenge(data.challenge);
             setMatches(data.matches || []);
             setAisheOutreach(data.aishe_outreach || []);
+            setEligibilityDiagnostics(data.eligibility_diagnostics || null);
+            setEligibilityDiagnostics(data.eligibility_diagnostics || null);
         } catch {
             toast.error('Failed to load match results');
         }
@@ -137,6 +146,7 @@ export default function MatchingPage() {
             });
             setMatches(data.matches || []);
             setAisheOutreach(data.aishe_outreach || []);
+            setEligibilityDiagnostics(data.eligibility_diagnostics || null);
             toast.success(`Smart Matching completed: ${data.total_matches} partners ranked (${data.strong_matches} strong matches)`);
         } catch (err: any) {
             toast.error(err.response?.data?.detail ?? 'Smart matching failed');
@@ -365,8 +375,21 @@ export default function MatchingPage() {
                     <div className="space-y-3">
                         <h2 className="text-base font-semibold">Ranked Partner Recommendations ({matches.length})</h2>
                         {matches.length === 0 ? (
-                            <div className="bg-card border rounded-lg p-8 text-center text-sm text-muted-foreground">
-                                No matches persisted for this challenge yet. Click <strong>Run Smart Matching</strong> to score registered universities, startups, industry, and CSR partners.
+                            <div className="bg-card border rounded-lg p-8 text-center text-sm text-muted-foreground space-y-2">
+                                <p>
+                                    No eligible partner matches found for this challenge yet. Click <strong>Run Smart Matching</strong> to score registered partners.
+                                </p>
+                                {eligibilityDiagnostics && (
+                                    <div className="text-xs bg-muted/40 rounded p-3 max-w-xl mx-auto space-y-1">
+                                        <p className="font-medium text-foreground">{eligibilityDiagnostics.summary}</p>
+                                        <p>
+                                            Registered: {eligibilityDiagnostics.total_registered_partners} · Verified Eligible: {eligibilityDiagnostics.verified_eligible_partners} · Pending/Draft: {eligibilityDiagnostics.pending_or_draft_partners} · Excluded (Rejected/Suspended): {eligibilityDiagnostics.excluded_rejected_or_suspended}
+                                        </p>
+                                        <Link to="/universities" className="inline-flex items-center gap-1 text-primary hover:underline pt-1">
+                                            Register &amp; Verify Partners in AISHE Directory <ArrowRight className="h-3 w-3" />
+                                        </Link>
+                                    </div>
+                                )}
                             </div>
                         ) : (
                             matches.map((m) => {
@@ -394,9 +417,13 @@ export default function MatchingPage() {
                                                             AISHE Linked
                                                         </span>
                                                     )}
-                                                    {m.verified_status === 'verified' && (
+                                                    {(m.verified_status === 'VERIFIED' || m.verified_status === 'verified') ? (
                                                         <span className="text-[11px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-700">
                                                             Verified
+                                                        </span>
+                                                    ) : (
+                                                        <span className="text-[11px] px-2 py-0.5 rounded bg-amber-500/15 text-amber-700">
+                                                            {m.verified_status.replace('_', ' ')}
                                                         </span>
                                                     )}
                                                 </div>
@@ -507,24 +534,50 @@ export default function MatchingPage() {
                     {/* AISHE Directory Outreach Discovery */}
                     {aisheOutreach.length > 0 && (
                         <div className="bg-card border rounded-lg p-4 space-y-3">
-                            <div className="flex items-center justify-between">
-                                <h2 className="text-sm font-semibold">
-                                    AISHE Directory Discovery — Unregistered Nearby Institutions ({selectedChallenge?.district})
-                                </h2>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div>
+                                    <h2 className="text-sm font-semibold">
+                                        AISHE Outreach Discovery — Unregistered Institutions ({selectedChallenge?.district})
+                                    </h2>
+                                    <p className="text-xs text-muted-foreground">
+                                        Directory-based outreach candidates only. Not verified Smart Matching partners — register and verify capabilities before formal matching.
+                                    </p>
+                                </div>
                                 <Link to="/universities" className="text-xs text-primary hover:underline inline-flex items-center gap-1">
-                                    Onboard in Partners <ArrowRight className="h-3 w-3" />
+                                    Browse Full AISHE Directory <ArrowRight className="h-3 w-3" />
                                 </Link>
                             </div>
-                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
                                 {aisheOutreach.map((item) => (
-                                    <div key={`${item.aishe_kind}-${item.aishe_id}`} className="border rounded p-2.5 text-xs space-y-1">
-                                        <div className="font-medium truncate">{item.name}</div>
-                                        <div className="text-muted-foreground">
-                                            {item.aishe_code} · {item.institution_type} · {item.district}, {item.state}
+                                    <div key={`${item.aishe_kind}-${item.aishe_id}`} className="border rounded-lg p-3 text-xs space-y-2 flex flex-col justify-between">
+                                        <div className="space-y-1">
+                                            <div className="flex items-center justify-between gap-2">
+                                                <span className="font-mono px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 text-[10px]">
+                                                    {item.aishe_code}
+                                                </span>
+                                                <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-800 text-[10px] font-medium">
+                                                    AISHE Outreach Candidate — Not a Registered Partner
+                                                </span>
+                                            </div>
+                                            <div className="font-semibold text-sm leading-snug">{item.name}</div>
+                                            <div className="text-muted-foreground">
+                                                {item.institution_type} · {[item.district, item.state].filter(Boolean).join(', ')}
+                                            </div>
+                                            {item.match_reasons && item.match_reasons.length > 0 && (
+                                                <div className="text-[11px] text-foreground/80">
+                                                    <strong>Why surfaced:</strong> {item.match_reasons.join(' · ')}
+                                                </div>
+                                            )}
+                                            {item.data_limitation_note && (
+                                                <p className="text-[10px] text-muted-foreground italic">{item.data_limitation_note}</p>
+                                            )}
                                         </div>
-                                        <span className="inline-block px-1.5 py-0.5 rounded bg-muted text-[10px]">
-                                            Directory Only (Not Yet Onboarded)
-                                        </span>
+                                        <Link
+                                            to={`/universities?aishe_code=${encodeURIComponent(item.aishe_code)}`}
+                                            className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded bg-secondary text-secondary-foreground hover:bg-secondary/80 font-medium text-[11px]"
+                                        >
+                                            Register as Partner <ArrowRight className="h-3 w-3" />
+                                        </Link>
                                     </div>
                                 ))}
                             </div>

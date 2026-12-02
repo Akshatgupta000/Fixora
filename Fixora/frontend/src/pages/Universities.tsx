@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import api from '@/services/api';
 import { useAuthStore } from '@/store/auth';
 import {
@@ -25,6 +26,13 @@ import {
     School,
     Trash2,
     CheckCircle2,
+    ShieldCheck,
+    ShieldAlert,
+    Ban,
+    Edit3,
+    ExternalLink,
+    X,
+    XCircle,
 } from 'lucide-react';
 import { useDebounce } from '@/hooks/useDebounce';
 
@@ -233,15 +241,69 @@ function splitCsv(raw: string): string[] {
         .filter(Boolean);
 }
 
-function PartnerOrgsTab() {
+function orgVerificationBadge(status: string): { label: string; cls: string } {
+    const up = (status || '').toUpperCase();
+    switch (up) {
+        case 'VERIFIED':
+            return { label: 'Verified', cls: 'bg-emerald-100 text-emerald-800 border-emerald-200' };
+        case 'PENDING_VERIFICATION':
+        case 'PENDING':
+            return { label: 'Pending Verification', cls: 'bg-amber-100 text-amber-800 border-amber-200' };
+        case 'DRAFT':
+            return { label: 'Draft', cls: 'bg-gray-100 text-gray-700 border-gray-200' };
+        case 'REJECTED':
+            return { label: 'Rejected', cls: 'bg-red-100 text-red-800 border-red-200' };
+        case 'SUSPENDED':
+            return { label: 'Suspended', cls: 'bg-orange-100 text-orange-800 border-orange-200' };
+        default:
+            return { label: status, cls: 'bg-gray-100 text-gray-700 border-gray-200' };
+    }
+}
+
+function PartnerOrgsTab({
+    prefillAisheUni,
+    onClearPrefill,
+    openPartnerId,
+    onClearOpenPartnerId,
+}: {
+    prefillAisheUni: AISHEUniversity | null;
+    onClearPrefill: () => void;
+    openPartnerId: number | null;
+    onClearOpenPartnerId: () => void;
+}) {
     const { user } = useAuthStore();
-    const isOfficer = user?.role === 'admin' || user?.role === 'government_officer';
+    const isOfficer = user?.role === 'admin';
     const [orgs, setOrgs] = useState<Organization[]>([]);
     const [loading, setLoading] = useState(true);
     const [showForm, setShowForm] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [formError, setFormError] = useState<string | null>(null);
     const [form, setForm] = useState<PartnerFormState>(INITIAL_PARTNER_FORM);
+
+    // Partner filters
+    const [partnerSearch, setPartnerSearch] = useState('');
+    const debouncedPartnerSearch = useDebounce(partnerSearch, 300);
+    const [filterType, setFilterType] = useState('');
+    const [filterStatus, setFilterStatus] = useState('');
+    const [filterAisheOnly, setFilterAisheOnly] = useState(false);
+
+    // Selected Partner Detail / Verification / Capability Modal
+    const [selectedOrg, setSelectedOrg] = useState<Organization | null>(null);
+    const [verifyNotes, setVerifyNotes] = useState('');
+    const [editMode, setEditMode] = useState(false);
+    const [editForm, setEditForm] = useState({
+        website: '',
+        contact_email: '',
+        contact_phone: '',
+        areas_of_expertise: '',
+        available_resources: '',
+        capacity_status: 'available',
+        max_active_projects: 5,
+        available_for_matching: true,
+    });
+    const [newDept, setNewDept] = useState({ name: '', code: '' });
+    const [newFac, setNewFac] = useState({ name: '', designation: 'Professor', expertise_areas: '' });
+    const [newLab, setNewLab] = useState({ name: '', code: '', capabilities: '', equipment_list: '' });
 
     // AISHE University quick-search for prefilling
     const [aisheQuery, setAisheQuery] = useState('');
@@ -251,15 +313,66 @@ function PartnerOrgsTab() {
 
     const loadOrgs = useCallback(() => {
         setLoading(true);
-        api.get('/api/v1/organizations')
+        const params: Record<string, unknown> = {};
+        if (debouncedPartnerSearch.trim()) params.search = debouncedPartnerSearch.trim();
+        if (filterType) params.org_type = filterType;
+        if (filterStatus) params.verified_status = filterStatus;
+        if (filterAisheOnly) params.aishe_linked = true;
+        api.get('/api/v1/organizations', { params })
             .then((r) => setOrgs(r.data))
             .catch(() => toast.error('Failed to load organizations'))
             .finally(() => setLoading(false));
-    }, []);
+    }, [debouncedPartnerSearch, filterType, filterStatus, filterAisheOnly]);
 
     useEffect(() => {
         loadOrgs();
     }, [loadOrgs]);
+
+    const openOrgDetail = useCallback(async (orgId: number) => {
+        try {
+            const { data } = await api.get<Organization>(`/api/v1/organizations/${orgId}`);
+            setSelectedOrg(data);
+            setVerifyNotes(data.verification_notes ?? '');
+            setEditMode(false);
+            setEditForm({
+                website: data.website ?? '',
+                contact_email: data.contact_email ?? '',
+                contact_phone: data.contact_phone ?? '',
+                areas_of_expertise: (data.areas_of_expertise || []).join(', '),
+                available_resources: (data.available_resources || []).join(', '),
+                capacity_status: data.capacity_status || 'available',
+                max_active_projects: data.max_active_projects ?? 5,
+                available_for_matching: data.available_for_matching ?? true,
+            });
+        } catch {
+            toast.error('Failed to load partner organization details');
+        }
+    }, []);
+
+    useEffect(() => {
+        if (prefillAisheUni) {
+            setShowForm(true);
+            setForm({
+                ...INITIAL_PARTNER_FORM,
+                org_type: 'university',
+                name: prefillAisheUni.name,
+                aishe_code: prefillAisheUni.aishe_code,
+                aishe_university_id: prefillAisheUni.id,
+                state: prefillAisheUni.state ?? '',
+                district: prefillAisheUni.district ?? '',
+                city: prefillAisheUni.location ?? '',
+                website: prefillAisheUni.website ?? '',
+            });
+            onClearPrefill();
+        }
+    }, [prefillAisheUni, onClearPrefill]);
+
+    useEffect(() => {
+        if (openPartnerId) {
+            openOrgDetail(openPartnerId);
+            onClearOpenPartnerId();
+        }
+    }, [openPartnerId, openOrgDetail, onClearOpenPartnerId]);
 
     useEffect(() => {
         if (form.org_type !== 'university' || debouncedAisheQuery.trim().length < 2) {
@@ -418,8 +531,14 @@ function PartnerOrgsTab() {
 
         setSubmitting(true);
         try {
-            await api.post('/api/v1/organizations', payload);
-            toast.success('Partner organization registered');
+            if (form.org_type === 'university' && (form.aishe_university_id || form.aishe_code.trim())) {
+                const target = form.aishe_university_id ?? form.aishe_code.trim().toUpperCase();
+                await api.post(`/api/v1/organizations/from-aishe/${target}`, payload);
+                toast.success('AISHE university registered as Partner Organization (Pending Verification)');
+            } else {
+                await api.post('/api/v1/organizations', payload);
+                toast.success('Partner organization registered (Pending Verification)');
+            }
             setShowForm(false);
             setForm(INITIAL_PARTNER_FORM);
             setFormError(null);
@@ -431,6 +550,135 @@ function PartnerOrgsTab() {
             toast.error(msg);
         } finally {
             setSubmitting(false);
+        }
+    };
+
+    const handleVerifyOrg = async (orgId: number, status: 'VERIFIED' | 'REJECTED' | 'SUSPENDED' | 'PENDING_VERIFICATION') => {
+        try {
+            await api.patch(`/api/v1/organizations/${orgId}/verification`, {
+                status,
+                verification_notes: verifyNotes.trim() || `Status updated to ${status} by Admin`,
+            });
+            toast.success(`Organization marked ${status.replace('_', ' ')}`);
+            loadOrgs();
+            openOrgDetail(orgId);
+        } catch (err: unknown) {
+            const detail = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
+            toast.error(typeof detail === 'string' ? detail : 'Verification update failed');
+        }
+    };
+
+    const handleSaveEditOrg = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!selectedOrg) return;
+        try {
+            await api.patch(`/api/v1/organizations/${selectedOrg.id}`, {
+                website: editForm.website.trim() || null,
+                contact_email: editForm.contact_email.trim() || null,
+                contact_phone: editForm.contact_phone.trim() || null,
+                areas_of_expertise: splitCsv(editForm.areas_of_expertise),
+                available_resources: splitCsv(editForm.available_resources),
+                capacity_status: editForm.capacity_status,
+                max_active_projects: editForm.max_active_projects,
+                available_for_matching: editForm.available_for_matching,
+            });
+            toast.success('Partner profile updated');
+            setEditMode(false);
+            loadOrgs();
+            openOrgDetail(selectedOrg.id);
+        } catch (err: unknown) {
+            const detail = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
+            toast.error(typeof detail === 'string' ? detail : 'Failed to update profile');
+        }
+    };
+
+    const handleAddDept = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!selectedOrg || !newDept.name.trim() || !newDept.code.trim()) return;
+        try {
+            await api.post(`/api/v1/organizations/${selectedOrg.id}/departments`, {
+                name: newDept.name.trim(),
+                code: newDept.code.trim().toUpperCase(),
+            });
+            toast.success('Department added');
+            setNewDept({ name: '', code: '' });
+            openOrgDetail(selectedOrg.id);
+            loadOrgs();
+        } catch {
+            toast.error('Failed to add department');
+        }
+    };
+
+    const handleDeleteDept = async (deptId: number) => {
+        if (!selectedOrg) return;
+        try {
+            await api.delete(`/api/v1/organizations/${selectedOrg.id}/departments/${deptId}`);
+            toast.success('Department removed');
+            openOrgDetail(selectedOrg.id);
+            loadOrgs();
+        } catch {
+            toast.error('Failed to remove department');
+        }
+    };
+
+    const handleAddFac = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!selectedOrg || !newFac.name.trim()) return;
+        try {
+            await api.post(`/api/v1/organizations/${selectedOrg.id}/faculty`, {
+                name: newFac.name.trim(),
+                designation: newFac.designation.trim() || 'Professor',
+                expertise_areas: splitCsv(newFac.expertise_areas),
+            });
+            toast.success('Faculty capability added');
+            setNewFac({ name: '', designation: 'Professor', expertise_areas: '' });
+            openOrgDetail(selectedOrg.id);
+            loadOrgs();
+        } catch {
+            toast.error('Failed to add faculty');
+        }
+    };
+
+    const handleDeleteFac = async (facId: number) => {
+        if (!selectedOrg) return;
+        try {
+            await api.delete(`/api/v1/organizations/${selectedOrg.id}/faculty/${facId}`);
+            toast.success('Faculty removed');
+            openOrgDetail(selectedOrg.id);
+            loadOrgs();
+        } catch {
+            toast.error('Failed to remove faculty');
+        }
+    };
+
+    const handleAddLab = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!selectedOrg || !newLab.name.trim() || !newLab.code.trim()) return;
+        try {
+            await api.post(`/api/v1/organizations/${selectedOrg.id}/laboratories`, {
+                name: newLab.name.trim(),
+                code: newLab.code.trim().toUpperCase(),
+                capabilities: splitCsv(newLab.capabilities),
+                equipment_list: splitCsv(newLab.equipment_list),
+            });
+            toast.success('Laboratory added');
+            setNewLab({ name: '', code: '', capabilities: '', equipment_list: '' });
+            openOrgDetail(selectedOrg.id);
+            loadOrgs();
+        } catch {
+            toast.error('Failed to add laboratory');
+        }
+    };
+
+    const handleDeleteLab = async (labId: number) => {
+        if (!selectedOrg) return;
+        try {
+            await api.delete(`/api/v1/organizations/${selectedOrg.id}/laboratories/${labId}`);
+            toast.success('Laboratory removed');
+            openOrgDetail(selectedOrg.id);
+            loadOrgs();
+        } catch {
+            toast.error('Failed to remove laboratory');
         }
     };
 
@@ -1027,6 +1275,50 @@ function PartnerOrgsTab() {
                 </form>
             )}
 
+            {/* Partner Filters */}
+            <div className="bg-card border rounded-lg p-3 flex flex-wrap items-center gap-3">
+                <div className="relative flex-1 min-w-[200px]">
+                    <Search className="h-4 w-4 absolute left-3 top-2.5 text-muted-foreground" />
+                    <input
+                        placeholder="Search partner name, district, or state…"
+                        value={partnerSearch}
+                        onChange={(e) => setPartnerSearch(e.target.value)}
+                        className="w-full pl-9 pr-3 py-1.5 border rounded-md text-sm bg-background"
+                    />
+                </div>
+                <select
+                    value={filterType}
+                    onChange={(e) => setFilterType(e.target.value)}
+                    className="border rounded-md px-2.5 py-1.5 text-sm bg-background"
+                >
+                    <option value="">All Types</option>
+                    <option value="university">Universities</option>
+                    <option value="industry_company">Industry Companies</option>
+                    <option value="startup">Startups</option>
+                    <option value="csr_org">CSR / Foundations</option>
+                </select>
+                <select
+                    value={filterStatus}
+                    onChange={(e) => setFilterStatus(e.target.value)}
+                    className="border rounded-md px-2.5 py-1.5 text-sm bg-background"
+                >
+                    <option value="">All Verification Statuses</option>
+                    <option value="VERIFIED">Verified</option>
+                    <option value="PENDING_VERIFICATION">Pending Verification</option>
+                    <option value="DRAFT">Draft</option>
+                    <option value="REJECTED">Rejected</option>
+                    <option value="SUSPENDED">Suspended</option>
+                </select>
+                <label className="flex items-center gap-1.5 text-xs cursor-pointer">
+                    <input
+                        type="checkbox"
+                        checked={filterAisheOnly}
+                        onChange={(e) => setFilterAisheOnly(e.target.checked)}
+                    />
+                    AISHE-Linked Only
+                </label>
+            </div>
+
             {loading ? (
                 <Spinner />
             ) : orgs.length === 0 ? (
@@ -1035,8 +1327,10 @@ function PartnerOrgsTab() {
                 </div>
             ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {orgs.map((org) => (
-                        <div key={org.id} className="bg-card border rounded-xl p-6 space-y-3">
+                    {orgs.map((org) => {
+                        const badge = orgVerificationBadge(org.verified_status);
+                        return (
+                            <div key={org.id} className="bg-card border rounded-xl p-6 space-y-3 hover:border-primary/50 transition-colors">
                             <div className="flex items-start justify-between gap-2">
                                 <div className="flex items-center gap-2">
                                     {org.org_type === 'university' ? (
@@ -1054,7 +1348,7 @@ function PartnerOrgsTab() {
                                 <div className="flex flex-wrap items-center gap-1.5 justify-end">
                                     {org.aishe_university && (
                                         <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">
-                                            {org.aishe_university.aishe_code}
+                                            AISHE {org.aishe_university.aishe_code}
                                         </span>
                                     )}
                                     {org.is_sample_data && (
@@ -1062,8 +1356,8 @@ function PartnerOrgsTab() {
                                             Dev Sample
                                         </span>
                                     )}
-                                    <span className="text-xs px-2 py-0.5 rounded-full bg-green-100 text-green-800 capitalize">
-                                        {org.verified_status}
+                                    <span className={`text-xs px-2 py-0.5 rounded-full border font-medium ${badge.cls}`}>
+                                        {badge.label}
                                     </span>
                                 </div>
                             </div>
@@ -1121,8 +1415,243 @@ function PartnerOrgsTab() {
                                     </span>
                                 </div>
                             )}
+
+                            <div className="pt-2 border-t flex items-center justify-between text-xs">
+                                <span className="text-muted-foreground">
+                                    Capacity: <strong>{org.capacity_status || 'available'}</strong> ({org.max_active_projects ?? 5} max)
+                                </span>
+                                <button
+                                    onClick={() => openOrgDetail(org.id)}
+                                    className="px-3 py-1 rounded border hover:bg-muted font-medium"
+                                >
+                                    Manage / Verify
+                                </button>
+                            </div>
                         </div>
-                    ))}
+                        );
+                    })}
+                </div>
+            )}
+
+            {/* Partner Organization Detail, Verification & Capability Management Modal */}
+            {selectedOrg && (
+                <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 overflow-y-auto">
+                    <div className="bg-card border rounded-xl max-w-3xl w-full p-6 space-y-5 shadow-xl my-8 max-h-[90vh] overflow-y-auto">
+                        <div className="flex items-start justify-between gap-3 border-b pb-3">
+                            <div>
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <h3 className="text-lg font-bold">{selectedOrg.name}</h3>
+                                    <span className={`text-xs px-2 py-0.5 rounded-full border font-medium ${orgVerificationBadge(selectedOrg.verified_status).cls}`}>
+                                        {orgVerificationBadge(selectedOrg.verified_status).label}
+                                    </span>
+                                    {selectedOrg.aishe_university && (
+                                        <span className="text-xs font-mono px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">
+                                            AISHE {selectedOrg.aishe_university.aishe_code}
+                                        </span>
+                                    )}
+                                </div>
+                                <p className="text-xs text-muted-foreground mt-1">
+                                    {selectedOrg.org_type.replace('_', ' ')} · {selectedOrg.district}, {selectedOrg.state}
+                                </p>
+                            </div>
+                            <button onClick={() => setSelectedOrg(null)} className="p-1 rounded hover:bg-muted">
+                                <X className="h-5 w-5" />
+                            </button>
+                        </div>
+
+                        {/* Admin Verification Workflow */}
+                        {isOfficer && (
+                            <div className="bg-muted/30 border rounded-lg p-4 space-y-3">
+                                <div className="text-xs font-semibold flex items-center gap-1.5">
+                                    <ShieldCheck className="h-4 w-4 text-primary" /> Admin Verification Lifecycle
+                                </div>
+                                <input
+                                    placeholder="Verification / review notes (recorded in audit trail)…"
+                                    value={verifyNotes}
+                                    onChange={(e) => setVerifyNotes(e.target.value)}
+                                    className="w-full border rounded-md px-3 py-1.5 text-xs bg-background"
+                                />
+                                <div className="flex flex-wrap gap-2">
+                                    <button
+                                        onClick={() => handleVerifyOrg(selectedOrg.id, 'VERIFIED')}
+                                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded bg-emerald-600 text-white text-xs font-medium"
+                                    >
+                                        <ShieldCheck className="h-3.5 w-3.5" /> Verify Partner
+                                    </button>
+                                    <button
+                                        onClick={() => handleVerifyOrg(selectedOrg.id, 'PENDING_VERIFICATION')}
+                                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded border text-xs"
+                                    >
+                                        <ShieldAlert className="h-3.5 w-3.5" /> Mark Pending Review
+                                    </button>
+                                    <button
+                                        onClick={() => handleVerifyOrg(selectedOrg.id, 'REJECTED')}
+                                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded border text-red-600 text-xs"
+                                    >
+                                        <XCircle className="h-3.5 w-3.5" /> Reject
+                                    </button>
+                                    <button
+                                        onClick={() => handleVerifyOrg(selectedOrg.id, 'SUSPENDED')}
+                                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded border text-orange-600 text-xs"
+                                    >
+                                        <Ban className="h-3.5 w-3.5" /> Suspend
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+
+                        {/* Profile & Availability Edit */}
+                        <div className="border rounded-lg p-4 space-y-3">
+                            <div className="flex items-center justify-between">
+                                <h4 className="text-sm font-semibold">Profile &amp; Availability</h4>
+                                {isOfficer && (
+                                    <button
+                                        onClick={() => setEditMode(!editMode)}
+                                        className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
+                                    >
+                                        <Edit3 className="h-3.5 w-3.5" /> {editMode ? 'Cancel Edit' : 'Edit Profile'}
+                                    </button>
+                                )}
+                            </div>
+                            {editMode ? (
+                                <form onSubmit={handleSaveEditOrg} className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                                    <input
+                                        placeholder="Website"
+                                        value={editForm.website}
+                                        onChange={(e) => setEditForm({ ...editForm, website: e.target.value })}
+                                        className="border rounded px-2.5 py-1.5 bg-background"
+                                    />
+                                    <input
+                                        placeholder="Contact Email"
+                                        value={editForm.contact_email}
+                                        onChange={(e) => setEditForm({ ...editForm, contact_email: e.target.value })}
+                                        className="border rounded px-2.5 py-1.5 bg-background"
+                                    />
+                                    <input
+                                        placeholder="Areas of Expertise (comma-separated)"
+                                        value={editForm.areas_of_expertise}
+                                        onChange={(e) => setEditForm({ ...editForm, areas_of_expertise: e.target.value })}
+                                        className="border rounded px-2.5 py-1.5 bg-background md:col-span-2"
+                                    />
+                                    <input
+                                        placeholder="Available Resources (comma-separated)"
+                                        value={editForm.available_resources}
+                                        onChange={(e) => setEditForm({ ...editForm, available_resources: e.target.value })}
+                                        className="border rounded px-2.5 py-1.5 bg-background md:col-span-2"
+                                    />
+                                    <select
+                                        value={editForm.capacity_status}
+                                        onChange={(e) => setEditForm({ ...editForm, capacity_status: e.target.value })}
+                                        className="border rounded px-2.5 py-1.5 bg-background"
+                                    >
+                                        <option value="available">Available</option>
+                                        <option value="limited">Limited Capacity</option>
+                                        <option value="at_capacity">At Capacity</option>
+                                        <option value="unavailable">Unavailable</option>
+                                    </select>
+                                    <input
+                                        type="number"
+                                        min={1}
+                                        max={100}
+                                        value={editForm.max_active_projects}
+                                        onChange={(e) => setEditForm({ ...editForm, max_active_projects: Number(e.target.value) })}
+                                        className="border rounded px-2.5 py-1.5 bg-background"
+                                    />
+                                    <label className="flex items-center gap-2 md:col-span-2">
+                                        <input
+                                            type="checkbox"
+                                            checked={editForm.available_for_matching}
+                                            onChange={(e) => setEditForm({ ...editForm, available_for_matching: e.target.checked })}
+                                        />
+                                        Eligible for Smart Matching
+                                    </label>
+                                    <button type="submit" className="px-3 py-1.5 bg-primary text-primary-foreground rounded font-medium w-fit">
+                                        Save Changes
+                                    </button>
+                                </form>
+                            ) : (
+                                <div className="text-xs text-muted-foreground space-y-1">
+                                    <div><strong>Website:</strong> {selectedOrg.website || 'Not provided'} · <strong>Email:</strong> {selectedOrg.contact_email || 'Not provided'}</div>
+                                    <div><strong>Expertise:</strong> {(selectedOrg.areas_of_expertise || []).join(', ') || 'None specified yet'}</div>
+                                    <div><strong>Resources:</strong> {(selectedOrg.available_resources || []).join(', ') || 'None specified yet'}</div>
+                                    <div><strong>Capacity:</strong> {selectedOrg.capacity_status || 'available'} · Max {selectedOrg.max_active_projects ?? 5} active projects</div>
+                                </div>
+                            )}
+                        </div>
+
+                        {/* Capability Management (Departments, Faculty, Labs) */}
+                        {selectedOrg.org_type === 'university' && (
+                            <div className="space-y-4">
+                                {/* Departments */}
+                                <div className="border rounded-lg p-4 space-y-2">
+                                    <h4 className="text-sm font-semibold">Departments ({selectedOrg.departments.length})</h4>
+                                    {selectedOrg.departments.map((d) => (
+                                        <div key={d.id} className="flex items-center justify-between text-xs bg-muted/40 rounded px-2.5 py-1.5">
+                                            <span><strong>{d.name}</strong> ({d.code})</span>
+                                            {isOfficer && (
+                                                <button onClick={() => handleDeleteDept(d.id)} className="text-red-500 hover:text-red-700">
+                                                    <Trash2 className="h-3.5 w-3.5" />
+                                                </button>
+                                            )}
+                                        </div>
+                                    ))}
+                                    {isOfficer && (
+                                        <form onSubmit={handleAddDept} className="flex gap-2 pt-1">
+                                            <input placeholder="Department Name" value={newDept.name} onChange={(e) => setNewDept({ ...newDept, name: e.target.value })} className="flex-1 border rounded px-2 py-1 text-xs bg-background" />
+                                            <input placeholder="Code (e.g. ENV)" value={newDept.code} onChange={(e) => setNewDept({ ...newDept, code: e.target.value })} className="w-28 border rounded px-2 py-1 text-xs bg-background" />
+                                            <button type="submit" className="px-3 py-1 bg-secondary text-secondary-foreground rounded text-xs font-medium">Add</button>
+                                        </form>
+                                    )}
+                                </div>
+
+                                {/* Faculty */}
+                                <div className="border rounded-lg p-4 space-y-2">
+                                    <h4 className="text-sm font-semibold">Faculty Expertise ({selectedOrg.faculty_profiles.length})</h4>
+                                    {selectedOrg.faculty_profiles.map((f) => (
+                                        <div key={f.id} className="flex items-center justify-between text-xs bg-muted/40 rounded px-2.5 py-1.5">
+                                            <span><strong>{f.name}</strong> ({f.designation}) — {(f.expertise_areas || []).join(', ')}</span>
+                                            {isOfficer && (
+                                                <button onClick={() => handleDeleteFac(f.id)} className="text-red-500 hover:text-red-700">
+                                                    <Trash2 className="h-3.5 w-3.5" />
+                                                </button>
+                                            )}
+                                        </div>
+                                    ))}
+                                    {isOfficer && (
+                                        <form onSubmit={handleAddFac} className="grid grid-cols-1 md:grid-cols-4 gap-2 pt-1">
+                                            <input placeholder="Faculty Name" value={newFac.name} onChange={(e) => setNewFac({ ...newFac, name: e.target.value })} className="border rounded px-2 py-1 text-xs bg-background" />
+                                            <input placeholder="Designation" value={newFac.designation} onChange={(e) => setNewFac({ ...newFac, designation: e.target.value })} className="border rounded px-2 py-1 text-xs bg-background" />
+                                            <input placeholder="Expertise (comma-sep)" value={newFac.expertise_areas} onChange={(e) => setNewFac({ ...newFac, expertise_areas: e.target.value })} className="border rounded px-2 py-1 text-xs bg-background" />
+                                            <button type="submit" className="px-3 py-1 bg-secondary text-secondary-foreground rounded text-xs font-medium">Add Faculty</button>
+                                        </form>
+                                    )}
+                                </div>
+
+                                {/* Laboratories */}
+                                <div className="border rounded-lg p-4 space-y-2">
+                                    <h4 className="text-sm font-semibold">Laboratories &amp; Equipment ({selectedOrg.laboratories.length})</h4>
+                                    {selectedOrg.laboratories.map((l) => (
+                                        <div key={l.id} className="flex items-center justify-between text-xs bg-muted/40 rounded px-2.5 py-1.5">
+                                            <span><strong>{l.name}</strong> ({l.code}) — {(l.capabilities || []).join(', ')}</span>
+                                            {isOfficer && (
+                                                <button onClick={() => handleDeleteLab(l.id)} className="text-red-500 hover:text-red-700">
+                                                    <Trash2 className="h-3.5 w-3.5" />
+                                                </button>
+                                            )}
+                                        </div>
+                                    ))}
+                                    {isOfficer && (
+                                        <form onSubmit={handleAddLab} className="grid grid-cols-1 md:grid-cols-4 gap-2 pt-1">
+                                            <input placeholder="Lab Name" value={newLab.name} onChange={(e) => setNewLab({ ...newLab, name: e.target.value })} className="border rounded px-2 py-1 text-xs bg-background" />
+                                            <input placeholder="Code (e.g. LAB1)" value={newLab.code} onChange={(e) => setNewLab({ ...newLab, code: e.target.value })} className="border rounded px-2 py-1 text-xs bg-background" />
+                                            <input placeholder="Capabilities (comma-sep)" value={newLab.capabilities} onChange={(e) => setNewLab({ ...newLab, capabilities: e.target.value })} className="border rounded px-2 py-1 text-xs bg-background" />
+                                            <button type="submit" className="px-3 py-1 bg-secondary text-secondary-foreground rounded text-xs font-medium">Add Lab</button>
+                                        </form>
+                                    )}
+                                </div>
+                            </div>
+                        )}
+                    </div>
                 </div>
             )}
         </div>
@@ -1131,8 +1660,16 @@ function PartnerOrgsTab() {
 
 // ─── Tab 2: AISHE University Directory ───────────────────────────────────────
 
-function AISHEUniversitiesTab() {
+function AISHEUniversitiesTab({
+    onRegisterFromAishe,
+    onViewPartner,
+}: {
+    onRegisterFromAishe: (uni: AISHEUniversity) => void;
+    onViewPartner: (orgId: number) => void;
+}) {
     const [stats, setStats] = useState<AISHEStats | null>(null);
+    const [detailUni, setDetailUni] = useState<AISHEUniversity | null>(null);
+    const [detailLoading, setDetailLoading] = useState(false);
     const [data, setData] = useState<PaginatedUniversities | null>(null);
     const [loading, setLoading] = useState(true);
     const [statsLoading, setStatsLoading] = useState(true);
@@ -1261,11 +1798,30 @@ function AISHEUniversitiesTab() {
                     </p>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         {data.items.map((u) => (
-                            <div key={u.id} className="bg-card border rounded-xl p-5 space-y-2 hover:shadow-sm transition-shadow">
+                            <button
+                                type="button"
+                                key={u.id}
+                                onClick={() => {
+                                    setDetailUni(u);
+                                    setDetailLoading(true);
+                                    api.get<AISHEUniversity>(`/api/v1/aishe/universities/${u.aishe_code}`)
+                                        .then((r) => setDetailUni(r.data))
+                                        .catch(() => {})
+                                        .finally(() => setDetailLoading(false));
+                                }}
+                                className="w-full text-left bg-card border rounded-xl p-5 space-y-2 hover:border-primary hover:shadow-sm transition-all cursor-pointer"
+                            >
                                 <div className="flex items-start justify-between gap-2">
-                                    <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 flex-shrink-0">
-                                        {u.aishe_code}
-                                    </span>
+                                    <div className="flex items-center gap-1.5">
+                                        <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 flex-shrink-0">
+                                            {u.aishe_code}
+                                        </span>
+                                        {u.registered_organization_id && (
+                                            <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-medium">
+                                                Partner Registered
+                                            </span>
+                                        )}
+                                    </div>
                                     {u.university_type && (
                                         <span className="text-[11px] px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 capitalize">
                                             {u.university_type}
@@ -1280,10 +1836,96 @@ function AISHEUniversitiesTab() {
                                         <span className="ml-auto text-xs text-muted-foreground">Est. {u.establishment_year}</span>
                                     )}
                                 </div>
-                            </div>
+                            </button>
                         ))}
                     </div>
                     <Pagination page={page} total={data.total} pageSize={PAGE_SIZE} onChange={setPage} />
+
+                    {/* AISHE University Detail Modal */}
+                    {detailUni && (
+                        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+                            <div className="bg-card border rounded-xl max-w-xl w-full p-6 space-y-4 shadow-xl">
+                                <div className="flex items-start justify-between gap-3 border-b pb-3">
+                                    <div>
+                                        <span className="text-xs font-mono px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">
+                                            AISHE {detailUni.aishe_code}
+                                        </span>
+                                        <h3 className="text-lg font-bold mt-2">{detailUni.name}</h3>
+                                    </div>
+                                    <button onClick={() => setDetailUni(null)} className="p-1 rounded hover:bg-muted">
+                                        <X className="h-5 w-5" />
+                                    </button>
+                                </div>
+
+                                {detailLoading ? (
+                                    <Spinner />
+                                ) : (
+                                    <div className="space-y-4 text-xs">
+                                        <div className="bg-muted/30 border rounded-lg p-3.5 space-y-1.5">
+                                            <div className="font-semibold text-foreground">Official AISHE Directory Information</div>
+                                            <div className="grid grid-cols-2 gap-2 text-muted-foreground">
+                                                <div><strong>State:</strong> {detailUni.state || '—'}</div>
+                                                <div><strong>District:</strong> {detailUni.district || '—'}</div>
+                                                <div><strong>Institution Type:</strong> {detailUni.university_type || '—'}</div>
+                                                <div><strong>Established:</strong> {detailUni.establishment_year || '—'}</div>
+                                                <div><strong>Location:</strong> {detailUni.location || '—'}</div>
+                                                <div>
+                                                    <strong>Website:</strong>{' '}
+                                                    {detailUni.website ? (
+                                                        <a href={detailUni.website.startsWith('http') ? detailUni.website : `https://${detailUni.website}`} target="_blank" rel="noreferrer" className="text-primary hover:underline inline-flex items-center gap-0.5">
+                                                            {detailUni.website} <ExternalLink className="h-3 w-3" />
+                                                        </a>
+                                                    ) : 'Not listed in AISHE'}
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div className="border rounded-lg p-3.5 space-y-1.5">
+                                            <div className="font-semibold text-foreground">Fixora Partner &amp; Capability Status</div>
+                                            {detailUni.registered_organization_id ? (
+                                                <p className="text-emerald-700">
+                                                    Registered as Fixora Partner #{detailUni.registered_organization_id} (Status: <strong>{detailUni.registered_verification_status}</strong>).
+                                                </p>
+                                            ) : (
+                                                <p className="text-muted-foreground">
+                                                    Not yet registered as a Fixora Partner Organization. AISHE confirms directory identity only — departments, labs, and capabilities must be supplied during registration.
+                                                </p>
+                                            )}
+                                        </div>
+
+                                        <div className="flex flex-wrap justify-end gap-2 pt-2 border-t">
+                                            <button onClick={() => setDetailUni(null)} className="px-3 py-1.5 border rounded-md">
+                                                Close
+                                            </button>
+                                            {detailUni.registered_organization_id ? (
+                                                <button
+                                                    onClick={() => {
+                                                        const orgId = detailUni.registered_organization_id!;
+                                                        setDetailUni(null);
+                                                        onViewPartner(orgId);
+                                                    }}
+                                                    className="px-4 py-1.5 bg-primary text-primary-foreground rounded-md font-medium"
+                                                >
+                                                    View Existing Partner Profile
+                                                </button>
+                                            ) : (
+                                                <button
+                                                    onClick={() => {
+                                                        const selected = detailUni;
+                                                        setDetailUni(null);
+                                                        onRegisterFromAishe(selected);
+                                                    }}
+                                                    className="px-4 py-1.5 bg-primary text-primary-foreground rounded-md font-medium"
+                                                >
+                                                    Register as Partner
+                                                </button>
+                                            )}
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    )}
                 </>
             )}
         </div>
@@ -1431,7 +2073,29 @@ const TABS: { id: TabId; label: string; icon: React.ElementType }[] = [
 ];
 
 export default function UniversitiesPage() {
+    const [searchParams, setSearchParams] = useSearchParams();
     const [activeTab, setActiveTab] = useState<TabId>('partners');
+    const [prefillAisheUni, setPrefillAisheUni] = useState<AISHEUniversity | null>(null);
+    const [openPartnerId, setOpenPartnerId] = useState<number | null>(null);
+
+    useEffect(() => {
+        const aisheCode = searchParams.get('aishe_code');
+        if (aisheCode) {
+            api.get<AISHEUniversity>(`/api/v1/aishe/universities/${aisheCode}`)
+                .then((r) => {
+                    if (r.data.registered_organization_id) {
+                        setOpenPartnerId(r.data.registered_organization_id);
+                    } else {
+                        setPrefillAisheUni(r.data);
+                    }
+                    setActiveTab('partners');
+                })
+                .catch(() => {})
+                .finally(() => {
+                    setSearchParams({}, { replace: true });
+                });
+        }
+    }, [searchParams, setSearchParams]);
 
     return (
         <div className="p-8 space-y-6">
@@ -1465,8 +2129,26 @@ export default function UniversitiesPage() {
             </div>
 
             {/* Tab content */}
-            {activeTab === 'partners' && <PartnerOrgsTab />}
-            {activeTab === 'universities' && <AISHEUniversitiesTab />}
+            {activeTab === 'partners' && (
+                <PartnerOrgsTab
+                    prefillAisheUni={prefillAisheUni}
+                    onClearPrefill={() => setPrefillAisheUni(null)}
+                    openPartnerId={openPartnerId}
+                    onClearOpenPartnerId={() => setOpenPartnerId(null)}
+                />
+            )}
+            {activeTab === 'universities' && (
+                <AISHEUniversitiesTab
+                    onRegisterFromAishe={(uni) => {
+                        setPrefillAisheUni(uni);
+                        setActiveTab('partners');
+                    }}
+                    onViewPartner={(orgId) => {
+                        setOpenPartnerId(orgId);
+                        setActiveTab('partners');
+                    }}
+                />
+            )}
             {activeTab === 'colleges' && <AISHECollegesTab />}
         </div>
     );

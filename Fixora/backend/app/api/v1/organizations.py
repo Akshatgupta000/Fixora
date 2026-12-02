@@ -1,5 +1,8 @@
-from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import desc
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import desc, or_
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
 from app.api.deps import OFFICER_ROLES, get_current_user, require_officer_or_admin
@@ -23,32 +26,190 @@ from app.schemas.civic import (
     LaboratoryCreate,
     LaboratoryOut,
     OrganizationCreate,
+    OrganizationFromAISHERequest,
     OrganizationOut,
+    OrganizationUpdate,
+    OrganizationVerificationRequest,
 )
 from app.services.audit_service import record_audit_event
 
 router = APIRouter(prefix="/organizations", tags=["Universities & Industry"])
 
 
-@router.get("", response_model=list[OrganizationOut])
-def list_organizations(
-    org_type: str | None = None,
-    district: str | None = None,
-    db: Session = Depends(get_db),
-) -> list[OrganizationOut]:
-    q = db.query(Organization).options(
+def _org_query(db: Session):
+    return db.query(Organization).options(
         joinedload(Organization.aishe_university),
         joinedload(Organization.departments),
         joinedload(Organization.faculty_profiles),
         joinedload(Organization.laboratories),
         joinedload(Organization.industry_capability),
     )
+
+
+def _load_org_or_404(db: Session, org_id: int) -> Organization:
+    org = _org_query(db).filter(Organization.id == org_id).first()
+    if not org:
+        raise HTTPException(status_code=404, detail="Organization not found")
+    return org
+
+
+def _is_verified_status(val: str | None) -> bool:
+    return (val or "").upper() == "VERIFIED"
+
+
+@router.get("", response_model=list[OrganizationOut])
+def list_organizations(
+    org_type: str | None = None,
+    district: str | None = None,
+    state: str | None = None,
+    verified_status: str | None = None,
+    aishe_linked: bool | None = Query(None),
+    search: str | None = None,
+    db: Session = Depends(get_db),
+) -> list[OrganizationOut]:
+    q = _org_query(db)
     if org_type:
         q = q.filter(Organization.org_type == org_type)
     if district:
-        q = q.filter(Organization.district == district)
+        q = q.filter(Organization.district.ilike(f"%{district.strip()}%"))
+    if state:
+        q = q.filter(Organization.state.ilike(f"%{state.strip()}%"))
+    if verified_status:
+        vs = verified_status.strip().upper()
+        if vs == "VERIFIED":
+            q = q.filter(Organization.verified_status.in_(["VERIFIED", "verified"]))
+        elif vs == "PENDING_VERIFICATION":
+            q = q.filter(Organization.verified_status.in_(["PENDING_VERIFICATION", "pending"]))
+        else:
+            q = q.filter(Organization.verified_status == vs)
+    if aishe_linked is True:
+        q = q.filter(
+            (Organization.aishe_university_id.isnot(None)) | (Organization.aishe_college_id.isnot(None))
+        )
+    elif aishe_linked is False:
+        q = q.filter(Organization.aishe_university_id.is_(None), Organization.aishe_college_id.is_(None))
+    if search and search.strip():
+        pat = f"%{search.strip()}%"
+        q = q.filter(
+            or_(
+                Organization.name.ilike(pat),
+                Organization.district.ilike(pat),
+                Organization.state.ilike(pat),
+            )
+        )
     items = q.order_by(desc(Organization.created_at)).all()
     return [OrganizationOut.model_validate(o) for o in items]
+
+
+@router.get("/{org_id}", response_model=OrganizationOut)
+def get_organization(org_id: int, db: Session = Depends(get_db)) -> OrganizationOut:
+    return OrganizationOut.model_validate(_load_org_or_404(db, org_id))
+
+
+@router.post("/from-aishe/{aishe_id}", response_model=OrganizationOut, status_code=status.HTTP_201_CREATED)
+def register_partner_from_aishe(
+    aishe_id: str,
+    payload: OrganizationFromAISHERequest,
+    db: Session = Depends(get_db),
+    officer: User = Depends(require_officer_or_admin),
+) -> OrganizationOut:
+    """Register an AISHE University as a Fixora Partner Organization (Admin only)."""
+    if aishe_id.isdigit():
+        aishe_uni = db.query(AISHEUniversity).filter(AISHEUniversity.id == int(aishe_id)).first()
+    else:
+        aishe_uni = db.query(AISHEUniversity).filter(AISHEUniversity.aishe_code == aishe_id.strip().upper()).first()
+    if not aishe_uni:
+        raise HTTPException(status_code=404, detail="AISHE university not found")
+
+    existing = _org_query(db).filter(Organization.aishe_university_id == aishe_uni.id).first()
+    if existing:
+        if payload.idempotent:
+            return OrganizationOut.model_validate(existing)
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"AISHE university {aishe_uni.aishe_code} is already registered as Partner Organization #{existing.id}.",
+        )
+
+    address_val = payload.address
+    if payload.city and payload.city.strip() and not address_val:
+        address_val = payload.city.strip()
+
+    org = Organization(
+        name=(payload.name or aishe_uni.name).strip(),
+        description=payload.description,
+        org_type="university",
+        verified_status=payload.initial_status,
+        website=payload.website or aishe_uni.website,
+        contact_email=payload.contact_email,
+        contact_phone=payload.contact_phone,
+        address=address_val,
+        district=(payload.district or aishe_uni.district or "General").strip(),
+        state=(payload.state or aishe_uni.state or "General").strip(),
+        areas_of_expertise=payload.areas_of_expertise,
+        available_resources=payload.available_resources,
+        capacity_status=payload.capacity_status,
+        max_active_projects=payload.max_active_projects,
+        available_for_matching=payload.available_for_matching,
+        aishe_university_id=aishe_uni.id,
+        is_sample_data=False,
+    )
+    try:
+        db.add(org)
+        db.flush()
+
+        for dept in payload.departments:
+            db.add(
+                UniversityDepartment(
+                    organization_id=org.id,
+                    source="organization_profile",
+                    verification_status="PENDING",
+                    **dept.model_dump(),
+                )
+            )
+        for fac in payload.faculty_profiles:
+            db.add(
+                FacultyProfile(
+                    organization_id=org.id,
+                    user_id=officer.id,
+                    source="organization_profile",
+                    verification_status="PENDING",
+                    **fac.model_dump(),
+                )
+            )
+        for lab in payload.laboratories:
+            db.add(
+                Laboratory(
+                    organization_id=org.id,
+                    source="organization_profile",
+                    verification_status="PENDING",
+                    **lab.model_dump(),
+                )
+            )
+        if payload.industry_capability is not None:
+            db.add(IndustryCapability(organization_id=org.id, **payload.industry_capability.model_dump()))
+
+        record_audit_event(
+            db,
+            actor_id=officer.id,
+            actor_role=officer.role,
+            action="ORGANIZATION_REGISTERED_FROM_AISHE",
+            resource_type="Organization",
+            resource_id=org.id,
+            after_state={
+                "aishe_code": aishe_uni.aishe_code,
+                "aishe_university_id": aishe_uni.id,
+                "verified_status": org.verified_status,
+            },
+        )
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"AISHE university {aishe_uni.aishe_code} is already registered as a Partner Organization.",
+        ) from exc
+
+    return OrganizationOut.model_validate(_load_org_or_404(db, org.id))
 
 
 @router.post("", response_model=OrganizationOut, status_code=status.HTTP_201_CREATED)
@@ -86,6 +247,12 @@ def create_organization(
         }
     )
     if aishe_uni:
+        dup = db.query(Organization.id).filter(Organization.aishe_university_id == aishe_uni.id).first()
+        if dup:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"AISHE university {aishe_uni.aishe_code} is already registered as Partner Organization #{dup[0]}.",
+            )
         org_data["aishe_university_id"] = aishe_uni.id
         if (not org_data.get("state") or org_data["state"] == "General") and aishe_uni.state:
             org_data["state"] = aishe_uni.state
@@ -101,40 +268,122 @@ def create_organization(
         **org_data,
         verified_status="verified" if current_user.role in OFFICER_ROLES else "pending",
     )
-    db.add(org)
-    db.flush()
+    try:
+        db.add(org)
+        db.flush()
 
-    for dept in payload.departments:
-        db.add(UniversityDepartment(organization_id=org.id, **dept.model_dump()))
+        for dept in payload.departments:
+            db.add(UniversityDepartment(organization_id=org.id, **dept.model_dump()))
 
-    for fac in payload.faculty_profiles:
-        db.add(FacultyProfile(organization_id=org.id, user_id=current_user.id, **fac.model_dump()))
+        for fac in payload.faculty_profiles:
+            db.add(FacultyProfile(organization_id=org.id, user_id=current_user.id, **fac.model_dump()))
 
-    for lab in payload.laboratories:
-        db.add(Laboratory(organization_id=org.id, **lab.model_dump()))
+        for lab in payload.laboratories:
+            db.add(Laboratory(organization_id=org.id, **lab.model_dump()))
 
-    if payload.industry_capability is not None:
-        cap_data = payload.industry_capability.model_dump()
-        if payload.city and payload.city.strip():
-            details = dict(cap_data.get("details") or {})
-            details.setdefault("city", payload.city.strip())
-            cap_data["details"] = details
-        db.add(IndustryCapability(organization_id=org.id, **cap_data))
+        if payload.industry_capability is not None:
+            cap_data = payload.industry_capability.model_dump()
+            if payload.city and payload.city.strip():
+                details = dict(cap_data.get("details") or {})
+                details.setdefault("city", payload.city.strip())
+                cap_data["details"] = details
+            db.add(IndustryCapability(organization_id=org.id, **cap_data))
 
-    db.commit()
-    created = (
-        db.query(Organization)
-        .options(
-            joinedload(Organization.aishe_university),
-            joinedload(Organization.departments),
-            joinedload(Organization.faculty_profiles),
-            joinedload(Organization.laboratories),
-            joinedload(Organization.industry_capability),
-        )
-        .filter(Organization.id == org.id)
-        .one()
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Duplicate AISHE organization link.",
+        ) from exc
+
+    return OrganizationOut.model_validate(_load_org_or_404(db, org.id))
+
+
+@router.patch("/{org_id}", response_model=OrganizationOut)
+def update_organization(
+    org_id: int,
+    payload: OrganizationUpdate,
+    db: Session = Depends(get_db),
+    officer: User = Depends(require_officer_or_admin),
+) -> OrganizationOut:
+    org = _load_org_or_404(db, org_id)
+    updates = payload.model_dump(exclude_unset=True, exclude={"trigger_re_review"})
+    prev_state = {"verified_status": org.verified_status, "areas_of_expertise": org.areas_of_expertise}
+
+    core_changed = (
+        ("areas_of_expertise" in updates and updates["areas_of_expertise"] != org.areas_of_expertise)
+        or ("available_resources" in updates and updates["available_resources"] != org.available_resources)
     )
-    return OrganizationOut.model_validate(created)
+    for k, v in updates.items():
+        setattr(org, k, v)
+
+    if _is_verified_status(org.verified_status) and (core_changed or payload.trigger_re_review):
+        org.verified_status = "PENDING_VERIFICATION"
+        org.verification_notes = (
+            (org.verification_notes or "") + " [Re-review triggered after core profile update]"
+        ).strip()
+
+    record_audit_event(
+        db,
+        actor_id=officer.id,
+        actor_role=officer.role,
+        action="ORGANIZATION_UPDATED",
+        resource_type="Organization",
+        resource_id=org.id,
+        before_state=prev_state,
+        after_state={"verified_status": org.verified_status, **updates},
+    )
+    db.commit()
+    return OrganizationOut.model_validate(_load_org_or_404(db, org.id))
+
+
+@router.patch("/{org_id}/verification", response_model=OrganizationOut)
+def update_organization_verification(
+    org_id: int,
+    payload: OrganizationVerificationRequest,
+    db: Session = Depends(get_db),
+    officer: User = Depends(require_officer_or_admin),
+) -> OrganizationOut:
+    org = _load_org_or_404(db, org_id)
+    prev = org.verified_status
+    org.verified_status = payload.status
+    org.verified_by_id = officer.id
+    org.verified_at = datetime.now(timezone.utc)
+    if payload.verification_notes is not None:
+        org.verification_notes = payload.verification_notes
+
+    record_audit_event(
+        db,
+        actor_id=officer.id,
+        actor_role=officer.role,
+        action="ORGANIZATION_VERIFICATION_UPDATED",
+        resource_type="Organization",
+        resource_id=org.id,
+        before_state={"verified_status": prev},
+        after_state={"verified_status": payload.status},
+        reason=payload.verification_notes,
+    )
+    db.commit()
+    return OrganizationOut.model_validate(_load_org_or_404(db, org.id))
+
+
+@router.get("/{org_id}/capabilities")
+def get_organization_capabilities(org_id: int, db: Session = Depends(get_db)) -> dict[str, object]:
+    org = _load_org_or_404(db, org_id)
+    return {
+        "organization_id": org.id,
+        "areas_of_expertise": org.areas_of_expertise or [],
+        "available_resources": org.available_resources or [],
+        "departments": [DepartmentOut.model_validate(d) for d in org.departments],
+        "faculty_profiles": [FacultyOut.model_validate(f) for f in org.faculty_profiles],
+        "laboratories": [LaboratoryOut.model_validate(l) for l in org.laboratories],
+        "industry_capability": (
+            IndustryCapabilityOut.model_validate(org.industry_capability)
+            if org.industry_capability
+            else None
+        ),
+    }
 
 
 @router.post("/{org_id}/verify", response_model=OrganizationOut)
@@ -169,16 +418,40 @@ def add_department(
     org_id: int,
     payload: DepartmentCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_officer_or_admin),
 ) -> DepartmentOut:
     org = db.query(Organization).filter(Organization.id == org_id).first()
     if not org:
         raise HTTPException(status_code=404, detail="Organization not found")
     dept = UniversityDepartment(organization_id=org.id, **payload.model_dump())
     db.add(dept)
+    db.flush()
+    record_audit_event(
+        db,
+        actor_id=current_user.id,
+        actor_role=current_user.role,
+        action="ORGANIZATION_DEPARTMENT_ADDED",
+        resource_type="Organization",
+        resource_id=org.id,
+        after_state={"department": dept.name},
+    )
     db.commit()
     db.refresh(dept)
     return DepartmentOut.model_validate(dept)
+
+
+@router.delete("/{org_id}/departments/{dept_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_department(
+    org_id: int,
+    dept_id: int,
+    db: Session = Depends(get_db),
+    officer: User = Depends(require_officer_or_admin),
+) -> None:
+    dept = db.query(UniversityDepartment).filter(UniversityDepartment.id == dept_id, UniversityDepartment.organization_id == org_id).first()
+    if not dept:
+        raise HTTPException(status_code=404, detail="Department not found")
+    db.delete(dept)
+    db.commit()
 
 
 @router.post("/{org_id}/faculty", response_model=FacultyOut, status_code=status.HTTP_201_CREATED)
@@ -186,7 +459,7 @@ def add_faculty(
     org_id: int,
     payload: FacultyCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_officer_or_admin),
 ) -> FacultyOut:
     org = db.query(Organization).filter(Organization.id == org_id).first()
     if not org:
@@ -198,12 +471,26 @@ def add_faculty(
     return FacultyOut.model_validate(fac)
 
 
+@router.delete("/{org_id}/faculty/{faculty_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_faculty(
+    org_id: int,
+    faculty_id: int,
+    db: Session = Depends(get_db),
+    officer: User = Depends(require_officer_or_admin),
+) -> None:
+    fac = db.query(FacultyProfile).filter(FacultyProfile.id == faculty_id, FacultyProfile.organization_id == org_id).first()
+    if not fac:
+        raise HTTPException(status_code=404, detail="Faculty profile not found")
+    db.delete(fac)
+    db.commit()
+
+
 @router.post("/{org_id}/laboratories", response_model=LaboratoryOut, status_code=status.HTTP_201_CREATED)
 def add_laboratory(
     org_id: int,
     payload: LaboratoryCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_officer_or_admin),
 ) -> LaboratoryOut:
     org = db.query(Organization).filter(Organization.id == org_id).first()
     if not org:
@@ -215,12 +502,26 @@ def add_laboratory(
     return LaboratoryOut.model_validate(lab)
 
 
+@router.delete("/{org_id}/laboratories/{lab_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_laboratory(
+    org_id: int,
+    lab_id: int,
+    db: Session = Depends(get_db),
+    officer: User = Depends(require_officer_or_admin),
+) -> None:
+    lab = db.query(Laboratory).filter(Laboratory.id == lab_id, Laboratory.organization_id == org_id).first()
+    if not lab:
+        raise HTTPException(status_code=404, detail="Laboratory not found")
+    db.delete(lab)
+    db.commit()
+
+
 @router.put("/{org_id}/industry-capability", response_model=IndustryCapabilityOut)
 def upsert_industry_capability(
     org_id: int,
     payload: IndustryCapabilityUpsert,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_officer_or_admin),
 ) -> IndustryCapabilityOut:
     org = db.query(Organization).filter(Organization.id == org_id).first()
     if not org:

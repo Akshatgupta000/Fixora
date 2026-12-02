@@ -74,13 +74,20 @@ export interface Organization {
     description: string | null;
     org_type: string;
     verified_status: string;
+    verified_by_id?: number | null;
+    verified_at?: string | null;
+    verification_notes?: string | null;
     website?: string | null;
     contact_email?: string | null;
+    contact_phone?: string | null;
     address?: string | null;
     district: string;
     state: string;
     areas_of_expertise: string[];
     available_resources?: string[];
+    capacity_status?: string;
+    max_active_projects?: number;
+    available_for_matching?: boolean;
     is_sample_data: boolean;
     aishe_university_id?: number | null;
     aishe_college_id?: number | null;
@@ -229,7 +236,10 @@ export interface AISHEUniversity {
   location: string | null;
   university_type: string | null;
   source_dataset?: string | null;
+  source_file?: string | null;
   created_at?: string | null;
+  registered_organization_id?: number | null;
+  registered_verification_status?: string | null;
 }
 
 export interface AISHECollege {
@@ -322,9 +332,15 @@ export interface AISHEOutreachItem {
   name: string;
   district: string | null;
   state: string | null;
+  website?: string | null;
+  establishment_year?: number | null;
   institution_type: string;
   specialization?: string | null;
   is_registered_partner: boolean;
+  outreach_label?: string;
+  outreach_score?: number;
+  match_reasons?: string[];
+  data_limitation_note?: string;
 }
 
 export interface CollaborationItem {

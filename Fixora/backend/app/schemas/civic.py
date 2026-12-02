@@ -68,6 +68,8 @@ class DepartmentCreate(BaseModel):
     code: str = Field(..., min_length=1, max_length=50)
     description: Optional[str] = None
     head_of_department: Optional[str] = None
+    source: str = "organization_profile"
+    verification_status: str = "PENDING"
 
 
 class DepartmentOut(BaseModel):
@@ -79,6 +81,8 @@ class DepartmentOut(BaseModel):
     code: str
     description: Optional[str] = None
     head_of_department: Optional[str] = None
+    source: str = "organization_profile"
+    verification_status: str = "PENDING"
 
 
 class FacultyCreate(BaseModel):
@@ -107,6 +111,8 @@ class FacultyOut(BaseModel):
     publication_count: int = 0
     citations_count: int = 0
     previous_deployment_count: int = 0
+    source: str = "organization_profile"
+    verification_status: str = "PENDING"
 
 
 class LaboratoryCreate(BaseModel):
@@ -116,6 +122,8 @@ class LaboratoryCreate(BaseModel):
     capabilities: list[str] = Field(default_factory=list)
     equipment_list: list[str] = Field(default_factory=list)
     facility_description: Optional[str] = None
+    source: str = "organization_profile"
+    verification_status: str = "PENDING"
 
 
 class LaboratoryOut(BaseModel):
@@ -129,6 +137,8 @@ class LaboratoryOut(BaseModel):
     capabilities: list[str] = Field(default_factory=list)
     equipment_list: list[str] = Field(default_factory=list)
     facility_description: Optional[str] = None
+    source: str = "organization_profile"
+    verification_status: str = "PENDING"
 
 
 class IndustryCapabilityUpsert(BaseModel):
@@ -163,6 +173,7 @@ class OrganizationCreate(BaseModel):
     org_type: Literal["university", "government_dept", "industry_company", "startup", "csr_org"] = "university"
     website: Optional[str] = Field(None, max_length=255)
     contact_email: Optional[str] = Field(None, max_length=255)
+    contact_phone: Optional[str] = Field(None, max_length=50)
     address: Optional[str] = Field(None, max_length=500)
     city: Optional[str] = Field(None, max_length=120)
     district: str = Field(default="General", min_length=1, max_length=120)
@@ -171,6 +182,9 @@ class OrganizationCreate(BaseModel):
     longitude: Optional[float] = None
     areas_of_expertise: list[str] = Field(default_factory=list)
     available_resources: list[str] = Field(default_factory=list)
+    capacity_status: Literal["available", "limited", "at_capacity", "unavailable"] = "available"
+    max_active_projects: int = Field(default=5, ge=1, le=100)
+    available_for_matching: bool = True
     aishe_university_id: Optional[int] = None
     aishe_code: Optional[str] = Field(None, max_length=32)
     departments: list[DepartmentCreate] = Field(default_factory=list)
@@ -201,8 +215,12 @@ class OrganizationOut(BaseModel):
     description: Optional[str] = None
     org_type: str
     verified_status: str
+    verified_by_id: Optional[int] = None
+    verified_at: Optional[datetime] = None
+    verification_notes: Optional[str] = None
     website: Optional[str] = None
     contact_email: Optional[str] = None
+    contact_phone: Optional[str] = None
     address: Optional[str] = None
     district: str
     state: str
@@ -210,6 +228,9 @@ class OrganizationOut(BaseModel):
     longitude: Optional[float] = None
     areas_of_expertise: Optional[list[str]] = Field(default_factory=list)
     available_resources: Optional[list[str]] = Field(default_factory=list)
+    capacity_status: str = "available"
+    max_active_projects: int = 5
+    available_for_matching: bool = True
     is_sample_data: bool = False
     aishe_university_id: Optional[int] = None
     aishe_college_id: Optional[int] = None
@@ -218,6 +239,51 @@ class OrganizationOut(BaseModel):
     faculty_profiles: list[FacultyOut] = Field(default_factory=list)
     laboratories: list[LaboratoryOut] = Field(default_factory=list)
     industry_capability: Optional[IndustryCapabilityOut] = None
+
+
+class OrganizationFromAISHERequest(BaseModel):
+    name: Optional[str] = Field(None, min_length=2, max_length=255)
+    description: Optional[str] = None
+    website: Optional[str] = Field(None, max_length=255)
+    contact_email: Optional[str] = Field(None, max_length=255)
+    contact_phone: Optional[str] = Field(None, max_length=50)
+    address: Optional[str] = Field(None, max_length=500)
+    city: Optional[str] = Field(None, max_length=120)
+    district: Optional[str] = Field(None, max_length=120)
+    state: Optional[str] = Field(None, max_length=120)
+    areas_of_expertise: list[str] = Field(default_factory=list)
+    available_resources: list[str] = Field(default_factory=list)
+    capacity_status: Literal["available", "limited", "at_capacity", "unavailable"] = "available"
+    max_active_projects: int = Field(default=5, ge=1, le=100)
+    available_for_matching: bool = True
+    initial_status: Literal["DRAFT", "PENDING_VERIFICATION"] = "PENDING_VERIFICATION"
+    idempotent: bool = False
+    departments: list[DepartmentCreate] = Field(default_factory=list)
+    faculty_profiles: list[FacultyCreate] = Field(default_factory=list)
+    laboratories: list[LaboratoryCreate] = Field(default_factory=list)
+    industry_capability: Optional[IndustryCapabilityUpsert] = None
+
+
+class OrganizationUpdate(BaseModel):
+    name: Optional[str] = Field(None, min_length=2, max_length=255)
+    description: Optional[str] = None
+    website: Optional[str] = Field(None, max_length=255)
+    contact_email: Optional[str] = Field(None, max_length=255)
+    contact_phone: Optional[str] = Field(None, max_length=50)
+    address: Optional[str] = Field(None, max_length=500)
+    district: Optional[str] = Field(None, min_length=1, max_length=120)
+    state: Optional[str] = Field(None, min_length=1, max_length=120)
+    areas_of_expertise: Optional[list[str]] = None
+    available_resources: Optional[list[str]] = None
+    capacity_status: Optional[Literal["available", "limited", "at_capacity", "unavailable"]] = None
+    max_active_projects: Optional[int] = Field(None, ge=1, le=100)
+    available_for_matching: Optional[bool] = None
+    trigger_re_review: bool = False
+
+
+class OrganizationVerificationRequest(BaseModel):
+    status: Literal["DRAFT", "PENDING_VERIFICATION", "VERIFIED", "REJECTED", "SUSPENDED"]
+    verification_notes: Optional[str] = Field(None, max_length=2000)
 
 
 # ── Challenges & Matching ────────────────────────────────────────────────────

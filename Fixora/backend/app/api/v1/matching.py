@@ -37,6 +37,7 @@ from app.services.smart_matching_service import (
     create_challenge_from_source,
     discover_aishe_institutions_for_challenge,
     extract_challenge_capabilities,
+    get_matching_eligibility_diagnostics,
     run_smart_matching_for_challenge,
 )
 
@@ -221,6 +222,7 @@ def run_smart_matching(
         "strong_matches": sum(1 for m in matches if m["match_category"] == "STRONG_MATCH"),
         "matches": matches,
         "aishe_outreach": aishe_outreach,
+        "eligibility_diagnostics": get_matching_eligibility_diagnostics(db),
     }
 
 
@@ -259,6 +261,26 @@ def get_challenge_smart_matches(
         "challenge": ChallengeOut.model_validate(challenge),
         "matches": [_serialize_smart_match(r) for r in recs],
         "aishe_outreach": aishe_outreach,
+        "eligibility_diagnostics": get_matching_eligibility_diagnostics(db),
+    }
+
+
+@router.get("/challenges/{challenge_id}/aishe-outreach")
+def get_challenge_aishe_outreach(
+    challenge_id: int,
+    limit: int = Query(12, ge=1, le=50),
+    state: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> dict[str, Any]:
+    challenge = db.query(InnovationChallenge).filter(InnovationChallenge.id == challenge_id).first()
+    if not challenge:
+        raise HTTPException(status_code=404, detail="Challenge not found")
+    candidates = discover_aishe_institutions_for_challenge(db, challenge, limit=limit, state_filter=state)
+    return {
+        "challenge_id": challenge.id,
+        "challenge_title": challenge.title,
+        "candidates": candidates,
     }
 
 

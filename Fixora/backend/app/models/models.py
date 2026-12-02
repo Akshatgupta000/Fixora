@@ -8,12 +8,14 @@ from sqlalchemy import (
     DateTime,
     Float,
     ForeignKey,
+    Index,
     Integer,
     JSON,
     String,
     Text,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -411,6 +413,20 @@ class Organization(Base):
             "NOT (aishe_university_id IS NOT NULL AND aishe_college_id IS NOT NULL)",
             name="ck_organizations_single_aishe_link",
         ),
+        Index(
+            "uq_organizations_aishe_university_id",
+            "aishe_university_id",
+            unique=True,
+            postgresql_where=text("aishe_university_id IS NOT NULL"),
+            sqlite_where=text("aishe_university_id IS NOT NULL"),
+        ),
+        Index(
+            "uq_organizations_aishe_college_id",
+            "aishe_college_id",
+            unique=True,
+            postgresql_where=text("aishe_college_id IS NOT NULL"),
+            sqlite_where=text("aishe_college_id IS NOT NULL"),
+        ),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
@@ -418,6 +434,9 @@ class Organization(Base):
     description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     org_type: Mapped[str] = mapped_column(String(50), nullable=False, default="university", index=True)
     verified_status: Mapped[str] = mapped_column(String(50), nullable=False, default="pending", index=True)
+    verified_by_id: Mapped[Optional[int]] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    verified_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    verification_notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     website: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     contact_email: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     contact_phone: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
@@ -479,6 +498,8 @@ class UniversityDepartment(Base):
     code: Mapped[str] = mapped_column(String(50), nullable=False)
     description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     head_of_department: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    source: Mapped[str] = mapped_column(String(60), nullable=False, default="organization_profile", server_default="organization_profile")
+    verification_status: Mapped[str] = mapped_column(String(40), nullable=False, default="PENDING", server_default="PENDING")
     created_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     organization: Mapped["Organization"] = relationship(back_populates="departments")
@@ -501,6 +522,8 @@ class FacultyProfile(Base):
     publication_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     citations_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     previous_deployment_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    source: Mapped[str] = mapped_column(String(60), nullable=False, default="organization_profile", server_default="organization_profile")
+    verification_status: Mapped[str] = mapped_column(String(40), nullable=False, default="PENDING", server_default="PENDING")
     created_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[Optional[datetime]] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
@@ -518,6 +541,8 @@ class Laboratory(Base):
     department_id: Mapped[Optional[int]] = mapped_column(ForeignKey("university_departments.id", ondelete="SET NULL"), nullable=True)
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     code: Mapped[str] = mapped_column(String(50), nullable=False)
+    source: Mapped[str] = mapped_column(String(60), nullable=False, default="organization_profile", server_default="organization_profile")
+    verification_status: Mapped[str] = mapped_column(String(40), nullable=False, default="PENDING", server_default="PENDING")
     capabilities: Mapped[Any] = mapped_column(JSON, nullable=False, default=list)
     equipment_list: Mapped[Any] = mapped_column(JSON, nullable=False, default=list)
     facility_description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)

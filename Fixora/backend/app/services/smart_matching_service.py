@@ -448,20 +448,23 @@ def _compute_capacity_fit(db: Session, org: Organization) -> tuple[float, list[s
 
 def _compute_credibility(org: Organization) -> tuple[float, list[str]]:
     ev = []
-    base = 40.0
-    if org.verified_status == "verified":
+    vs = (org.verified_status or "").upper()
+    if vs == "VERIFIED":
         base = 90.0
         ev.append("Verified Fixora partner")
-    elif org.verified_status == "pending":
-        base = 55.0
-        ev.append("Verification pending")
+    elif vs in ("PENDING_VERIFICATION", "PENDING"):
+        base = 45.0
+        ev.append("Pending verification (capabilities unverified)")
+    elif vs == "DRAFT":
+        base = 30.0
+        ev.append("Draft profile (unverified)")
     else:
-        base = 20.0
+        base = 15.0
         ev.append(f"Status: {org.verified_status}")
 
     if org.aishe_university_id or org.aishe_college_id:
         base = min(100.0, base + 10.0)
-        ev.append("AISHE-linked institution")
+        ev.append("AISHE directory identity linked")
     return base, ev
 
 
@@ -514,7 +517,10 @@ def run_smart_matching_for_challenge(
             joinedload(Organization.laboratories),
             joinedload(Organization.industry_capability),
         )
-        .filter(Organization.available_for_matching.is_(True))
+        .filter(
+            Organization.available_for_matching.is_(True),
+            func.upper(Organization.verified_status).notin_(["REJECTED", "SUSPENDED"]),
+        )
     )
     if org_types:
         q = q.filter(Organization.org_type.in_(org_types))
@@ -523,7 +529,7 @@ def run_smart_matching_for_challenge(
     if state:
         q = q.filter(func.lower(Organization.state) == state.strip().lower())
     if verified_only:
-        q = q.filter(Organization.verified_status == "verified")
+        q = q.filter(func.upper(Organization.verified_status) == "VERIFIED")
     if aishe_linked_only:
         q = q.filter(
             (Organization.aishe_university_id.isnot(None)) | (Organization.aishe_college_id.isnot(None))
@@ -742,16 +748,54 @@ def run_smart_matching_for_challenge(
     return persisted
 
 
+def get_matching_eligibility_diagnostics(db: Session) -> dict[str, Any]:
+    """Explain why partners are or are not eligible for Smart Matching."""
+    total = db.query(func.count(Organization.id)).scalar() or 0
+    verified = (
+        db.query(func.count(Organization.id))
+        .filter(func.upper(Organization.verified_status) == "VERIFIED", Organization.available_for_matching.is_(True))
+        .scalar()
+        or 0
+    )
+    pending = (
+        db.query(func.count(Organization.id))
+        .filter(func.upper(Organization.verified_status).in_(["PENDING_VERIFICATION", "PENDING", "DRAFT"]))
+        .scalar()
+        or 0
+    )
+    excluded = (
+        db.query(func.count(Organization.id))
+        .filter(func.upper(Organization.verified_status).in_(["REJECTED", "SUSPENDED"]))
+        .scalar()
+        or 0
+    )
+    if total == 0:
+        reason = "No Partner Organizations are registered yet. Register institutions from the AISHE Directory or onboard industry/startup partners."
+    elif verified == 0 and pending > 0:
+        reason = f"{pending} partner organization(s) are pending verification. Verify partner profiles in Partners to enable verified matching."
+    elif verified == 0:
+        reason = "No eligible active partner organizations match the selected filters."
+    else:
+        reason = f"{verified} verified partner organization(s) are eligible for matching."
+    return {
+        "total_registered_partners": total,
+        "verified_eligible_partners": verified,
+        "pending_or_draft_partners": pending,
+        "excluded_rejected_or_suspended": excluded,
+        "summary": reason,
+    }
+
+
 def discover_aishe_institutions_for_challenge(
     db: Session,
     challenge: InnovationChallenge,
     *,
-    limit: int = 10,
+    limit: int = 12,
+    state_filter: Optional[str] = None,
 ) -> list[dict[str, Any]]:
-    """Surface unregistered AISHE universities/colleges in the challenge's district for outreach."""
+    """Surface unregistered AISHE universities/colleges as Outreach Candidates using ONLY real AISHE fields."""
     district_clean = (challenge.district or "").strip()
-    if not district_clean or district_clean.lower() == "general":
-        return []
+    has_specific_district = bool(district_clean and district_clean.lower() != "general")
 
     linked_uni_ids = {
         row[0] for row in db.query(Organization.aishe_university_id).filter(Organization.aishe_university_id.isnot(None)).all()
@@ -760,23 +804,53 @@ def discover_aishe_institutions_for_challenge(
         row[0] for row in db.query(Organization.aishe_college_id).filter(Organization.aishe_college_id.isnot(None)).all()
     }
 
-    unis = (
-        db.query(AISHEUniversity)
-        .filter(func.lower(AISHEUniversity.district) == district_clean.lower())
-        .limit(limit)
-        .all()
-    )
-    cols = (
-        db.query(AISHECollege)
-        .filter(func.lower(AISHECollege.district) == district_clean.lower())
-        .limit(limit)
-        .all()
-    )
+    uni_q = db.query(AISHEUniversity)
+    if state_filter:
+        uni_q = uni_q.filter(func.lower(AISHEUniversity.state) == state_filter.strip().lower())
+
+    if has_specific_district:
+        unis = uni_q.filter(func.lower(AISHEUniversity.district) == district_clean.lower()).limit(limit * 2).all()
+        if len(unis) < limit:
+            # Supplement with state-wide or technical universities if district has few entries
+            extra = uni_q.order_by(AISHEUniversity.name.asc()).limit(limit * 2).all()
+            seen = {u.id for u in unis}
+            for u in extra:
+                if u.id not in seen:
+                    unis.append(u)
+                    seen.add(u.id)
+    else:
+        # When challenge district is "General", surface real AISHE universities ordered deterministically
+        # prioritizing technical/public/private research institutions with official website data
+        unis = uni_q.order_by(AISHEUniversity.name.asc()).limit(100).all()
 
     outreach: list[dict[str, Any]] = []
+    domain_lower = (challenge.domain or "").lower()
     for u in unis:
         if u.id in linked_uni_ids:
             continue
+        reasons: list[str] = []
+        score = 20.0
+        if has_specific_district and u.district and u.district.strip().lower() == district_clean.lower():
+            reasons.append(f"Located in target district ({u.district})")
+            score += 45.0
+        elif u.state:
+            reasons.append(f"Located in {u.state}" + (f" ({u.district})" if u.district else ""))
+            score += 15.0
+        utype = (u.university_type or "").lower()
+        if any(k in utype for k in ("technical", "engineering", "technology", "science", "agriculture", "medical")):
+            reasons.append(f"Institution category: {u.university_type}")
+            score += 20.0
+        elif u.university_type:
+            reasons.append(f"AISHE category: {u.university_type}")
+            score += 10.0
+        if u.website:
+            score += 5.0
+        if any(k in u.name.lower() for k in ("tech", "engineering", "science", "envir", "agri")) or (
+            domain_lower and any(w in u.name.lower() for w in domain_lower.split() if len(w) > 3)
+        ):
+            reasons.append("Institution name suggests relevant academic scope (unverified)")
+            score += 10.0
+
         outreach.append({
             "aishe_kind": "university",
             "aishe_id": u.id,
@@ -784,22 +858,45 @@ def discover_aishe_institutions_for_challenge(
             "name": u.name,
             "district": u.district,
             "state": u.state,
+            "website": u.website,
+            "establishment_year": u.establishment_year,
             "institution_type": u.university_type or "University",
             "specialization": None,
             "is_registered_partner": False,
+            "outreach_label": "AISHE Outreach Candidate — Not a Registered Partner",
+            "outreach_score": round(min(100.0, score), 1),
+            "match_reasons": reasons or ["Official AISHE directory institution"],
+            "data_limitation_note": "AISHE directory confirms institution identity and location only; departments, labs, and capabilities are not yet registered.",
         })
-    for c in cols:
-        if c.id in linked_col_ids or len(outreach) >= limit:
-            continue
-        outreach.append({
-            "aishe_kind": "college",
-            "aishe_id": c.id,
-            "aishe_code": c.aishe_code,
-            "name": c.name,
-            "district": c.district,
-            "state": c.state,
-            "institution_type": c.college_type or "College",
-            "specialization": None,
-            "is_registered_partner": False,
-        })
+
+    outreach.sort(key=lambda x: (x["outreach_score"], x["name"]), reverse=True)
+    outreach = outreach[:limit]
+
+    if has_specific_district and len(outreach) < limit:
+        cols = (
+            db.query(AISHECollege)
+            .filter(func.lower(AISHECollege.district) == district_clean.lower())
+            .limit(limit - len(outreach))
+            .all()
+        )
+        for c in cols:
+            if c.id in linked_col_ids or len(outreach) >= limit:
+                continue
+            outreach.append({
+                "aishe_kind": "college",
+                "aishe_id": c.id,
+                "aishe_code": c.aishe_code,
+                "name": c.name,
+                "district": c.district,
+                "state": c.state,
+                "website": c.website,
+                "establishment_year": None,
+                "institution_type": c.college_type or "College",
+                "specialization": None,
+                "is_registered_partner": False,
+                "outreach_label": "AISHE Outreach Candidate — Not a Registered Partner",
+                "outreach_score": 50.0,
+                "match_reasons": [f"Located in target district ({c.district})"],
+                "data_limitation_note": "AISHE college directory record only; technical capabilities not yet registered.",
+            })
     return outreach[:limit]
