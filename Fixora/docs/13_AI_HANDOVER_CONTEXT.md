@@ -31,7 +31,7 @@ Fixora/
 │   │   ├── core/                # config.py, security.py, logging.py
 │   │   ├── database/            # base.py, session.py
 │   │   ├── integrations/ai/     # base.py, factory.py, gemini_provider.py, openai_provider.py, mock_provider.py
-│   │   ├── models/              # models.py (40 tables), aishe.py (4? -> 43 total tables), enums.py
+│   │   ├── models/              # models.py (39 tables), aishe.py (4 tables), enums.py (43 unique tables total)
 │   │   ├── schemas/             # aishe.py, analytics.py, auth.py, chat.py, civic.py, feedback.py, matching.py
 │   │   ├── scripts/             # create_admin.py, import_aishe.py
 │   │   ├── services/            # ai_service, smart_matching_service, matching_service, lifecycle_service, etc.
@@ -52,7 +52,7 @@ Fixora/
 
 ## 4. Database & Alembic State (Verified Read-Only)
 - **Alembic Head**: `dfc8f5798186` (`add_aishe_unique_links_and_org_verification_metadata`)
-- **Total SQLAlchemy Tables**: `43` (`40` core/civic tables + `4` AISHE/ETL tables minus overlap = `43` tables total).
+- **Total SQLAlchemy Tables**: `43` unique tables (`39` in `backend/app/models/models.py` + `4` in `backend/app/models/aishe.py`, zero overlapping table names).
 - **Verified Local Row Counts**:
   - `aishe_universities`: `1,440` (includes `U-0379` Lovely Professional University)
   - `aishe_colleges`: `54,333`

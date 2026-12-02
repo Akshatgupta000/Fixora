@@ -4,7 +4,7 @@
 - **Local Development**: PostgreSQL 16 (`postgresql+psycopg`, `localhost:5432`, database `fixora`, user `fixora`).
 - **Automated Testing**: In-memory SQLite (`sqlite:///:memory:`) via `backend/tests/conftest.py`.
 - **Production**: Supabase PostgreSQL (never accessed or modified by local dev scripts).
-- **Total Tables**: **43 SQLAlchemy tables** (`39` in `backend/app/models/models.py` + `4` in `backend/app/models/aishe.py`).
+- **Total Tables**: **43 unique SQLAlchemy tables** (`39` in `backend/app/models/models.py` + `4` in `backend/app/models/aishe.py`, with zero overlapping table names).
 
 ## Entity-Relationship Diagram (Core Civic, AISHE & Matching)
 ```mermaid

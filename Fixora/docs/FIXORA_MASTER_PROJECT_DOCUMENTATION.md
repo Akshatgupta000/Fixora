@@ -27,7 +27,7 @@ Fixora is an AI-powered civic feedback and innovation collaboration platform. Ci
 
 ## B. Architecture & Data Flow
 - **Frontend**: React 19 + TypeScript + Vite (`http://localhost:5174`, proxying `/api` and `/uploads` to `http://127.0.0.1:8000`).
-- **Backend**: FastAPI (`backend/app/main.py`) with 14 v1 routers (`115` OpenAPI endpoints), Pydantic v2 schemas, SQLAlchemy 2.x ORM (`43` tables), and Alembic (`head = dfc8f5798186`).
+- **Backend**: FastAPI (`backend/app/main.py`) with 14 v1 routers (`115` OpenAPI endpoints), Pydantic v2 schemas, SQLAlchemy 2.x ORM (`43` unique tables: `39` in `backend/app/models/models.py` + `4` in `backend/app/models/aishe.py`, zero overlap), and Alembic (`head = dfc8f5798186`).
 - **Database**: Local PostgreSQL 16 (`postgresql+psycopg`, `localhost:5432`, db `fixora`, user `fixora`). Tests use in-memory SQLite (`conftest.py`).
 - **AI & Services**: Configurable `AIProvider` (`gemini` with 25s timeout, `openai`, `mock` fallback) plus deterministic services for Priority (`priority_service.py`), Clustering (`clustering_service.py`), Smart Matching (`smart_matching_service.py`), and IRL/Impact (`lifecycle_service.py`).
 
