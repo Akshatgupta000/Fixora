@@ -1,11 +1,12 @@
 from datetime import datetime, timezone
+from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import desc, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
-from app.api.deps import OFFICER_ROLES, get_current_user, require_officer_or_admin
+from app.api.deps import OFFICER_ROLES, get_current_user, get_optional_user, require_officer_or_admin
 from app.database.session import get_db
 from app.models.aishe import AISHEUniversity
 from app.models.models import (
@@ -28,6 +29,7 @@ from app.schemas.civic import (
     OrganizationCreate,
     OrganizationFromAISHERequest,
     OrganizationOut,
+    OrganizationPublicOut,
     OrganizationUpdate,
     OrganizationVerificationRequest,
 )
@@ -57,7 +59,13 @@ def _is_verified_status(val: str | None) -> bool:
     return (val or "").upper() == "VERIFIED"
 
 
-@router.get("", response_model=list[OrganizationOut])
+def _serialize_org_for_viewer(org: Organization, viewer: Optional[User]) -> OrganizationOut | OrganizationPublicOut:
+    if viewer is not None and viewer.role in OFFICER_ROLES:
+        return OrganizationOut.model_validate(org)
+    return OrganizationPublicOut.model_validate(org)
+
+
+@router.get("", response_model=None)
 def list_organizations(
     org_type: str | None = None,
     district: str | None = None,
@@ -66,7 +74,8 @@ def list_organizations(
     aishe_linked: bool | None = Query(None),
     search: str | None = None,
     db: Session = Depends(get_db),
-) -> list[OrganizationOut]:
+    current_user: Optional[User] = Depends(get_optional_user),
+) -> list[Any]:
     q = _org_query(db)
     if org_type:
         q = q.filter(Organization.org_type == org_type)
@@ -98,12 +107,16 @@ def list_organizations(
             )
         )
     items = q.order_by(desc(Organization.created_at)).all()
-    return [OrganizationOut.model_validate(o) for o in items]
+    return [_serialize_org_for_viewer(o, current_user) for o in items]
 
 
-@router.get("/{org_id}", response_model=OrganizationOut)
-def get_organization(org_id: int, db: Session = Depends(get_db)) -> OrganizationOut:
-    return OrganizationOut.model_validate(_load_org_or_404(db, org_id))
+@router.get("/{org_id}", response_model=None)
+def get_organization(
+    org_id: int,
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_optional_user),
+) -> Any:
+    return _serialize_org_for_viewer(_load_org_or_404(db, org_id), current_user)
 
 
 @router.post("/from-aishe/{aishe_id}", response_model=OrganizationOut, status_code=status.HTTP_201_CREATED)

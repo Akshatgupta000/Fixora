@@ -207,7 +207,9 @@ class OrganizationCreate(BaseModel):
         return self
 
 
-class OrganizationOut(BaseModel):
+class OrganizationPublicOut(BaseModel):
+    """Public-safe organization representation (excludes private contact and internal review fields)."""
+
     model_config = ConfigDict(from_attributes=True)
 
     id: int
@@ -215,12 +217,7 @@ class OrganizationOut(BaseModel):
     description: Optional[str] = None
     org_type: str
     verified_status: str
-    verified_by_id: Optional[int] = None
-    verified_at: Optional[datetime] = None
-    verification_notes: Optional[str] = None
     website: Optional[str] = None
-    contact_email: Optional[str] = None
-    contact_phone: Optional[str] = None
     address: Optional[str] = None
     district: str
     state: str
@@ -239,6 +236,16 @@ class OrganizationOut(BaseModel):
     faculty_profiles: list[FacultyOut] = Field(default_factory=list)
     laboratories: list[LaboratoryOut] = Field(default_factory=list)
     industry_capability: Optional[IndustryCapabilityOut] = None
+
+
+class OrganizationOut(OrganizationPublicOut):
+    """Admin organization representation (includes private contact and verification audit fields)."""
+
+    verified_by_id: Optional[int] = None
+    verified_at: Optional[datetime] = None
+    verification_notes: Optional[str] = None
+    contact_email: Optional[str] = None
+    contact_phone: Optional[str] = None
 
 
 class OrganizationFromAISHERequest(BaseModel):
