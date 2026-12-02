@@ -183,6 +183,7 @@ interface PartnerFormState {
     name: string;
     aishe_code: string;
     aishe_university_id: number | null;
+    aishe_college_id: number | null;
     state: string;
     district: string;
     city: string;
@@ -212,6 +213,7 @@ const INITIAL_PARTNER_FORM: PartnerFormState = {
     name: '',
     aishe_code: '',
     aishe_university_id: null,
+    aishe_college_id: null,
     state: '',
     district: '',
     city: '',
@@ -263,11 +265,15 @@ function orgVerificationBadge(status: string): { label: string; cls: string } {
 function PartnerOrgsTab({
     prefillAisheUni,
     onClearPrefill,
+    prefillAisheCollege,
+    onClearPrefillCollege,
     openPartnerId,
     onClearOpenPartnerId,
 }: {
     prefillAisheUni: AISHEUniversity | null;
     onClearPrefill: () => void;
+    prefillAisheCollege: AISHECollege | null;
+    onClearPrefillCollege: () => void;
     openPartnerId: number | null;
     onClearOpenPartnerId: () => void;
 }) {
@@ -386,6 +392,7 @@ function PartnerOrgsTab({
                 name: prefillAisheUni.name,
                 aishe_code: prefillAisheUni.aishe_code,
                 aishe_university_id: prefillAisheUni.id,
+                aishe_college_id: null,
                 state: prefillAisheUni.state ?? '',
                 district: prefillAisheUni.district ?? '',
                 city: prefillAisheUni.location ?? '',
@@ -394,6 +401,25 @@ function PartnerOrgsTab({
             onClearPrefill();
         }
     }, [prefillAisheUni, onClearPrefill]);
+
+    useEffect(() => {
+        if (prefillAisheCollege) {
+            setShowForm(true);
+            setForm({
+                ...INITIAL_PARTNER_FORM,
+                org_type: 'university',
+                name: prefillAisheCollege.name,
+                aishe_code: prefillAisheCollege.aishe_code,
+                aishe_university_id: null,
+                aishe_college_id: prefillAisheCollege.id,
+                state: prefillAisheCollege.state ?? '',
+                district: prefillAisheCollege.district ?? '',
+                city: prefillAisheCollege.location ?? '',
+                website: prefillAisheCollege.website ?? '',
+            });
+            onClearPrefillCollege();
+        }
+    }, [prefillAisheCollege, onClearPrefillCollege]);
 
     useEffect(() => {
         if (openPartnerId) {
@@ -559,7 +585,10 @@ function PartnerOrgsTab({
 
         setSubmitting(true);
         try {
-            if (form.org_type === 'university' && (form.aishe_university_id || form.aishe_code.trim())) {
+            if (form.org_type === 'university' && form.aishe_college_id) {
+                await api.post(`/api/v1/organizations/from-aishe-college/${form.aishe_college_id}`, payload);
+                toast.success('AISHE college registered as Partner Organization (Pending Verification)');
+            } else if (form.org_type === 'university' && (form.aishe_university_id || form.aishe_code.trim())) {
                 const target = form.aishe_university_id ?? form.aishe_code.trim().toUpperCase();
                 await api.post(`/api/v1/organizations/from-aishe/${target}`, payload);
                 toast.success('AISHE university registered as Partner Organization (Pending Verification)');
@@ -1414,6 +1443,11 @@ function PartnerOrgsTab({
                                             AISHE {org.aishe_university.aishe_code}
                                         </span>
                                     )}
+                                    {org.aishe_college && (
+                                        <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200">
+                                            AISHE {org.aishe_college.aishe_code}
+                                        </span>
+                                    )}
                                     {org.is_sample_data && (
                                         <span className="text-[11px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
                                             Dev Sample
@@ -1510,6 +1544,11 @@ function PartnerOrgsTab({
                                     {selectedOrg.aishe_university && (
                                         <span className="text-xs font-mono px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">
                                             AISHE {selectedOrg.aishe_university.aishe_code}
+                                        </span>
+                                    )}
+                                    {selectedOrg.aishe_college && (
+                                        <span className="text-xs font-mono px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200">
+                                            AISHE {selectedOrg.aishe_college.aishe_code}
                                         </span>
                                     )}
                                 </div>
@@ -2110,10 +2149,18 @@ function AISHEUniversitiesTab({
 
 // ─── Tab 3: AISHE College Directory ──────────────────────────────────────────
 
-function AISHECollegesTab() {
+function AISHECollegesTab({
+    onRegisterFromAisheCollege,
+    onViewPartner,
+}: {
+    onRegisterFromAisheCollege: (col: AISHECollege) => void;
+    onViewPartner: (orgId: number) => void;
+}) {
     const [data, setData] = useState<PaginatedColleges | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(false);
+    const [detailCol, setDetailCol] = useState<AISHECollege | null>(null);
+    const [detailLoading, setDetailLoading] = useState(false);
 
     const [search, setSearch] = useState('');
     const [stateFilter, setStateFilter] = useState('');
@@ -2208,11 +2255,30 @@ function AISHECollegesTab() {
                     </p>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         {data.items.map((c) => (
-                            <div key={c.id} className="bg-card border rounded-xl p-5 space-y-2 hover:shadow-sm transition-shadow">
+                            <button
+                                type="button"
+                                key={c.id}
+                                onClick={() => {
+                                    setDetailCol(c);
+                                    setDetailLoading(true);
+                                    api.get<AISHECollege>(`/api/v1/aishe/colleges/${c.aishe_code}`)
+                                        .then((r) => setDetailCol(r.data))
+                                        .catch(() => {})
+                                        .finally(() => setDetailLoading(false));
+                                }}
+                                className="w-full text-left bg-card border rounded-xl p-5 space-y-2 hover:border-primary hover:shadow-sm transition-all cursor-pointer"
+                            >
                                 <div className="flex items-start justify-between gap-2">
-                                    <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 flex-shrink-0">
-                                        {c.aishe_code}
-                                    </span>
+                                    <div className="flex items-center gap-1.5">
+                                        <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 flex-shrink-0">
+                                            {c.aishe_code}
+                                        </span>
+                                        {c.registered_organization_id && (
+                                            <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-medium">
+                                                Partner Registered
+                                            </span>
+                                        )}
+                                    </div>
                                     <span className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${statusBadgeClasses(c.parent_relationship_status)}`}>
                                         {c.parent_relationship_status.replace(/_/g, ' ')}
                                     </span>
@@ -2230,10 +2296,98 @@ function AISHECollegesTab() {
                                         <span className="font-medium">Parent:</span> {c.reported_university_name}
                                     </p>
                                 )}
-                            </div>
+                            </button>
                         ))}
                     </div>
                     <Pagination page={page} total={data.total} pageSize={PAGE_SIZE} onChange={setPage} />
+
+                    {/* AISHE College Detail Modal */}
+                    {detailCol && (
+                        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+                            <div className="bg-card border rounded-xl max-w-xl w-full p-6 space-y-4 shadow-xl">
+                                <div className="flex items-start justify-between gap-3 border-b pb-3">
+                                    <div>
+                                        <span className="text-xs font-mono px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200">
+                                            AISHE College {detailCol.aishe_code}
+                                        </span>
+                                        <h3 className="text-lg font-bold mt-2">{detailCol.name}</h3>
+                                    </div>
+                                    <button onClick={() => setDetailCol(null)} className="p-1 rounded hover:bg-muted">
+                                        <X className="h-5 w-5" />
+                                    </button>
+                                </div>
+
+                                {detailLoading ? (
+                                    <Spinner />
+                                ) : (
+                                    <div className="space-y-4 text-xs">
+                                        <div className="bg-muted/30 border rounded-lg p-3.5 space-y-1.5">
+                                            <div className="font-semibold text-foreground">Official AISHE College Information</div>
+                                            <div className="grid grid-cols-2 gap-2 text-muted-foreground">
+                                                <div><strong>State:</strong> {detailCol.state || '—'}</div>
+                                                <div><strong>District:</strong> {detailCol.district || '—'}</div>
+                                                <div><strong>College Type:</strong> {detailCol.college_type || '—'}</div>
+                                                <div><strong>Management:</strong> {detailCol.management || '—'}</div>
+                                                <div><strong>Parent University:</strong> {detailCol.reported_university_name || '—'}</div>
+                                                <div><strong>Established:</strong> {detailCol.establishment_year || '—'}</div>
+                                                <div><strong>Location:</strong> {detailCol.location || '—'}</div>
+                                                <div>
+                                                    <strong>Website:</strong>{' '}
+                                                    {detailCol.website ? (
+                                                        <a href={detailCol.website.startsWith('http') ? detailCol.website : `https://${detailCol.website}`} target="_blank" rel="noreferrer" className="text-primary hover:underline inline-flex items-center gap-0.5">
+                                                            {detailCol.website} <ExternalLink className="h-3 w-3" />
+                                                        </a>
+                                                    ) : 'Not listed in AISHE'}
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div className="border rounded-lg p-3.5 space-y-1.5">
+                                            <div className="font-semibold text-foreground">Fixora Partner &amp; Capability Status</div>
+                                            {detailCol.registered_organization_id ? (
+                                                <p className="text-emerald-700">
+                                                    Registered as Fixora Partner #{detailCol.registered_organization_id} (Status: <strong>{detailCol.registered_verification_status}</strong>).
+                                                </p>
+                                            ) : (
+                                                <p className="text-muted-foreground">
+                                                    Not yet registered as a Fixora Partner Organization. AISHE confirms directory identity only — departments, labs, and capabilities must be supplied during registration.
+                                                </p>
+                                            )}
+                                        </div>
+
+                                        <div className="flex flex-wrap justify-end gap-2 pt-2 border-t">
+                                            <button onClick={() => setDetailCol(null)} className="px-3 py-1.5 border rounded-md">
+                                                Close
+                                            </button>
+                                            {detailCol.registered_organization_id ? (
+                                                <button
+                                                    onClick={() => {
+                                                        const orgId = detailCol.registered_organization_id!;
+                                                        setDetailCol(null);
+                                                        onViewPartner(orgId);
+                                                    }}
+                                                    className="px-4 py-1.5 bg-primary text-primary-foreground rounded-md font-medium"
+                                                >
+                                                    View Existing Partner Profile
+                                                </button>
+                                            ) : (
+                                                <button
+                                                    onClick={() => {
+                                                        const selected = detailCol;
+                                                        setDetailCol(null);
+                                                        onRegisterFromAisheCollege(selected);
+                                                    }}
+                                                    className="px-4 py-1.5 bg-primary text-primary-foreground rounded-md font-medium"
+                                                >
+                                                    Register as Partner
+                                                </button>
+                                            )}
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    )}
                 </>
             )}
         </div>
@@ -2252,6 +2406,7 @@ export default function UniversitiesPage() {
     const [searchParams, setSearchParams] = useSearchParams();
     const [activeTab, setActiveTab] = useState<TabId>('partners');
     const [prefillAisheUni, setPrefillAisheUni] = useState<AISHEUniversity | null>(null);
+    const [prefillAisheCollege, setPrefillAisheCollege] = useState<AISHECollege | null>(null);
     const [openPartnerId, setOpenPartnerId] = useState<number | null>(null);
 
     useEffect(() => {
@@ -2309,6 +2464,8 @@ export default function UniversitiesPage() {
                 <PartnerOrgsTab
                     prefillAisheUni={prefillAisheUni}
                     onClearPrefill={() => setPrefillAisheUni(null)}
+                    prefillAisheCollege={prefillAisheCollege}
+                    onClearPrefillCollege={() => setPrefillAisheCollege(null)}
                     openPartnerId={openPartnerId}
                     onClearOpenPartnerId={() => setOpenPartnerId(null)}
                 />
@@ -2325,7 +2482,18 @@ export default function UniversitiesPage() {
                     }}
                 />
             )}
-            {activeTab === 'colleges' && <AISHECollegesTab />}
+            {activeTab === 'colleges' && (
+                <AISHECollegesTab
+                    onRegisterFromAisheCollege={(col) => {
+                        setPrefillAisheCollege(col);
+                        setActiveTab('partners');
+                    }}
+                    onViewPartner={(orgId) => {
+                        setOpenPartnerId(orgId);
+                        setActiveTab('partners');
+                    }}
+                />
+            )}
         </div>
     );
 }

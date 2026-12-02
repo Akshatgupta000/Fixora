@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.api.deps import OFFICER_ROLES, get_current_user, get_optional_user, require_officer_or_admin
 from app.database.session import get_db
-from app.models.aishe import AISHEUniversity
+from app.models.aishe import AISHECollege, AISHEUniversity
 from app.models.models import (
     FacultyProfile,
     IndustryCapability,
@@ -41,6 +41,7 @@ router = APIRouter(prefix="/organizations", tags=["Universities & Industry"])
 def _org_query(db: Session):
     return db.query(Organization).options(
         joinedload(Organization.aishe_university),
+        joinedload(Organization.aishe_college),
         joinedload(Organization.departments),
         joinedload(Organization.faculty_profiles),
         joinedload(Organization.laboratories),
@@ -220,6 +221,112 @@ def register_partner_from_aishe(
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=f"AISHE university {aishe_uni.aishe_code} is already registered as a Partner Organization.",
+        ) from exc
+
+    return OrganizationOut.model_validate(_load_org_or_404(db, org.id))
+
+
+@router.post("/from-aishe-college/{aishe_id}", response_model=OrganizationOut, status_code=status.HTTP_201_CREATED)
+def register_partner_from_aishe_college(
+    aishe_id: str,
+    payload: OrganizationFromAISHERequest,
+    db: Session = Depends(get_db),
+    officer: User = Depends(require_officer_or_admin),
+) -> OrganizationOut:
+    """Register an AISHE College as a Fixora Partner Organization (Admin only)."""
+    if aishe_id.isdigit():
+        aishe_col = db.query(AISHECollege).filter(AISHECollege.id == int(aishe_id)).first()
+    else:
+        aishe_col = db.query(AISHECollege).filter(AISHECollege.aishe_code == aishe_id.strip().upper()).first()
+    if not aishe_col:
+        raise HTTPException(status_code=404, detail="AISHE college not found")
+
+    existing = _org_query(db).filter(Organization.aishe_college_id == aishe_col.id).first()
+    if existing:
+        if payload.idempotent:
+            return OrganizationOut.model_validate(existing)
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"AISHE college {aishe_col.aishe_code} is already registered as Partner Organization #{existing.id}.",
+        )
+
+    address_val = payload.address
+    if payload.city and payload.city.strip() and not address_val:
+        address_val = payload.city.strip()
+
+    org = Organization(
+        name=(payload.name or aishe_col.name).strip(),
+        description=payload.description,
+        org_type="university",
+        verified_status=payload.initial_status,
+        website=payload.website or aishe_col.website,
+        contact_email=payload.contact_email,
+        contact_phone=payload.contact_phone,
+        address=address_val,
+        district=(payload.district or aishe_col.district or "General").strip(),
+        state=(payload.state or aishe_col.state or "General").strip(),
+        areas_of_expertise=payload.areas_of_expertise,
+        available_resources=payload.available_resources,
+        capacity_status=payload.capacity_status,
+        max_active_projects=payload.max_active_projects,
+        available_for_matching=payload.available_for_matching,
+        aishe_college_id=aishe_col.id,
+        is_sample_data=False,
+    )
+    try:
+        db.add(org)
+        db.flush()
+
+        for dept in payload.departments:
+            db.add(
+                UniversityDepartment(
+                    organization_id=org.id,
+                    source="organization_profile",
+                    verification_status="PENDING",
+                    **dept.model_dump(),
+                )
+            )
+        for fac in payload.faculty_profiles:
+            db.add(
+                FacultyProfile(
+                    organization_id=org.id,
+                    user_id=officer.id,
+                    source="organization_profile",
+                    verification_status="PENDING",
+                    **fac.model_dump(),
+                )
+            )
+        for lab in payload.laboratories:
+            db.add(
+                Laboratory(
+                    organization_id=org.id,
+                    source="organization_profile",
+                    verification_status="PENDING",
+                    **lab.model_dump(),
+                )
+            )
+        if payload.industry_capability is not None:
+            db.add(IndustryCapability(organization_id=org.id, **payload.industry_capability.model_dump()))
+
+        record_audit_event(
+            db,
+            actor_id=officer.id,
+            actor_role=officer.role,
+            action="ORGANIZATION_REGISTERED_FROM_AISHE_COLLEGE",
+            resource_type="Organization",
+            resource_id=org.id,
+            after_state={
+                "aishe_code": aishe_col.aishe_code,
+                "aishe_college_id": aishe_col.id,
+                "verified_status": org.verified_status,
+            },
+        )
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"AISHE college {aishe_col.aishe_code} is already registered as a Partner Organization.",
         ) from exc
 
     return OrganizationOut.model_validate(_load_org_or_404(db, org.id))

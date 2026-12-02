@@ -3,7 +3,7 @@ from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.schemas.aishe import AISHEUniversityListItem
+from app.schemas.aishe import AISHECollegeListItem, AISHEUniversityListItem
 
 
 # ── Clusters ─────────────────────────────────────────────────────────────────
@@ -232,6 +232,7 @@ class OrganizationPublicOut(BaseModel):
     aishe_university_id: Optional[int] = None
     aishe_college_id: Optional[int] = None
     aishe_university: Optional[AISHEUniversityListItem] = None
+    aishe_college: Optional[AISHECollegeListItem] = None
     departments: list[DepartmentOut] = Field(default_factory=list)
     faculty_profiles: list[FacultyOut] = Field(default_factory=list)
     laboratories: list[LaboratoryOut] = Field(default_factory=list)

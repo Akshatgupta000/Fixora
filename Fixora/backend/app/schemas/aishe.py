@@ -79,6 +79,8 @@ class AISHECollegeListItem(BaseModel):
     college_type: Optional[str] = None
     parent_relationship_status: str
     reported_university_name: Optional[str] = None
+    registered_organization_id: Optional[int] = None
+    registered_verification_status: Optional[str] = None
 
 
 class AISHECollegeOut(BaseModel):

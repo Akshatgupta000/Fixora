@@ -92,6 +92,7 @@ export interface Organization {
     aishe_university_id?: number | null;
     aishe_college_id?: number | null;
     aishe_university?: AISHEUniversity | null;
+    aishe_college?: AISHECollege | null;
     departments: Array<{ id: number; name: string; code: string; head_of_department?: string | null }>;
     faculty_profiles: Array<{
         id: number;
@@ -250,11 +251,17 @@ export interface AISHECollege {
   district: string | null;
   management: string | null;
   college_type: string | null;
+  website?: string | null;
+  establishment_year?: number | null;
+  location?: string | null;
   reported_university_code?: string | null;
   reported_university_name: string | null;
+  reported_university_type?: string | null;
   parent_university_id?: number | null;
   parent_relationship_status: string;
   created_at?: string | null;
+  registered_organization_id?: number | null;
+  registered_verification_status?: string | null;
 }
 
 export interface AISHEStats {
