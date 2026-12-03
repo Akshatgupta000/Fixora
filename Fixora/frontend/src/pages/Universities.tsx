@@ -253,6 +253,8 @@ function orgVerificationBadge(status: string): { label: string; cls: string } {
             return { label: 'Pending Verification', cls: 'bg-amber-100 text-amber-800 border-amber-200' };
         case 'DRAFT':
             return { label: 'Draft', cls: 'bg-gray-100 text-gray-700 border-gray-200' };
+        case 'UNVERIFIED':
+            return { label: 'Unverified', cls: 'bg-slate-100 text-slate-700 border-slate-200' };
         case 'REJECTED':
             return { label: 'Rejected', cls: 'bg-red-100 text-red-800 border-red-200' };
         case 'SUSPENDED':
@@ -314,6 +316,7 @@ function PartnerOrgsTab({
     const [capSearch, setCapSearch] = useState('');
     const [showArchivedCaps, setShowArchivedCaps] = useState(false);
     const [csvText, setCsvText] = useState('kind,name,code,domains_or_expertise,equipment,source_url\n');
+    const [csvLoading, setCsvLoading] = useState<'preview' | 'commit' | null>(null);
     const [csvPreview, setCsvPreview] = useState<{
         valid_count: number;
         duplicate_count: number;
@@ -358,13 +361,15 @@ function PartnerOrgsTab({
         loadOrgs();
     }, [loadOrgs]);
 
-    const openOrgDetail = useCallback(async (orgId: number) => {
+    const openOrgDetail = useCallback(async (orgId: number, preserveTab = false) => {
         try {
             const { data } = await api.get<Organization>(`/api/v1/organizations/${orgId}`);
             setSelectedOrg(data);
-            setModalTab('overview');
-            setCapSearch('');
-            setCsvPreview(null);
+            if (!preserveTab) {
+                setModalTab('overview');
+                setCapSearch('');
+                setCsvPreview(null);
+            }
             setVerifyNotes(data.verification_notes ?? '');
             setEditMode(false);
             setEditForm({
@@ -675,10 +680,11 @@ function PartnerOrgsTab({
             });
             toast.success('Department added');
             setNewDept({ name: '', code: '', source_url: '' });
-            openOrgDetail(selectedOrg.id);
+            openOrgDetail(selectedOrg.id, true);
             loadOrgs();
-        } catch {
-            toast.error('Failed to add department');
+        } catch (err: unknown) {
+            const detail = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
+            toast.error(typeof detail === 'string' ? detail : 'Failed to add department');
         }
     };
 
@@ -694,10 +700,11 @@ function PartnerOrgsTab({
                 verification_notes: `${capType} marked ${status} by Admin`,
             });
             toast.success(`Capability marked ${status}`);
-            openOrgDetail(selectedOrg.id);
+            openOrgDetail(selectedOrg.id, true);
             loadOrgs();
-        } catch {
-            toast.error('Failed to update capability verification');
+        } catch (err: unknown) {
+            const detail = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
+            toast.error(typeof detail === 'string' ? detail : 'Failed to update capability verification');
         }
     };
 
@@ -712,15 +719,17 @@ function PartnerOrgsTab({
                 is_archived: archived,
             });
             toast.success(archived ? 'Capability archived' : 'Capability restored');
-            openOrgDetail(selectedOrg.id);
+            openOrgDetail(selectedOrg.id, true);
             loadOrgs();
-        } catch {
-            toast.error('Failed to update archive state');
+        } catch (err: unknown) {
+            const detail = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
+            toast.error(typeof detail === 'string' ? detail : 'Failed to update archive state');
         }
     };
 
     const handlePreviewCsvImport = async () => {
-        if (!selectedOrg || !csvText.trim()) return;
+        if (!selectedOrg || !csvText.trim() || csvLoading) return;
+        setCsvLoading('preview');
         try {
             const { data } = await api.post(`/api/v1/organizations/${selectedOrg.id}/capabilities/import-preview`, {
                 csv_text: csvText,
@@ -729,21 +738,27 @@ function PartnerOrgsTab({
         } catch (err: unknown) {
             const detail = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
             toast.error(typeof detail === 'string' ? detail : 'CSV preview failed');
+        } finally {
+            setCsvLoading(null);
         }
     };
 
     const handleCommitCsvImport = async () => {
-        if (!selectedOrg || !csvText.trim()) return;
+        if (!selectedOrg || !csvText.trim() || csvLoading) return;
+        setCsvLoading('commit');
         try {
             const { data } = await api.post(`/api/v1/organizations/${selectedOrg.id}/capabilities/import-commit`, {
                 csv_text: csvText,
             });
             toast.success(`Imported ${data.inserted_count} capability record(s) as Pending Verification`);
             setCsvPreview(null);
-            openOrgDetail(selectedOrg.id);
+            openOrgDetail(selectedOrg.id, true);
             loadOrgs();
-        } catch {
-            toast.error('CSV import failed');
+        } catch (err: unknown) {
+            const detail = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
+            toast.error(typeof detail === 'string' ? detail : 'CSV import failed');
+        } finally {
+            setCsvLoading(null);
         }
     };
 
@@ -1967,16 +1982,29 @@ function PartnerOrgsTab({
                                         <textarea
                                             rows={5}
                                             value={csvText}
-                                            onChange={(e) => setCsvText(e.target.value)}
+                                            onChange={(e) => {
+                                                setCsvText(e.target.value);
+                                                setCsvPreview(null);
+                                            }}
                                             className="w-full border rounded p-2 font-mono text-[11px] bg-background"
                                         />
                                         <div className="flex gap-2">
-                                            <button type="button" onClick={handlePreviewCsvImport} className="px-3 py-1.5 border rounded font-medium">
-                                                Preview Import
+                                            <button
+                                                type="button"
+                                                disabled={csvLoading !== null}
+                                                onClick={handlePreviewCsvImport}
+                                                className="px-3 py-1.5 border rounded font-medium disabled:opacity-50"
+                                            >
+                                                {csvLoading === 'preview' ? 'Previewing…' : 'Preview Import'}
                                             </button>
                                             {csvPreview && csvPreview.valid_count > 0 && (
-                                                <button type="button" onClick={handleCommitCsvImport} className="px-3 py-1.5 bg-primary text-primary-foreground rounded font-medium">
-                                                    Commit {csvPreview.valid_count} Valid Record(s)
+                                                <button
+                                                    type="button"
+                                                    disabled={csvLoading !== null}
+                                                    onClick={handleCommitCsvImport}
+                                                    className="px-3 py-1.5 bg-primary text-primary-foreground rounded font-medium disabled:opacity-50"
+                                                >
+                                                    {csvLoading === 'commit' ? 'Importing…' : `Commit ${csvPreview.valid_count} Valid Record(s)`}
                                                 </button>
                                             )}
                                         </div>
@@ -2083,6 +2111,17 @@ function PartnerOrgsTab({
                                     </form>
                                 ) : selectedOrg.industry_capability ? (
                                     <div className="text-xs space-y-1.5 text-muted-foreground">
+                                        <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
+                                            <span className={`px-1.5 py-0.5 rounded text-[10px] border ${orgVerificationBadge(selectedOrg.industry_capability.verification_status || 'PENDING_VERIFICATION').cls}`}>
+                                                {orgVerificationBadge(selectedOrg.industry_capability.verification_status || 'PENDING_VERIFICATION').label}
+                                            </span>
+                                            {isOfficer && selectedOrg.industry_capability.id && (
+                                                <div className="flex items-center gap-1.5">
+                                                    <button type="button" onClick={() => handleVerifyCapability('industry', selectedOrg.industry_capability!.id!, 'VERIFIED')} className="px-2 py-0.5 rounded bg-emerald-600 text-white text-[10px]">Verify</button>
+                                                    <button type="button" onClick={() => handleVerifyCapability('industry', selectedOrg.industry_capability!.id!, 'REJECTED')} className="px-2 py-0.5 rounded border text-red-600 text-[10px]">Reject</button>
+                                                </div>
+                                            )}
+                                        </div>
                                         <div><strong>Domains:</strong> {selectedOrg.industry_capability.domains.join(', ') || 'None'}</div>
                                         <div><strong>Tech Stack:</strong> {selectedOrg.industry_capability.tech_stack.join(', ') || 'None'}</div>
                                         {typeof selectedOrg.industry_capability.details?.services_capabilities === 'string' && (

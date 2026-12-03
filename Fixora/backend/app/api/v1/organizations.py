@@ -5,7 +5,7 @@ from typing import Any, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import desc, or_
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, joinedload
 
 from app.api.deps import OFFICER_ROLES, get_current_user, get_optional_user, require_officer_or_admin
@@ -54,6 +54,18 @@ def _org_query(db: Session):
         joinedload(Organization.laboratories),
         joinedload(Organization.industry_capability),
     )
+
+
+def _validate_department_for_org(db: Session, org_id: int, department_id: Optional[int]) -> None:
+    if department_id is None:
+        return
+    dept = (
+        db.query(UniversityDepartment.id)
+        .filter(UniversityDepartment.id == department_id, UniversityDepartment.organization_id == org_id)
+        .first()
+    )
+    if not dept:
+        raise HTTPException(status_code=422, detail="department_id does not belong to this organization")
 
 
 def _load_org_or_404(db: Session, org_id: int) -> Organization:
@@ -184,7 +196,7 @@ def register_partner_from_aishe(
                     organization_id=org.id,
                     source="organization_profile",
                     verification_status="PENDING",
-                    **dept.model_dump(),
+                    **dept.model_dump(exclude={"source", "verification_status"}),
                 )
             )
         for fac in payload.faculty_profiles:
@@ -194,7 +206,7 @@ def register_partner_from_aishe(
                     user_id=officer.id,
                     source="organization_profile",
                     verification_status="PENDING",
-                    **fac.model_dump(),
+                    **fac.model_dump(exclude={"source"}),
                 )
             )
         for lab in payload.laboratories:
@@ -203,7 +215,7 @@ def register_partner_from_aishe(
                     organization_id=org.id,
                     source="organization_profile",
                     verification_status="PENDING",
-                    **lab.model_dump(),
+                    **lab.model_dump(exclude={"source", "verification_status"}),
                 )
             )
         if payload.industry_capability is not None:
@@ -290,7 +302,7 @@ def register_partner_from_aishe_college(
                     organization_id=org.id,
                     source="organization_profile",
                     verification_status="PENDING",
-                    **dept.model_dump(),
+                    **dept.model_dump(exclude={"source", "verification_status"}),
                 )
             )
         for fac in payload.faculty_profiles:
@@ -300,7 +312,7 @@ def register_partner_from_aishe_college(
                     user_id=officer.id,
                     source="organization_profile",
                     verification_status="PENDING",
-                    **fac.model_dump(),
+                    **fac.model_dump(exclude={"source"}),
                 )
             )
         for lab in payload.laboratories:
@@ -309,7 +321,7 @@ def register_partner_from_aishe_college(
                     organization_id=org.id,
                     source="organization_profile",
                     verification_status="PENDING",
-                    **lab.model_dump(),
+                    **lab.model_dump(exclude={"source", "verification_status"}),
                 )
             )
         if payload.industry_capability is not None:
@@ -400,13 +412,25 @@ def create_organization(
         db.flush()
 
         for dept in payload.departments:
-            db.add(UniversityDepartment(organization_id=org.id, **dept.model_dump()))
+            db.add(
+                UniversityDepartment(
+                    organization_id=org.id,
+                    verification_status="PENDING",
+                    **dept.model_dump(exclude={"verification_status"}),
+                )
+            )
 
         for fac in payload.faculty_profiles:
             db.add(FacultyProfile(organization_id=org.id, user_id=current_user.id, **fac.model_dump()))
 
         for lab in payload.laboratories:
-            db.add(Laboratory(organization_id=org.id, **lab.model_dump()))
+            db.add(
+                Laboratory(
+                    organization_id=org.id,
+                    verification_status="PENDING",
+                    **lab.model_dump(exclude={"verification_status"}),
+                )
+            )
 
         if payload.industry_capability is not None:
             cap_data = payload.industry_capability.model_dump()
@@ -550,7 +574,11 @@ def add_department(
     org = db.query(Organization).filter(Organization.id == org_id).first()
     if not org:
         raise HTTPException(status_code=404, detail="Organization not found")
-    dept = UniversityDepartment(organization_id=org.id, **payload.model_dump())
+    dept = UniversityDepartment(
+        organization_id=org.id,
+        verification_status="PENDING",
+        **payload.model_dump(exclude={"verification_status"}),
+    )
     db.add(dept)
     db.flush()
     record_audit_event(
@@ -591,6 +619,7 @@ def add_faculty(
     org = db.query(Organization).filter(Organization.id == org_id).first()
     if not org:
         raise HTTPException(status_code=404, detail="Organization not found")
+    _validate_department_for_org(db, org_id, payload.department_id)
     fac = FacultyProfile(organization_id=org.id, user_id=current_user.id, **payload.model_dump())
     db.add(fac)
     db.commit()
@@ -622,7 +651,12 @@ def add_laboratory(
     org = db.query(Organization).filter(Organization.id == org_id).first()
     if not org:
         raise HTTPException(status_code=404, detail="Organization not found")
-    lab = Laboratory(organization_id=org.id, **payload.model_dump())
+    _validate_department_for_org(db, org_id, payload.department_id)
+    lab = Laboratory(
+        organization_id=org.id,
+        verification_status="PENDING",
+        **payload.model_dump(exclude={"verification_status"}),
+    )
     db.add(lab)
     db.commit()
     db.refresh(lab)
@@ -724,6 +758,7 @@ def update_faculty(
     fac = db.query(FacultyProfile).filter(FacultyProfile.id == faculty_id, FacultyProfile.organization_id == org_id).first()
     if not fac:
         raise HTTPException(status_code=404, detail="Faculty profile not found")
+    _validate_department_for_org(db, org_id, payload.department_id)
     for k, v in payload.model_dump(exclude_unset=True).items():
         setattr(fac, k, v)
     record_audit_event(
@@ -751,6 +786,7 @@ def update_laboratory(
     lab = db.query(Laboratory).filter(Laboratory.id == lab_id, Laboratory.organization_id == org_id).first()
     if not lab:
         raise HTTPException(status_code=404, detail="Laboratory not found")
+    _validate_department_for_org(db, org_id, payload.department_id)
     for k, v in payload.model_dump(exclude_unset=True).items():
         setattr(lab, k, v)
     record_audit_event(
@@ -815,42 +851,65 @@ def verify_capability_record(
 
 
 def _parse_capability_csv(db: Session, org_id: int, csv_text: str) -> dict[str, Any]:
-    reader = csv.DictReader(io.StringIO(csv_text.strip()))
-    required_cols = {"kind", "name"}
-    if not reader.fieldnames or not required_cols.issubset({c.strip().lower() for c in reader.fieldnames}):
+    cleaned = csv_text.strip()
+    if not cleaned:
         raise HTTPException(
             status_code=422,
-            detail="CSV must include header columns: kind,name (optional: code,domains_or_expertise,equipment,source_url,designation)",
+            detail="CSV content is empty.",
         )
+    if "\x00" in cleaned:
+        raise HTTPException(
+            status_code=422,
+            detail="Malformed CSV: NUL bytes are not allowed.",
+        )
+    try:
+        reader = csv.DictReader(io.StringIO(cleaned))
+        fieldnames = reader.fieldnames
+        if not fieldnames or not {"kind", "name"}.issubset({c.strip().lower() for c in fieldnames if c is not None}):
+            raise HTTPException(
+                status_code=422,
+                detail="CSV must include header columns: kind,name (optional: code,domains_or_expertise,equipment,source_url,designation)",
+            )
+        rows = list(reader)
+    except csv.Error as exc:
+        raise HTTPException(status_code=422, detail=f"Malformed CSV: {exc}") from exc
 
     existing_depts = {d.name.strip().lower() for d in db.query(UniversityDepartment).filter(UniversityDepartment.organization_id == org_id).all()}
     existing_fac = {f.name.strip().lower() for f in db.query(FacultyProfile).filter(FacultyProfile.organization_id == org_id).all()}
     existing_labs = {l.name.strip().lower() for l in db.query(Laboratory).filter(Laboratory.organization_id == org_id).all()}
+    existing_by_kind = {
+        "department": existing_depts,
+        "faculty": existing_fac,
+        "laboratory": existing_labs,
+    }
 
     valid_rows: list[dict[str, Any]] = []
     duplicate_rows: list[dict[str, Any]] = []
     error_rows: list[dict[str, Any]] = []
 
-    for idx, raw in enumerate(reader, start=2):
+    for idx, raw in enumerate(rows, start=2):
         row = {str(k).strip().lower(): (v or "").strip() for k, v in raw.items() if k is not None}
         kind = row.get("kind", "").lower()
         name = row.get("name", "")
+        source_url = row.get("source_url") or None
         if kind not in ("department", "faculty", "laboratory"):
             error_rows.append({"row": idx, "name": name, "error": f"Invalid kind '{kind}' (expected department, faculty, or laboratory)"})
             continue
         if len(name) < 2:
             error_rows.append({"row": idx, "name": name, "error": "Name must be at least 2 characters"})
             continue
+        if len(name) > 255:
+            error_rows.append({"row": idx, "name": name[:40], "error": "Name must be at most 255 characters"})
+            continue
+        if source_url and len(source_url) > 500:
+            error_rows.append({"row": idx, "name": name, "error": "source_url must be at most 500 characters"})
+            continue
 
         name_l = name.lower()
-        is_dup = (
-            (kind == "department" and name_l in existing_depts)
-            or (kind == "faculty" and name_l in existing_fac)
-            or (kind == "laboratory" and name_l in existing_labs)
-        )
-        if is_dup:
+        if name_l in existing_by_kind[kind]:
             duplicate_rows.append({"row": idx, "kind": kind, "name": name, "reason": "Already exists for this organization"})
             continue
+        existing_by_kind[kind].add(name_l)
 
         item = {
             "row": idx,
@@ -859,8 +918,8 @@ def _parse_capability_csv(db: Session, org_id: int, csv_text: str) -> dict[str, 
             "code": (row.get("code") or name[:6].upper().replace(" ", "")),
             "tags": [t.strip() for t in row.get("domains_or_expertise", "").split(";") if t.strip()],
             "equipment": [e.strip() for e in row.get("equipment", "").split(";") if e.strip()],
-            "designation": row.get("designation") or "Professor",
-            "source_url": row.get("source_url") or None,
+            "designation": (row.get("designation") or "Professor")[:255],
+            "source_url": source_url,
         }
         valid_rows.append(item)
 
@@ -967,7 +1026,11 @@ def commit_capability_csv_import(
         resource_id=org_id,
         after_state={"inserted": inserted, "skipped": len(parsed["duplicate_rows"]), "errors": len(parsed["error_rows"])},
     )
-    db.commit()
+    try:
+        db.commit()
+    except SQLAlchemyError as exc:
+        db.rollback()
+        raise HTTPException(status_code=500, detail="CSV import failed and was rolled back.") from exc
     return {
         "organization_id": org_id,
         "batch_id": batch.id,
