@@ -1,15 +1,14 @@
-r"""Secure local development Admin bootstrap CLI.
+r"""Secure Admin provisioning CLI.
 
 Usage (run from backend/ directory):
-    ..\.venv\Scripts\python.exe -m app.scripts.create_admin
+    ../.venv/bin/python -m app.scripts.create_admin
 
 Safety:
-  - Loads configuration through get_settings().
-  - Verifies the database target BEFORE connecting:
-      driver=postgresql+psycopg, host=localhost|127.0.0.1, port=5432, db=fixora, user=fixora.
-  - Never connects to Supabase.
-  - Never prints passwords, credentials, or DATABASE_URL.
-  - Never promotes or modifies an existing Citizen account.
+  - Loads configuration through get_settings().DATABASE_URL (supports Supabase PostgreSQL).
+  - Displays ONLY the database hostname and database name (never credentials or the full URL).
+  - Requires explicit operator confirmation before connecting to the database.
+  - Uses getpass for password input and never stores or prints plaintext passwords.
+  - Rejects duplicate email addresses and never promotes or modifies existing accounts.
 """
 
 from __future__ import annotations
@@ -33,27 +32,27 @@ from app.models.enums import UserRole
 from app.models.models import User
 
 
-def verify_local_database_url(raw_url: str) -> str:
-    """Validate that the configured database URL points exclusively to local PostgreSQL."""
-    parsed = urlparse(raw_url)
+def validate_database_url(raw_url: str) -> tuple[str, str, str]:
+    """Validate DATABASE_URL and return (url, host, dbname) without exposing credentials."""
+    url = (raw_url or "").strip()
+    if not url:
+        raise RuntimeError("DATABASE_URL is not configured.")
+
+    parsed = urlparse(url)
     driver = parsed.scheme or ""
     host = parsed.hostname or ""
-    port = parsed.port or 5432
     dbname = (parsed.path or "").lstrip("/")
-    username = parsed.username or ""
 
-    if driver != "postgresql+psycopg":
-        raise RuntimeError(f"Unsafe database driver '{driver}'. Expected 'postgresql+psycopg'.")
-    if host not in ("localhost", "127.0.0.1"):
-        raise RuntimeError(f"Unsafe database host '{host}'. Refusing to connect to non-local host.")
-    if port != 5432:
-        raise RuntimeError(f"Unexpected database port '{port}'. Expected 5432.")
-    if dbname != "fixora":
-        raise RuntimeError(f"Unexpected database name '{dbname}'. Expected 'fixora'.")
-    if username != "fixora":
-        raise RuntimeError(f"Unexpected database user '{username}'. Expected 'fixora'.")
+    if driver not in ("postgresql+psycopg", "postgresql", "postgres"):
+        raise RuntimeError(
+            f"Unsupported database driver '{driver}'. Expected a PostgreSQL connection URI."
+        )
+    if not host:
+        raise RuntimeError("DATABASE_URL is missing a database hostname.")
+    if not dbname:
+        raise RuntimeError("DATABASE_URL is missing a database name.")
 
-    return raw_url
+    return url, host, dbname
 
 
 def create_admin_user(session: Session, *, name: str, email: str, password: str) -> User:
@@ -92,14 +91,18 @@ def create_admin_user(session: Session, *, name: str, email: str, password: str)
 def main() -> int:
     settings = get_settings()
     try:
-        safe_url = verify_local_database_url(settings.DATABASE_URL)
+        db_url, host, dbname = validate_database_url(settings.DATABASE_URL)
     except RuntimeError as exc:
         print(f"ABORT: {exc}", file=sys.stderr)
         return 1
 
-    print("Local PostgreSQL target verified (localhost:5432, db=fixora, user=fixora).")
-    print("Create a new Fixora Admin account:")
+    print(f"Target database: host={host}, database={dbname}")
+    confirmation = input("Type 'yes' to confirm connecting to this database: ").strip().lower()
+    if confirmation != "yes":
+        print("ABORT: Database connection was not confirmed.", file=sys.stderr)
+        return 1
 
+    print("Create a new Fixora Admin account:")
     name = input("Admin Name: ").strip()
     email = input("Admin Email: ").strip().lower()
     password = getpass.getpass("Admin Password (min 8 chars): ")
@@ -109,7 +112,7 @@ def main() -> int:
         print("ERROR: Passwords do not match.", file=sys.stderr)
         return 1
 
-    engine = create_engine(safe_url, pool_pre_ping=True)
+    engine = create_engine(db_url, pool_pre_ping=True)
     with Session(engine) as session:
         try:
             admin = create_admin_user(session, name=name, email=email, password=password)

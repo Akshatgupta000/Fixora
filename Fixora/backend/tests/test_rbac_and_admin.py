@@ -4,7 +4,7 @@ import pytest
 
 from app.core.security import verify_password
 from app.models.models import AuditEvent, User
-from app.scripts.create_admin import create_admin_user, verify_local_database_url
+from app.scripts.create_admin import create_admin_user, validate_database_url
 
 
 # ── Authentication & Registration ────────────────────────────────────────────
@@ -87,21 +87,29 @@ def test_admin_endpoints_enforce_401_and_403(client, citizen_headers, admin_head
 
 
 def test_create_admin_cli_database_guard_and_user_creation(db_session, citizen_user):
-    # Accepts valid local PostgreSQL URL
-    assert (
-        verify_local_database_url("postgresql+psycopg://fixora:secret@localhost:5432/fixora")
-        == "postgresql+psycopg://fixora:secret@localhost:5432/fixora"
+    # Accepts local PostgreSQL and Supabase-hosted PostgreSQL URLs, returning only host & dbname
+    local_url, local_host, local_db = validate_database_url(
+        "postgresql+psycopg://fixora:secret@localhost:5432/fixora"
     )
+    assert local_host == "localhost"
+    assert local_db == "fixora"
 
-    # Rejects Supabase / remote hosts / wrong driver / wrong db
+    supa_url, supa_host, supa_db = validate_database_url(
+        "postgresql+psycopg://postgres.abc:supersecret@aws-1-ap-southeast-1.pooler.supabase.com:5432/postgres?sslmode=require"
+    )
+    assert supa_host == "aws-1-ap-southeast-1.pooler.supabase.com"
+    assert supa_db == "postgres"
+    assert "supersecret" not in supa_host and "supersecret" not in supa_db
+
+    # Rejects empty, non-PostgreSQL, or incomplete URLs
     for bad_url in [
-        "postgresql+psycopg://fixora:secret@db.abc.supabase.co:5432/postgres",
-        "postgresql://fixora:secret@localhost:5432/fixora",
-        "postgresql+psycopg://other:secret@localhost:5432/fixora",
-        "postgresql+psycopg://fixora:secret@localhost:5432/otherdb",
+        "",
+        "sqlite:///./fixora.db",
+        "postgresql+psycopg://user:secret@/postgres",
+        "postgresql+psycopg://user:secret@db.abc.supabase.com/",
     ]:
         with pytest.raises(RuntimeError):
-            verify_local_database_url(bad_url)
+            validate_database_url(bad_url)
 
     # Duplicate email on existing citizen -> raises ValueError and does NOT promote citizen
     with pytest.raises(ValueError, match="already exists"):
@@ -154,14 +162,23 @@ def test_admin_user_management_crud_self_lockout_and_audit_logs(
     )
     assert bad_role.status_code == 422
 
-    # Valid role change + audit log
-    role_ok = client.patch(
+    # Ordinary admin cannot promote a citizen to admin (owner-provisioned only)
+    role_escalate = client.patch(
         f"/api/v1/auth/users/{citizen_user.id}/role",
         headers=admin_headers,
-        json={"role": "admin", "reason": "Promote for testing"},
+        json={"role": "admin", "reason": "Attempted promotion"},
     )
-    assert role_ok.status_code == 200
-    assert role_ok.json()["role"] == "admin"
+    assert role_escalate.status_code == 403
+    db_session.refresh(citizen_user)
+    assert citizen_user.role == "citizen"
+
+    # Citizen cannot call role update endpoint
+    citizen_self_escalate = client.patch(
+        f"/api/v1/auth/users/{citizen_user.id}/role",
+        headers=citizen_headers,
+        json={"role": "admin"},
+    )
+    assert citizen_self_escalate.status_code == 403
 
     # Self-demotion prevented
     self_demote = client.patch(
@@ -191,4 +208,26 @@ def test_admin_user_management_crud_self_lockout_and_audit_logs(
     logs = client.get("/api/v1/auth/audit-logs?resource_type=User", headers=admin_headers)
     assert logs.status_code == 200
     actions = {e["action"] for e in logs.json()}
-    assert {"USER_ROLE_UPDATED", "USER_STATUS_UPDATED"}.issubset(actions)
+    assert "USER_STATUS_UPDATED" in actions
+
+
+def test_httponly_cookie_session_restoration_and_logout(client, citizen_user):
+    login_res = client.post(
+        "/api/v1/auth/login",
+        json={"email": citizen_user.email, "password": "password123"},
+    )
+    assert login_res.status_code == 200
+    set_cookie = login_res.headers.get("set-cookie", "")
+    assert "fixora_access_token=" in set_cookie
+    assert "httponly" in set_cookie.lower()
+
+    me_res = client.get("/api/v1/auth/me")
+    assert me_res.status_code == 200
+    assert me_res.json()["email"] == citizen_user.email
+    assert me_res.json()["role"] == "citizen"
+
+    logout_res = client.post("/api/v1/auth/logout")
+    assert logout_res.status_code == 200
+
+    after_logout = client.get("/api/v1/auth/me")
+    assert after_logout.status_code == 401

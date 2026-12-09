@@ -75,7 +75,7 @@ fixora/
 │
 ├── docker-compose.yml
 ├── run_all.ps1                # Supported Windows PowerShell launcher (validates local PostgreSQL, checks ports 8000 & 5174, runs migrations)
-├── run_all.sh                 # Legacy Linux/macOS script (unverified; lacks local PostgreSQL safety checks)
+├── run_all.sh                 # Linux/macOS local development launcher
 └── README.md
 ```
 
@@ -89,7 +89,30 @@ fixora/
 - Node.js 20+
 - PostgreSQL 16+ running locally on `localhost:5432` (local development uses PostgreSQL, not SQLite)
 
-### Run the project (single command)
+### Run the project
+
+#### Linux (Backend + Frontend)
+
+Start the FastAPI backend from the project root:
+
+```bash
+source .venv/bin/activate
+cd backend
+uvicorn app.main:app --reload --port 8000
+```
+
+In a second terminal, start the Vite React frontend from the project root:
+
+```bash
+cd frontend
+npm run dev
+```
+
+| Service | URL |
+|---|---|
+| Frontend | http://localhost:5174 |
+| Backend API | http://localhost:8000 |
+| API Docs | http://localhost:8000/api/docs |
 
 #### Windows (PowerShell — Supported)
 
