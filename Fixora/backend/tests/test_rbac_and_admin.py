@@ -192,3 +192,33 @@ def test_admin_user_management_crud_self_lockout_and_audit_logs(
     assert logs.status_code == 200
     actions = {e["action"] for e in logs.json()}
     assert {"USER_ROLE_UPDATED", "USER_STATUS_UPDATED"}.issubset(actions)
+
+
+def test_production_security_startup_guard():
+    import pytest
+    from pydantic import ValidationError
+    from app.core.config import Settings
+
+    # 1. Valid local/test configuration
+    local_cfg = Settings(_env_file=None, APP_ENV="local", AUTH_DISABLED=True)
+    assert local_cfg.APP_ENV == "local"
+    test_cfg = Settings(_env_file=None, APP_ENV="test")
+    assert test_cfg.APP_ENV == "test"
+
+    # 2. Valid production configuration
+    strong_secret = "a-very-strong-random-production-secret-key-at-least-32-chars"
+    prod_cfg = Settings(_env_file=None, APP_ENV="production", AUTH_DISABLED=False, SECRET_KEY=strong_secret)
+    assert prod_cfg.APP_ENV == "production"
+
+    # 3. Insecure production: AUTH_DISABLED=True
+    with pytest.raises(ValidationError, match="AUTH_DISABLED"):
+        Settings(_env_file=None, APP_ENV="production", AUTH_DISABLED=True, SECRET_KEY=strong_secret)
+
+    # 4. Insecure production: default or short SECRET_KEY (secret value not leaked)
+    with pytest.raises(ValidationError, match="SECRET_KEY"):
+        Settings(_env_file=None, APP_ENV="production", AUTH_DISABLED=False)
+
+    short_secret = "short-secret-123"
+    with pytest.raises(ValidationError) as exc_info:
+        Settings(_env_file=None, APP_ENV="production", AUTH_DISABLED=False, SECRET_KEY=short_secret)
+    assert short_secret not in str(exc_info.value)
