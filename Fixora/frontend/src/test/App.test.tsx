@@ -142,4 +142,39 @@ describe('Fixora Frontend Smoke & Component Tests', () => {
         fireEvent.click(screen.getByRole('button', { name: /Report a Problem/i }));
         expect(screen.getByText(/Problem Details/i)).toBeInTheDocument();
     });
+
+    it('supports Citizen/Admin role selection, login submission, and role mismatch denial', async () => {
+        const postSpy = vi.spyOn(api, 'post').mockRejectedValueOnce({
+            response: { data: { detail: 'This account is not authorized for Admin Login.' } },
+        });
+
+        render(
+            <MemoryRouter>
+                <LoginPage />
+            </MemoryRouter>
+        );
+
+        const citizenCard = screen.getByRole('radio', { name: /Citizen Login/i });
+        const adminCard = screen.getByRole('radio', { name: /Admin Login/i });
+        expect(citizenCard).toHaveAttribute('aria-checked', 'true');
+        expect(adminCard).toHaveAttribute('aria-checked', 'false');
+
+        fireEvent.click(adminCard);
+        expect(adminCard).toHaveAttribute('aria-checked', 'true');
+        expect(screen.getByRole('heading', { name: /Sign in as Admin/i })).toBeInTheDocument();
+
+        fireEvent.change(screen.getByLabelText(/Email address/i), { target: { value: 'c@example.com' } });
+        fireEvent.change(screen.getByLabelText(/^Password$/i), { target: { value: 'password123' } });
+        fireEvent.click(screen.getByRole('button', { name: /Sign in as Admin/i }));
+
+        await waitFor(() => {
+            expect(screen.getByRole('alert')).toHaveTextContent(/not authorized for Admin Login/i);
+        });
+        expect(postSpy).toHaveBeenCalledWith('/api/v1/auth/login', {
+            email: 'c@example.com',
+            password: 'password123',
+            expected_role: 'admin',
+        });
+        expect(useAuthStore.getState().user).toBeNull();
+    });
 });

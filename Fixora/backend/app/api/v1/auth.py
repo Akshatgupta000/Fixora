@@ -122,6 +122,11 @@ def login(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="This account is inactive.",
         )
+    if payload.expected_role and user.role != payload.expected_role:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"This account is not authorized for {payload.expected_role.title()} Login.",
+        )
     token = create_access_token(user.id, {"role": user.role, "email": user.email})
     _set_auth_cookie(response, token)
     return TokenResponse(access_token=token, user=UserOut.model_validate(user))

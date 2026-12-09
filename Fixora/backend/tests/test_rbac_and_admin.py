@@ -222,3 +222,37 @@ def test_production_security_startup_guard():
     with pytest.raises(ValidationError) as exc_info:
         Settings(_env_file=None, APP_ENV="production", AUTH_DISABLED=False, SECRET_KEY=short_secret)
     assert short_secret not in str(exc_info.value)
+
+
+def test_role_based_login_enforcement(client, citizen_user, admin_user):
+    # 1. Citizen with expected_role=citizen -> 200
+    r_cit_ok = client.post(
+        "/api/v1/auth/login",
+        json={"email": citizen_user.email, "password": "password123", "expected_role": "citizen"},
+    )
+    assert r_cit_ok.status_code == 200
+    assert r_cit_ok.json()["user"]["role"] == "citizen"
+
+    # 2. Admin with expected_role=admin -> 200
+    r_adm_ok = client.post(
+        "/api/v1/auth/login",
+        json={"email": admin_user.email, "password": "password123", "expected_role": "admin"},
+    )
+    assert r_adm_ok.status_code == 200
+    assert r_adm_ok.json()["user"]["role"] == "admin"
+
+    # 3. Citizen trying Admin Login -> 403, no auth cookie set
+    r_cit_adm = client.post(
+        "/api/v1/auth/login",
+        json={"email": citizen_user.email, "password": "password123", "expected_role": "admin"},
+    )
+    assert r_cit_adm.status_code == 403
+    assert "fixora_token" not in r_cit_adm.cookies
+
+    # 4. Admin trying Citizen Login -> 403, no auth cookie set
+    r_adm_cit = client.post(
+        "/api/v1/auth/login",
+        json={"email": admin_user.email, "password": "password123", "expected_role": "citizen"},
+    )
+    assert r_adm_cit.status_code == 403
+    assert "fixora_token" not in r_adm_cit.cookies
