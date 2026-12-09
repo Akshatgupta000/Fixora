@@ -82,8 +82,9 @@ export default function ProjectsPage() {
             setIrlReason('');
             loadDetail(detail.project.id);
             loadProjects();
-        } catch (err: any) {
-            toast.error(err.response?.data?.detail ?? 'IRL advancement blocked');
+        } catch (err: unknown) {
+            const detail = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
+            toast.error(typeof detail === 'string' ? detail : 'IRL advancement blocked');
         }
     };
 

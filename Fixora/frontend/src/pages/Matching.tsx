@@ -126,7 +126,7 @@ export default function MatchingPage() {
         loadChallenges();
         loadClusters();
         loadCollaborations();
-    }, []);
+    }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
     useEffect(() => {
         if (selectedChallengeId) {
@@ -148,8 +148,9 @@ export default function MatchingPage() {
             setAisheOutreach(data.aishe_outreach || []);
             setEligibilityDiagnostics(data.eligibility_diagnostics || null);
             toast.success(`Smart Matching completed: ${data.total_matches} partners ranked (${data.strong_matches} strong matches)`);
-        } catch (err: any) {
-            toast.error(err.response?.data?.detail ?? 'Smart matching failed');
+        } catch (err: unknown) {
+            const detail = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
+            toast.error(typeof detail === 'string' ? detail : 'Smart matching failed');
         } finally {
             setRunning(false);
         }
@@ -165,8 +166,9 @@ export default function MatchingPage() {
             setClusterToConvert(0);
             await loadChallenges();
             setSelectedChallengeId(data.id);
-        } catch (err: any) {
-            toast.error(err.response?.data?.detail ?? 'Failed to create challenge from cluster');
+        } catch (err: unknown) {
+            const detail = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
+            toast.error(typeof detail === 'string' ? detail : 'Failed to create challenge from cluster');
         }
     };
 
@@ -199,8 +201,9 @@ export default function MatchingPage() {
             setCollabCommitment('');
             loadCollaborations();
             setTab('collaborations');
-        } catch (err: any) {
-            toast.error(err.response?.data?.detail ?? 'Failed to initiate collaboration');
+        } catch (err: unknown) {
+            const detail = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
+            toast.error(typeof detail === 'string' ? detail : 'Failed to initiate collaboration');
         }
     };
 
@@ -213,8 +216,9 @@ export default function MatchingPage() {
             });
             toast.success(`Collaboration updated to ${nextStatus}${createProject ? ' & Project workspace created' : ''}`);
             loadCollaborations();
-        } catch (err: any) {
-            toast.error(err.response?.data?.detail ?? 'Failed to update collaboration status');
+        } catch (err: unknown) {
+            const detail = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
+            toast.error(typeof detail === 'string' ? detail : 'Failed to update collaboration status');
         }
     };
 

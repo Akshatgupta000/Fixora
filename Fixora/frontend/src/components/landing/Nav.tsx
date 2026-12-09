@@ -11,7 +11,7 @@ const links = [
     { id: 'about', label: 'About' },
 ] as const;
 
-export function scrollToId(id: string) {
+function scrollToId(id: string) {
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 

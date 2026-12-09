@@ -26,8 +26,8 @@ export default function LoginPage() {
             setUser(data.user);
             toast.success('Welcome back!');
             navigate('/dashboard', { replace: true });
-        } catch (err: any) {
-            const msg = err.response?.data?.detail ?? 'The provided credentials are incorrect.';
+        } catch (err: unknown) {
+            const msg = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail ?? 'The provided credentials are incorrect.';
             const text = typeof msg === 'string' ? msg : 'Login failed. Please check your credentials.';
             setError(text);
             toast.error(text);

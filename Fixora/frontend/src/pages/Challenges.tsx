@@ -66,8 +66,9 @@ export default function ChallengesPage() {
             setShowCreate(false);
             loadChallenges();
             loadDetail(data.id);
-        } catch (err: any) {
-            toast.error(err.response?.data?.detail ?? 'Failed to create challenge');
+        } catch (err: unknown) {
+            const detail = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
+            toast.error(typeof detail === 'string' ? detail : 'Failed to create challenge');
         }
     };
 
@@ -113,8 +114,9 @@ export default function ChallengesPage() {
                 implementation_plan: '',
             });
             loadDetail(selectedId);
-        } catch (err: any) {
-            toast.error(err.response?.data?.detail ?? 'Failed to submit proposal');
+        } catch (err: unknown) {
+            const detail = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
+            toast.error(typeof detail === 'string' ? detail : 'Failed to submit proposal');
         }
     };
 

@@ -71,15 +71,16 @@ export default function FeedbackShowPage() {
             .catch(() => setSimilar([]));
     };
 
-    useEffect(() => { fetchFeedback(); }, [id]);
+    useEffect(() => { fetchFeedback(); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const handleVote = async (vote: 'upvote' | 'downvote') => {
         if (!user) { toast.error('Please sign in to vote.'); return; }
         try {
             await api.post('/api/v1/feedback/vote', { feedback_id: Number(id), vote });
             fetchFeedback();
-        } catch (err: any) {
-            toast.error(err.response?.data?.detail ?? 'Vote failed.');
+        } catch (err: unknown) {
+            const detail = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
+            toast.error(typeof detail === 'string' ? detail : 'Vote failed.');
         }
     };
 
@@ -96,8 +97,9 @@ export default function FeedbackShowPage() {
             setReplyTo(null);
             fetchFeedback();
             toast.success('Comment posted!');
-        } catch (err: any) {
-            toast.error(err.response?.data?.detail ?? 'Failed to post comment.');
+        } catch (err: unknown) {
+            const detail = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
+            toast.error(typeof detail === 'string' ? detail : 'Failed to post comment.');
         } finally {
             setSubmittingComment(false);
         }
@@ -109,8 +111,9 @@ export default function FeedbackShowPage() {
             await api.delete(`/api/v1/feedback/${id}`);
             toast.success('Feedback deleted.');
             navigate('/feedback');
-        } catch (err: any) {
-            toast.error(err.response?.data?.detail ?? 'Failed to delete feedback.');
+        } catch (err: unknown) {
+            const detail = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
+            toast.error(typeof detail === 'string' ? detail : 'Failed to delete feedback.');
         }
     };
 
@@ -308,8 +311,9 @@ export default function FeedbackShowPage() {
                                             toast.success('Priority overridden and logged');
                                             setOverrideReason('');
                                             fetchFeedback();
-                                        } catch (err: any) {
-                                            toast.error(err.response?.data?.detail ?? 'Failed to override priority.');
+                                        } catch (err: unknown) {
+                                            const detail = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
+                                            toast.error(typeof detail === 'string' ? detail : 'Failed to override priority.');
                                         }
                                     }}
                                     className="bg-primary text-primary-foreground px-3 py-1 rounded text-xs font-medium"
@@ -350,8 +354,9 @@ export default function FeedbackShowPage() {
                                             toast.success('Status updated');
                                             setStatusComment('');
                                             fetchFeedback();
-                                        } catch (err: any) {
-                                            toast.error(err.response?.data?.detail ?? 'Failed to update status.');
+                                        } catch (err: unknown) {
+                                            const detail = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
+                                            toast.error(typeof detail === 'string' ? detail : 'Failed to update status.');
                                         }
                                     }}
                                     className="bg-emerald-600 text-white px-3 py-1 rounded text-xs font-medium"

@@ -24,8 +24,9 @@ export default function PasswordPage() {
             });
             toast.success('Password changed successfully!');
             setForm({ current_password: '', password: '', password_confirmation: '' });
-        } catch (err: any) {
-            toast.error(err.response?.data?.detail ?? 'Failed to change password.');
+        } catch (err: unknown) {
+            const detail = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
+            toast.error(typeof detail === 'string' ? detail : 'Failed to change password.');
         } finally {
             setSaving(false);
         }

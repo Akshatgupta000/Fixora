@@ -26,7 +26,7 @@ export default function NotificationsPage() {
 
     useEffect(() => {
         loadData();
-    }, [isOfficer]);
+    }, [isOfficer]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const markRead = async (id: number) => {
         try {

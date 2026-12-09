@@ -107,7 +107,11 @@ def update_project_workspace(
 
 
 @router.get("/{project_id}")
-def get_project_detail(project_id: int, db: Session = Depends(get_db)) -> dict[str, object]:
+def get_project_detail(
+    project_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> dict[str, object]:
     project = (
         db.query(Project)
         .options(

@@ -519,18 +519,45 @@ def update_organization_verification(
     return OrganizationOut.model_validate(_load_org_or_404(db, org.id))
 
 
+def _dump_capability(schema_cls: Any, rec: Any, is_officer: bool) -> dict[str, Any]:
+    data = schema_cls.model_validate(rec).model_dump()
+    if not is_officer:
+        for field in ("verification_notes", "verified_by_id", "verified_at"):
+            data.pop(field, None)
+    return data
+
+
 @router.get("/{org_id}/capabilities")
-def get_organization_capabilities(org_id: int, db: Session = Depends(get_db)) -> dict[str, object]:
+def get_organization_capabilities(
+    org_id: int,
+    include_archived: bool = Query(False),
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_optional_user),
+) -> dict[str, object]:
     org = _load_org_or_404(db, org_id)
+    is_officer = current_user is not None and current_user.role in OFFICER_ROLES
+    show_archived = bool(include_archived and is_officer)
     return {
         "organization_id": org.id,
         "areas_of_expertise": org.areas_of_expertise or [],
         "available_resources": org.available_resources or [],
-        "departments": [DepartmentOut.model_validate(d) for d in org.departments],
-        "faculty_profiles": [FacultyOut.model_validate(f) for f in org.faculty_profiles],
-        "laboratories": [LaboratoryOut.model_validate(l) for l in org.laboratories],
+        "departments": [
+            _dump_capability(DepartmentOut, d, is_officer)
+            for d in org.departments
+            if show_archived or not d.is_archived
+        ],
+        "faculty_profiles": [
+            _dump_capability(FacultyOut, f, is_officer)
+            for f in org.faculty_profiles
+            if show_archived or not f.is_archived
+        ],
+        "laboratories": [
+            _dump_capability(LaboratoryOut, l, is_officer)
+            for l in org.laboratories
+            if show_archived or not l.is_archived
+        ],
         "industry_capability": (
-            IndustryCapabilityOut.model_validate(org.industry_capability)
+            _dump_capability(IndustryCapabilityOut, org.industry_capability, is_officer)
             if org.industry_capability
             else None
         ),

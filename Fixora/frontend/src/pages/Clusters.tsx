@@ -31,8 +31,9 @@ export default function ClustersPage() {
             const { data } = await api.post('/api/v1/clusters/auto-cluster');
             toast.success(`Auto-clustering finished: ${data.length} new cluster(s) created.`);
             loadClusters();
-        } catch (err: any) {
-            toast.error(err.response?.data?.detail ?? 'Auto-clustering failed');
+        } catch (err: unknown) {
+            const detail = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
+            toast.error(typeof detail === 'string' ? detail : 'Auto-clustering failed');
         } finally {
             setRunning(false);
         }

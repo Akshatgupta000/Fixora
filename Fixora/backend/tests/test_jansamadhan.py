@@ -306,3 +306,31 @@ def test_innovation_ecosystem_matching_irl_and_impact(client, citizen_headers, a
         == 200
     )
 
+
+def test_project_detail_requires_authentication(client, db_session, admin_headers, citizen_headers, admin_user):
+    from app.models.models import InnovationChallenge, Project, Team
+
+    ch = InnovationChallenge(
+        reference_number="CHG-AUTH01",
+        title="Auth Test Challenge",
+        description="Test",
+        domain="Water",
+        district="General",
+        priority="medium",
+        created_by_id=admin_user.id,
+        status="open",
+    )
+    db_session.add(ch)
+    db_session.flush()
+    team = Team(name="Auth Test Team", challenge_id=ch.id, created_by_id=admin_user.id)
+    db_session.add(team)
+    db_session.flush()
+    proj = Project(challenge_id=ch.id, team_id=team.id, title="Auth Guarded Project", status="active", current_irl="IRL_1")
+    db_session.add(proj)
+    db_session.commit()
+    db_session.refresh(proj)
+
+    assert client.get(f"/api/v1/projects/{proj.id}").status_code == 401
+    assert client.get(f"/api/v1/projects/{proj.id}", headers=citizen_headers).status_code == 200
+    assert client.get(f"/api/v1/projects/{proj.id}", headers=admin_headers).status_code == 200
+

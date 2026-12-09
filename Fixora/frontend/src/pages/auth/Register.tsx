@@ -47,8 +47,8 @@ export default function RegisterPage() {
             setUser(data.user);
             toast.success('Account created! Welcome to Fixora.');
             navigate('/dashboard', { replace: true });
-        } catch (err: any) {
-            const detail = err.response?.data?.detail;
+        } catch (err: unknown) {
+            const detail = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
             let text = 'Registration failed. Please try again.';
             if (typeof detail === 'string') {
                 text = detail;

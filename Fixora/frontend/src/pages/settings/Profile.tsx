@@ -21,8 +21,9 @@ export default function ProfilePage() {
             const { data } = await api.patch('/api/v1/auth/profile', { name, email });
             setUser(data);
             toast.success('Profile updated!');
-        } catch (err: any) {
-            toast.error(err.response?.data?.detail ?? 'Failed to update profile.');
+        } catch (err: unknown) {
+            const detail = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
+            toast.error(typeof detail === 'string' ? detail : 'Failed to update profile.');
         } finally {
             setSaving(false);
         }

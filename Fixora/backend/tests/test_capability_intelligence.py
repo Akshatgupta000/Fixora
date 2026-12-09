@@ -219,8 +219,18 @@ def test_capability_crud_create_update_archive_and_retrieve(client, admin_header
     assert client.patch(f"/api/v1/organizations/{org_id}/faculty/{fac_id}", headers=admin_headers, json={"is_archived": True}).json()["is_archived"] is True
     assert client.patch(f"/api/v1/organizations/{org_id}/laboratories/{lab_id}", headers=admin_headers, json={"is_archived": True}).json()["is_archived"] is True
 
-    # Retrieve archived records via capabilities endpoint
-    caps = client.get(f"/api/v1/organizations/{org_id}/capabilities").json()
+    # Default listing excludes archived records
+    caps_default = client.get(f"/api/v1/organizations/{org_id}/capabilities", headers=admin_headers).json()
+    assert len(caps_default["departments"]) == 0
+    assert len(caps_default["faculty_profiles"]) == 0
+    assert len(caps_default["laboratories"]) == 0
+
+    # Admin can retrieve archived records with include_archived=true
+    caps = client.get(
+        f"/api/v1/organizations/{org_id}/capabilities",
+        headers=admin_headers,
+        params={"include_archived": True},
+    ).json()
     assert len(caps["departments"]) == 1 and caps["departments"][0]["is_archived"] is True
     assert len(caps["faculty_profiles"]) == 1 and caps["faculty_profiles"][0]["is_archived"] is True
     assert len(caps["laboratories"]) == 1 and caps["laboratories"][0]["is_archived"] is True
@@ -652,3 +662,59 @@ def test_regression_aishe_uni_college_and_industry_with_capabilities(
     for method, url, payload in endpoints:
         assert client.request(method, url, json=payload).status_code == 401
         assert client.request(method, url, headers=citizen_headers, json=payload).status_code == 403
+
+
+def test_capabilities_get_privacy_and_archive_filtering(client, admin_headers, citizen_headers):
+    org_id = _create_uni(client, admin_headers, "Privacy Cap Uni")
+
+    d_active = client.post(
+        f"/api/v1/organizations/{org_id}/departments",
+        headers=admin_headers,
+        json={"name": "Active Dept", "code": "ACT"},
+    ).json()["id"]
+    client.patch(
+        f"/api/v1/organizations/{org_id}/capabilities/department/{d_active}/verify",
+        headers=admin_headers,
+        json={"status": "VERIFIED", "verification_notes": "Internal KYC note"},
+    )
+
+    d_arch = client.post(
+        f"/api/v1/organizations/{org_id}/departments",
+        headers=admin_headers,
+        json={"name": "Archived Dept", "code": "ARC"},
+    ).json()["id"]
+    client.patch(
+        f"/api/v1/organizations/{org_id}/departments/{d_arch}",
+        headers=admin_headers,
+        json={"is_archived": True},
+    )
+
+    # Unauthenticated and citizen viewers: active only, no internal review fields, include_archived ignored
+    for hdrs in ({}, citizen_headers):
+        res = client.get(
+            f"/api/v1/organizations/{org_id}/capabilities",
+            headers=hdrs,
+            params={"include_archived": True},
+        )
+        assert res.status_code == 200
+        depts = res.json()["departments"]
+        assert len(depts) == 1
+        assert depts[0]["name"] == "Active Dept"
+        for private_key in ("verification_notes", "verified_by_id", "verified_at"):
+            assert private_key not in depts[0]
+
+    # Admin: active only by default, sees internal review fields; include_archived=true returns archived too
+    res_adm_default = client.get(f"/api/v1/organizations/{org_id}/capabilities", headers=admin_headers)
+    assert res_adm_default.status_code == 200
+    adm_depts = res_adm_default.json()["departments"]
+    assert len(adm_depts) == 1
+    assert adm_depts[0]["verification_notes"] == "Internal KYC note"
+    assert adm_depts[0]["verified_by_id"] is not None
+
+    res_adm_arch = client.get(
+        f"/api/v1/organizations/{org_id}/capabilities",
+        headers=admin_headers,
+        params={"include_archived": True},
+    )
+    assert res_adm_arch.status_code == 200
+    assert len(res_adm_arch.json()["departments"]) == 2
