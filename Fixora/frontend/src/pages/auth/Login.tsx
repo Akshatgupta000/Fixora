@@ -58,11 +58,11 @@ export default function LoginPage() {
             const { data } = await api.post<LoginResponse>('/api/v1/auth/login', {
                 email: trimmedEmail,
                 password,
+                expected_role: selectedRole,
             });
 
             const actualRole = data.user?.role;
             if (actualRole !== selectedRole) {
-                // Clear the HttpOnly cookie set by /auth/login so refreshing does not bypass role selection
                 try {
                     await api.post('/api/v1/auth/logout');
                 } catch {

@@ -231,3 +231,67 @@ def test_httponly_cookie_session_restoration_and_logout(client, citizen_user):
 
     after_logout = client.get("/api/v1/auth/me")
     assert after_logout.status_code == 401
+
+
+def test_production_security_startup_guard():
+    import pytest
+    from pydantic import ValidationError
+    from app.core.config import Settings
+
+    # 1. Valid local/test configuration
+    local_cfg = Settings(_env_file=None, APP_ENV="local", AUTH_DISABLED=True)
+    assert local_cfg.APP_ENV == "local"
+    test_cfg = Settings(_env_file=None, APP_ENV="test")
+    assert test_cfg.APP_ENV == "test"
+
+    # 2. Valid production configuration
+    strong_secret = "a-very-strong-random-production-secret-key-at-least-32-chars"
+    prod_cfg = Settings(_env_file=None, APP_ENV="production", AUTH_DISABLED=False, SECRET_KEY=strong_secret)
+    assert prod_cfg.APP_ENV == "production"
+
+    # 3. Insecure production: AUTH_DISABLED=True
+    with pytest.raises(ValidationError, match="AUTH_DISABLED"):
+        Settings(_env_file=None, APP_ENV="production", AUTH_DISABLED=True, SECRET_KEY=strong_secret)
+
+    # 4. Insecure production: default or short SECRET_KEY (secret value not leaked)
+    with pytest.raises(ValidationError, match="SECRET_KEY"):
+        Settings(_env_file=None, APP_ENV="production", AUTH_DISABLED=False)
+
+    short_secret = "short-secret-123"
+    with pytest.raises(ValidationError) as exc_info:
+        Settings(_env_file=None, APP_ENV="production", AUTH_DISABLED=False, SECRET_KEY=short_secret)
+    assert short_secret not in str(exc_info.value)
+
+
+def test_role_based_login_enforcement(client, citizen_user, admin_user):
+    # 1. Citizen with expected_role=citizen -> 200
+    r_cit_ok = client.post(
+        "/api/v1/auth/login",
+        json={"email": citizen_user.email, "password": "password123", "expected_role": "citizen"},
+    )
+    assert r_cit_ok.status_code == 200
+    assert r_cit_ok.json()["user"]["role"] == "citizen"
+
+    # 2. Admin with expected_role=admin -> 200
+    r_adm_ok = client.post(
+        "/api/v1/auth/login",
+        json={"email": admin_user.email, "password": "password123", "expected_role": "admin"},
+    )
+    assert r_adm_ok.status_code == 200
+    assert r_adm_ok.json()["user"]["role"] == "admin"
+
+    # 3. Citizen trying Admin Login -> 403, no auth cookie set
+    r_cit_adm = client.post(
+        "/api/v1/auth/login",
+        json={"email": citizen_user.email, "password": "password123", "expected_role": "admin"},
+    )
+    assert r_cit_adm.status_code == 403
+    assert "fixora_access_token" not in r_cit_adm.cookies
+
+    # 4. Admin trying Citizen Login -> 403, no auth cookie set
+    r_adm_cit = client.post(
+        "/api/v1/auth/login",
+        json={"email": admin_user.email, "password": "password123", "expected_role": "citizen"},
+    )
+    assert r_adm_cit.status_code == 403
+    assert "fixora_access_token" not in r_adm_cit.cookies
