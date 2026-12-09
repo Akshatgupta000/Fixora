@@ -1,0 +1,193 @@
+{
+  "intents": [
+    {
+      "tag": "greeting",
+      "patterns": [
+        "hello",
+        "hi",
+        "hey",
+        "hey there",
+        "hi there",
+        "good morning",
+        "good afternoon",
+        "good evening",
+        "hello fixora",
+        "hi fixora",
+        "howdy",
+        "greetings",
+        "yo",
+        "what's up",
+        "namaste"
+      ]
+    },
+    {
+      "tag": "smalltalk",
+      "patterns": [
+        "how are you",
+        "how are you doing",
+        "how is it going",
+        "are you a robot",
+        "are you human",
+        "who created you",
+        "nice to meet you",
+        "good job",
+        "you are helpful"
+      ]
+    },
+    {
+      "tag": "capabilities",
+      "patterns": [
+        "what you offer",
+        "what do you offer",
+        "what can you do",
+        "help",
+        "help me",
+        "how can you help",
+        "how you can help me",
+        "what are your features",
+        "who are you",
+        "what is fixora",
+        "what is this chatbot for",
+        "tell me about your capabilities",
+        "how does fixora work",
+        "what services do you provide",
+        "what can i ask you"
+      ]
+    },
+    {
+      "tag": "map_and_voting",
+      "patterns": [
+        "interactive map",
+        "interactive map and voting",
+        "interactive map & voting",
+        "how does the map work",
+        "how does voting work",
+        "upvote issues",
+        "community voting",
+        "can i see issues on a map",
+        "tell me about the map",
+        "map feature",
+        "how do votes help"
+      ]
+    },
+    {
+      "tag": "civic_guidance",
+      "patterns": [
+        "how i can deal with civic issues",
+        "how can i deal with civic issues",
+        "how to deal with civic problems",
+        "what should i do about a civic issue",
+        "how do i handle neighborhood problems",
+        "what can citizens do about city issues",
+        "there is a problem in my area",
+        "how to get an issue fixed",
+        "my street has a problem",
+        "how can i help improve my city"
+      ]
+    },
+    {
+      "tag": "urgent_issues",
+      "patterns": [
+        "show urgent issues",
+        "what are the critical reports",
+        "any emergency problems",
+        "high priority complaints",
+        "top urgent feedback",
+        "what needs immediate attention",
+        "critical issues right now",
+        "show me critical and high urgency reports",
+        "most urgent civic problems",
+        "dangerous hazards reported",
+        "urgent issues in the city",
+        "what is critical"
+      ]
+    },
+    {
+      "tag": "sentiment_summary",
+      "patterns": [
+        "how do citizens feel",
+        "sentiment breakdown",
+        "positive vs negative feedback",
+        "overall mood",
+        "citizen satisfaction",
+        "are people happy or angry",
+        "show sentiment distribution",
+        "how many negative reports",
+        "how many positive reports",
+        "public sentiment analysis"
+      ]
+    },
+    {
+      "tag": "department_routing",
+      "patterns": [
+        "which department handles potholes",
+        "where do water complaints go",
+        "public works issues",
+        "public safety reports",
+        "environment garbage complaints",
+        "transportation bus issues",
+        "parks and recreation feedback",
+        "which department is responsible for streetlights",
+        "how are reports routed to departments",
+        "show department breakdown",
+        "department assignments"
+      ]
+    },
+    {
+      "tag": "submit_feedback_help",
+      "patterns": [
+        "how do i submit feedback",
+        "how to report an issue",
+        "where can i file a complaint",
+        "how to upload a photo",
+        "report a pothole",
+        "i want to report a problem",
+        "how can citizens submit a complaint",
+        "how do i create a report",
+        "where do i post a suggestion"
+      ]
+    },
+    {
+      "tag": "database_summary",
+      "patterns": [
+        "how many feedback reports are there",
+        "give me an overview",
+        "summarize recent feedback",
+        "latest civic trends",
+        "total reports",
+        "dashboard summary",
+        "show recent issues",
+        "what are citizens reporting",
+        "civic trends",
+        "summary of all feedback"
+      ]
+    },
+    {
+      "tag": "followup",
+      "patterns": [
+        "tell me more",
+        "explain more",
+        "can you elaborate",
+        "what else",
+        "go on",
+        "details please",
+        "more info"
+      ]
+    },
+    {
+      "tag": "farewell",
+      "patterns": [
+        "bye",
+        "goodbye",
+        "see you",
+        "see you later",
+        "thanks",
+        "thank you",
+        "thanks a lot",
+        "that's all",
+        "exit",
+        "done"
+      ]
+    }
+  ]
+}

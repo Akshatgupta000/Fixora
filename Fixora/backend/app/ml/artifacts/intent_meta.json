@@ -1,0 +1,15 @@
+{
+  "labels": [
+    "capabilities",
+    "database_summary",
+    "department_routing",
+    "farewell",
+    "greeting",
+    "sentiment_summary",
+    "submit_feedback_help",
+    "urgent_issues"
+  ],
+  "input_dim": 256,
+  "emb_backend": "hashed-ngram",
+  "model_type": "sklearn-mlp"
+}

@@ -1,0 +1,279 @@
+"""100% local, zero-API NLP & Deep Learning AIProvider for Fixora."""
+
+from __future__ import annotations
+
+import random
+import re
+from typing import Any
+
+import numpy as np
+
+from app.integrations.ai.base import AIAnalysisResult, AIProvider, ChatAIResult
+from app.integrations.ai.mock_provider import MockAIProvider
+from app.ml.intent_classifier import LocalIntentClassifier
+
+
+class LocalNLPProvider(AIProvider):
+    """Local neural intent + semantic AI provider with conversational, context-aware replies."""
+
+    _instance_classifier: LocalIntentClassifier | None = None
+
+    DEPARTMENT_PROTOTYPES = {
+        "Public Works": "broken road pothole streetlight sidewalk water pipe drainage infrastructure repair",
+        "Parks and Recreation": "park playground bench tree grass sports field recreation",
+        "Public Safety": "police fire emergency crime hazard unsafe dangerous accident",
+        "Transportation": "bus transit traffic signal parking bike lane public transport",
+        "Environment": "garbage trash waste recycling pollution air water litter",
+    }
+
+    def __init__(self) -> None:
+        if LocalNLPProvider._instance_classifier is None:
+            LocalNLPProvider._instance_classifier = LocalIntentClassifier()
+        self.classifier = LocalNLPProvider._instance_classifier
+        self._fallback = MockAIProvider()
+        self._dept_vecs: tuple[list[str], np.ndarray] | None = None
+
+    def _get_dept_vectors(self) -> tuple[list[str], np.ndarray]:
+        if self._dept_vecs is None:
+            names = list(self.DEPARTMENT_PROTOTYPES.keys())
+            texts = list(self.DEPARTMENT_PROTOTYPES.values())
+            vecs, _ = self.classifier.embedder.encode(texts)
+            self._dept_vecs = (names, vecs)
+        return self._dept_vecs
+
+    def analyze_feedback(self, title: str, body: str) -> AIAnalysisResult:
+        result = self._fallback.analyze_feedback(title, body)
+        names, dept_vecs = self._get_dept_vectors()
+        query_vec, emb_backend = self.classifier.embedder.encode([f"{title}. {body}"])
+        sims = (query_vec @ dept_vecs.T).squeeze(0)
+        best_idx = int(np.argmax(sims))
+        best_score = float(sims[best_idx])
+        if best_score >= 0.25 and result.department == "General Services":
+            result.department = names[best_idx]
+            result.domain = names[best_idx]
+        result.is_fallback = False
+        result.model_version = f"local-nlp+{emb_backend}"
+        result.confidence = round(max(result.confidence, min(0.95, 0.65 + best_score)), 3)
+        return result
+
+    @staticmethod
+    def _parse_context(system_msg: str) -> dict[str, Any]:
+        total = 0
+        m_total = re.search(r"Total Feedback Reports:\s*(\d+)", system_msg)
+        if m_total:
+            total = int(m_total.group(1))
+
+        sent = {"positive": 0, "negative": 0, "neutral": 0}
+        m_sent = re.search(
+            r"Sentiment Distribution:\s*(\d+)\s*positive,\s*(\d+)\s*negative,\s*(\d+)\s*neutral",
+            system_msg,
+        )
+        if m_sent:
+            sent = {
+                "positive": int(m_sent.group(1)),
+                "negative": int(m_sent.group(2)),
+                "neutral": int(m_sent.group(3)),
+            }
+
+        urg = {"critical": 0, "high": 0, "medium": 0, "low": 0}
+        m_urg = re.search(
+            r"Urgency Distribution:\s*(\d+)\s*critical,\s*(\d+)\s*high,\s*(\d+)\s*medium,\s*(\d+)\s*low",
+            system_msg,
+        )
+        if m_urg:
+            urg = {
+                "critical": int(m_urg.group(1)),
+                "high": int(m_urg.group(2)),
+                "medium": int(m_urg.group(3)),
+                "low": int(m_urg.group(4)),
+            }
+
+        samples = [line.strip() for line in system_msg.splitlines() if line.strip().startswith('- "')]
+        return {"total": total, "sentiment": sent, "urgency": urg, "samples": samples}
+
+    @staticmethod
+    def _last_assistant_topic(messages: list[dict[str, str]]) -> str:
+        for m in reversed(messages[:-1]):
+            if m.get("role") == "assistant":
+                return m.get("content", "").lower()
+        return ""
+
+    def chat(
+        self,
+        messages: list[dict[str, str]],
+        max_tokens: int = 4000,
+        temperature: float = 0.7,
+    ) -> ChatAIResult:
+        user_msg = ""
+        system_msg = ""
+        for m in messages:
+            if m.get("role") == "user":
+                user_msg = m.get("content", "").strip()
+            elif m.get("role") == "system":
+                system_msg = m.get("content", "")
+
+        pred = self.classifier.predict(user_msg or "hello")
+        ctx = self._parse_context(system_msg)
+        total = ctx["total"]
+        sent = ctx["sentiment"]
+        urg = ctx["urgency"]
+        samples: list[str] = ctx["samples"]
+        last_bot = self._last_assistant_topic(messages)
+
+        intent = pred.tag
+
+        if intent == "followup" and last_bot:
+            if "map" in last_bot or "voting" in last_bot:
+                intent = "map_and_voting"
+            elif "department" in last_bot:
+                intent = "department_routing"
+            elif "submit" in last_bot:
+                intent = "submit_feedback_help"
+            else:
+                intent = "capabilities"
+
+        if pred.confidence < 0.45:
+            intent = "conversational_fallback"
+
+        if intent == "greeting":
+            greetings = [
+                "Hey there! Good to see you. How can I help you today?",
+                "Hi! I'm Fixora's local assistant. What would you like to explore or report today?",
+                "Hello! Ready whenever you are—whether you want to report an issue or check what's happening in your area.",
+            ]
+            lead = random.choice(greetings)
+            status_note = (
+                f"Right now there are **{total}** civic report(s) on the platform."
+                if total > 0
+                else "There aren't any reports submitted yet, so you can be the first to post one!"
+            )
+            reply = f"{lead}\n\n{status_note} Ask me anything about reporting an issue, using the map, or checking local trends."
+
+        elif intent == "smalltalk":
+            reply = (
+                "I'm doing great, thanks for asking! I'm a local AI assistant built right into Fixora—"
+                "no external cloud APIs, just local NLP helping connect citizens with the right city departments.\n\n"
+                "What's on your mind today?"
+            )
+
+        elif intent == "capabilities":
+            reply = (
+                "I'm here to make civic reporting and tracking simple for you! Here's what we can do together:\n\n"
+                "- **Report an Issue:** I can walk you through submitting a pothole, broken streetlight, garbage pickup, or safety concern.\n"
+                "- **Interactive Map & Voting:** You can browse nearby reports on the **Map** and upvote the ones that matter most to your neighborhood.\n"
+                "- **Smart Department Routing:** Fixora automatically detects urgency, sentiment, and the right city department.\n"
+                "- **Live Insights:** Ask me anytime about urgent problems, citizen sentiment, or recent reports.\n\n"
+                "Would you like to report an issue or explore one of these features?"
+            )
+
+        elif intent == "map_and_voting":
+            reply = (
+                "Great question! The **Interactive Map & Voting** features work together to highlight what neighborhoods care about most:\n\n"
+                "- **Interactive Map:** Open **Map** in the sidebar to see pins for geolocated reports across the city. Clicking any pin shows its status, urgency, and details.\n"
+                "- **Community Voting:** On any public report in **Feedback**, you can upvote (or downvote) and leave comments. High-vote issues stand out so officials can prioritize them faster.\n\n"
+                "Want to know how to add your own location-pinned report?"
+            )
+
+        elif intent == "civic_guidance":
+            reply = (
+                "Dealing with a civic issue is easiest when it's documented clearly and routed to the right team. Here's the best approach:\n\n"
+                "1. **Check if it's already reported:** Glance at **Feedback** or the **Map**—if someone already posted it, **upvote and comment** to boost its priority.\n"
+                "2. **Submit a clear report:** If it's new, go to **Feedback → Submit Feedback**, describe what's happening and where, and attach a photo if you have one.\n"
+                "3. **Track updates:** Fixora routes it to the right department (e.g., Public Works, Public Safety, Environment) so you can follow its status.\n\n"
+                "If it's an immediate life-safety emergency, always contact local emergency services first. What kind of issue are you dealing with?"
+            )
+
+        elif intent == "urgent_issues":
+            urgent_samples = [s for s in samples if "Urgency: critical" in s or "Urgency: high" in s]
+            if urgent_samples:
+                bullets = "\n".join(urgent_samples[:5])
+                reply = (
+                    f"Right now there are **{urg['critical']} critical** and **{urg['high']} high-urgency** report(s) needing attention:\n\n"
+                    f"{bullets}\n\n"
+                    "Let me know if you'd like a sentiment breakdown or department summary."
+                )
+            elif total == 0:
+                reply = (
+                    "Good news—there are **no urgent or critical issues** logged yet because the feedback board is currently empty.\n\n"
+                    "If you've spotted something urgent in your neighborhood, head to **Feedback** to report it right away."
+                )
+            else:
+                reply = (
+                    f"None of the **{total}** current report(s) are marked critical or high-urgency right now. "
+                    "Everything logged so far is medium or low priority."
+                )
+
+        elif intent == "sentiment_summary":
+            if total > 0:
+                pos_pct = round(sent["positive"] * 100 / total, 1)
+                neg_pct = round(sent["negative"] * 100 / total, 1)
+                neu_pct = round(sent["neutral"] * 100 / total, 1)
+                reply = (
+                    f"Looking at the **{total}** report(s) so far, here's how citizens are feeling:\n\n"
+                    f"- **Positive:** {sent['positive']} ({pos_pct}%)\n"
+                    f"- **Negative:** {sent['negative']} ({neg_pct}%)\n"
+                    f"- **Neutral:** {sent['neutral']} ({neu_pct}%)\n\n"
+                    "Would you like to see the most urgent items?"
+                )
+            else:
+                reply = "There aren't any feedback reports yet, so I don't have citizen sentiment data to share just yet."
+
+        elif intent == "department_routing":
+            sample_block = "\n\n**Recent matching reports:**\n" + "\n".join(samples[:3]) if samples else ""
+            reply = (
+                "When you submit feedback, Fixora automatically routes it to the right team:\n\n"
+                "- **Public Works:** roads, potholes, streetlights, water & drainage\n"
+                "- **Public Safety:** hazards, emergency safety, fire & police concerns\n"
+                "- **Transportation:** buses, traffic signals, parking, bike lanes\n"
+                "- **Environment:** garbage, waste pickup, recycling, pollution\n"
+                "- **Parks and Recreation:** parks, playgrounds, benches, trees"
+                f"{sample_block}"
+            )
+
+        elif intent == "submit_feedback_help":
+            reply = (
+                "Submitting a report only takes a minute:\n\n"
+                "1. Click **Feedback** in the left menu, then hit **Submit Feedback**.\n"
+                "2. Add a short **title**, describe what happened, and include the **location** (and a photo if you have one).\n"
+                "3. Hit submit—I'll automatically analyze the urgency and route it to the right department for you."
+            )
+
+        elif intent == "farewell":
+            reply = "Anytime! If you notice an issue around town or want to check updates later, I'll be right here. Take care!"
+
+        elif intent == "database_summary":
+            if total == 0:
+                reply = (
+                    "The feedback board is currently empty (**0 reports** so far).\n\n"
+                    "Once citizens start submitting reports, I can summarize trends, highlight urgent issues, and break down sentiment for you."
+                )
+            else:
+                sample_block = "\n".join(samples[:4]) if samples else "No sample details available."
+                reply = (
+                    f"Here's a quick snapshot of Fixora (**{total}** total report(s)):\n"
+                    f"- **Sentiment:** {sent['positive']} positive, {sent['negative']} negative, {sent['neutral']} neutral\n"
+                    f"- **Urgency:** {urg['critical']} critical, {urg['high']} high, {urg['medium']} medium, {urg['low']} low\n\n"
+                    f"**Recent highlights:**\n{sample_block}"
+                )
+        else:
+            if samples:
+                reply = (
+                    f"I want to make sure I answer what you meant by *\"{user_msg}\"*.\n\n"
+                    "Here are a couple of related reports I found:\n"
+                    + "\n".join(samples[:2])
+                    + "\n\nOr if you're looking for help on how to report an issue, use the map, or check urgent trends, just let me know!"
+                )
+            else:
+                reply = (
+                    f"I heard you say *\"{user_msg}\"*—could you tell me a little more about what you're looking for?\n\n"
+                    "I can help you **report a civic issue**, explain the **map & voting**, or summarize **urgent reports & trends**."
+                )
+
+        return ChatAIResult(
+            content=reply,
+            token_usage=max(12, len(reply.split()) + len(user_msg.split())),
+            model=f"{pred.backend} ({pred.tag}:{pred.confidence:.2f})",
+        )
+
+    def generate_analytics(self, summary_data: dict[str, Any]) -> dict[str, Any]:
+        return self._fallback.generate_analytics(summary_data)
