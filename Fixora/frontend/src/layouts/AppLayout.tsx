@@ -107,10 +107,10 @@ export default function AppLayout() {
     const anyAdminRouteActive = adminNavItems.some((item) => isRouteActive(location.pathname, item.href));
 
     return (
-        <div className="flex h-screen flex-col bg-background">
-            {/* Horizontal Top Navigation */}
-            <header className="sticky top-0 z-40 border-b border-blue-100/80 bg-white/95 backdrop-blur-md">
-                <div className="mx-auto flex h-16 max-w-[1600px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+        <div className="flex h-screen flex-col bg-[#DBEAFE]">
+            {/* Floating Rounded Horizontal Top Navigation */}
+            <header className="sticky top-0 z-40 px-3 pt-3 sm:px-6 lg:px-8">
+                <div className="mx-auto flex h-14 max-w-[1520px] items-center justify-between gap-4 rounded-full border border-white/80 bg-white/95 px-4 shadow-[0_10px_30px_-10px_rgba(30,64,175,0.18)] backdrop-blur-md sm:px-6">
                     {/* Left: Brand */}
                     <Link to="/dashboard" className="flex shrink-0 items-center gap-2.5">
                         <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-700 text-sm font-bold text-white shadow-xs">
@@ -283,7 +283,7 @@ export default function AppLayout() {
 
                 {/* Mobile Navigation Drawer */}
                 {mobileMenuOpen && (
-                    <div className="border-t border-blue-100 bg-white px-4 py-3 md:hidden">
+                    <div className="mx-auto mt-2 max-w-[1520px] rounded-3xl border border-white/80 bg-white/95 px-4 py-3 shadow-[0_14px_36px_-12px_rgba(30,64,175,0.2)] backdrop-blur-md md:hidden">
                         <nav aria-label="Mobile navigation" className="space-y-1">
                             {primaryNavItems.map(({ href, label, icon: Icon }) => {
                                 const active = isRouteActive(location.pathname, href);
