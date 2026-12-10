@@ -157,10 +157,6 @@ export default function DashboardPage() {
         subtitle="Your civic overview — track your impact, recent activity, and local opportunities."
         actions={
           <>
-            <Link to="/feedback" className={fixoraPrimaryBtnClass}>
-              <Plus className="h-4 w-4" />
-              Report an Issue
-            </Link>
             <button
               type="button"
               onClick={() => void fetchHome(true)}

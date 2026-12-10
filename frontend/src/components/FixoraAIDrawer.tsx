@@ -48,6 +48,17 @@ export function FixoraAIDrawer({ open, onClose }: FixoraAIDrawerProps) {
     const [copiedId, setCopiedId] = useState<string | number | null>(null);
     const endRef = useRef<HTMLDivElement | null>(null);
     const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+    const abortRef = useRef<AbortController | null>(null);
+
+    useEffect(() => {
+        if (!open) {
+            abortRef.current?.abort();
+            abortRef.current = null;
+            setSending(false);
+        }
+    }, [open]);
+
+    useEffect(() => () => abortRef.current?.abort(), []);
 
     useEffect(() => {
         if (open) {
@@ -62,9 +73,13 @@ export function FixoraAIDrawer({ open, onClose }: FixoraAIDrawerProps) {
         el.style.height = `${Math.min(el.scrollHeight, 140)}px`;
     }, [input]);
 
-    const ensureConversation = async (): Promise<number> => {
+    const ensureConversation = async (signal?: AbortSignal): Promise<number> => {
         if (conversationId !== null) return conversationId;
-        const { data } = await api.post<{ conversation: { id: number } }>('/api/v1/chat/conversations');
+        const { data } = await api.post<{ conversation: { id: number } }>(
+            '/api/v1/chat/conversations',
+            undefined,
+            { signal }
+        );
         setConversationId(data.conversation.id);
         return data.conversation.id;
     };
@@ -73,6 +88,10 @@ export function FixoraAIDrawer({ open, onClose }: FixoraAIDrawerProps) {
         const text = (textOverride ?? input).trim();
         if (!text || sending) return;
 
+        abortRef.current?.abort();
+        const controller = new AbortController();
+        abortRef.current = controller;
+
         setError(null);
         setInput('');
         const tempId = `tmp-${Date.now()}`;
@@ -80,25 +99,40 @@ export function FixoraAIDrawer({ open, onClose }: FixoraAIDrawerProps) {
         setSending(true);
 
         try {
-            const cid = await ensureConversation();
+            const cid = await ensureConversation(controller.signal);
             const { data } = await api.post<{
                 user_message: DrawerMessage;
                 assistant_message: DrawerMessage;
-            }>(`/api/v1/chat/conversations/${cid}/messages`, { message: text });
+            }>(
+                `/api/v1/chat/conversations/${cid}/messages`,
+                { message: text },
+                { signal: controller.signal }
+            );
 
             setMessages((prev) => [
                 ...prev.filter((m) => m.id !== tempId),
                 data.user_message,
                 data.assistant_message,
             ]);
-        } catch {
+        } catch (err: unknown) {
+            const code = (err as { code?: string; name?: string })?.code;
+            const name = (err as { name?: string })?.name;
+            if (code === 'ERR_CANCELED' || name === 'AbortError' || name === 'CanceledError') {
+                return;
+            }
             setError('Could not reach Fixora AI. Please try again.');
         } finally {
+            if (abortRef.current === controller) {
+                abortRef.current = null;
+            }
             setSending(false);
         }
     };
 
     const handleNewChat = () => {
+        abortRef.current?.abort();
+        abortRef.current = null;
+        setSending(false);
         setConversationId(null);
         setMessages([]);
         setError(null);

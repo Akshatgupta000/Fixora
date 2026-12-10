@@ -329,7 +329,7 @@ export default function ChatPage() {
             <div className="flex min-w-0 flex-1 flex-col">
                 {!current ? (
                     <div className="flex flex-1 flex-col items-center justify-center p-8 text-center">
-                        <img src="/logo.png" alt="Fixora AI" className="mb-4 h-16 w-16 rounded-full object-contain" />
+                        <img src="/logo.png" alt="Fixora AI" className="mb-4 h-16 w-16 rounded-full border-2 border-black object-contain" />
                         <h2 className="mb-2 text-xl font-semibold">Fixora AI Assistant</h2>
                         <p className="max-w-sm text-sm text-muted-foreground">
                             Ask questions about civic feedback, trends, department performance, or get insights about community issues.
@@ -374,7 +374,7 @@ export default function ChatPage() {
                                     className={`flex gap-3 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
                                 >
                                     {msg.role === 'assistant' && (
-                                        <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary">
+                                        <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 border-black bg-primary">
                                             <img src="/logo.png" alt="Fixora AI" className="h-5 w-5 rounded-full object-contain" />
                                         </div>
                                     )}
@@ -406,7 +406,7 @@ export default function ChatPage() {
                             {/* Live streaming assistant bubble */}
                             {sending && (
                                 <div className="flex justify-start gap-3">
-                                    <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary">
+                                    <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 border-black bg-primary">
                                         <img src="/logo.png" alt="Fixora AI" className="h-5 w-5 rounded-full object-contain" />
                                     </div>
                                     <div className="max-w-[70%] rounded-xl bg-muted px-4 py-3 text-sm">

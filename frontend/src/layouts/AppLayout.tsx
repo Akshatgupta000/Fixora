@@ -464,7 +464,7 @@ export default function AppLayout() {
                         type="button"
                         onClick={() => setAiDrawerOpen(true)}
                         aria-label="Ask Fixora AI"
-                        className="flex h-12 w-12 items-center justify-center rounded-full border border-slate-200 bg-white p-1.5 shadow-lg transition-all duration-150 hover:scale-105 hover:shadow-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 active:scale-95"
+                        className="flex h-12 w-12 items-center justify-center rounded-full border-[3px] border-black bg-white p-1.5 shadow-xl ring-1 ring-black/80 transition-all duration-150 hover:scale-105 hover:shadow-2xl focus:outline-none focus:ring-2 focus:ring-black focus:ring-offset-2 active:scale-95"
                     >
                         <img
                             src="/logo.png"
