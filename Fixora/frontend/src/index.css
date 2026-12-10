@@ -4,6 +4,19 @@
 
 @custom-variant dark (&:is(.dark *));
 
+@layer base {
+    * {
+        caret-color: transparent;
+    }
+
+    input,
+    textarea,
+    select,
+    [contenteditable="true"] {
+        caret-color: auto;
+    }
+}
+
 @theme {
     --font-sans: 'DM Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
