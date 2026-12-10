@@ -3,7 +3,7 @@ import re
 from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import desc, or_
+from sqlalchemy import desc, func, or_
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_optional_user, require_admin
@@ -130,11 +130,11 @@ def list_groups(
             .all()
         ]
         if my_group_ids:
-            q = q.filter(or_(Group.visibility == "public", Group.id.in_(my_group_ids)))
+            q = q.filter(or_(func.lower(Group.visibility) == "public", Group.id.in_(my_group_ids)))
         else:
-            q = q.filter(Group.visibility == "public")
+            q = q.filter(func.lower(Group.visibility) == "public")
     else:
-        q = q.filter(Group.visibility == "public")
+        q = q.filter(func.lower(Group.visibility) == "public")
 
     if category:
         q = q.filter(Group.category == category.strip().lower())

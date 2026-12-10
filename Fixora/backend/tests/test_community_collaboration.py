@@ -648,3 +648,167 @@ def test_group_collaboration_project_discussions_and_admin_verification_listing(
     assert client.get(f"/api/v1/projects/{priv_id}/comments", headers=owner_headers).status_code == 200
 
 
+def test_three_user_cross_account_community_and_project_discovery(client, db_session):
+    def _auth(email: str, name: str) -> tuple[dict, int]:
+        r = client.post(
+            "/api/v1/auth/register",
+            json={"name": name, "email": email, "password": "Password123!"},
+        )
+        assert r.status_code == 201
+        login = client.post(
+            "/api/v1/auth/login",
+            json={"email": email, "password": "Password123!"},
+        )
+        assert login.status_code == 200
+        return {"Authorization": f"Bearer {login.json()['access_token']}"}, r.json()["user"]["id"]
+
+    headers_a, uid_a = _auth("user_a@example.com", "User A")
+    headers_b, uid_b = _auth("user_b@example.com", "User B")
+    headers_c, _uid_c = _auth("user_c@example.com", "User C")
+
+    # 1. User A creates a public group and a private group
+    g_pub = client.post(
+        "/api/v1/groups",
+        headers=headers_a,
+        json={
+            "name": "Green Volunteers",
+            "category": "environmental",
+            "location": "Jalandhar",
+            "visibility": "public",
+            "description": "City greening collective",
+        },
+    )
+    assert g_pub.status_code == 201
+    g_pub_id = g_pub.json()["id"]
+
+    g_priv = client.post(
+        "/api/v1/groups",
+        headers=headers_a,
+        json={
+            "name": "Private Core",
+            "category": "local_community",
+            "visibility": "private",
+        },
+    )
+    assert g_priv.status_code == 201
+    g_priv_id = g_priv.json()["id"]
+
+    # User B and User C both discover "Green Volunteers", neither sees "Private Core"
+    for h in (headers_b, headers_c):
+        g_list = client.get("/api/v1/groups", headers=h)
+        assert g_list.status_code == 200
+        names = [g["name"] for g in g_list.json()]
+        assert "Green Volunteers" in names
+        assert "Private Core" not in names
+
+    # User B opens public group detail and joins it; User B is blocked from private group detail
+    assert client.get(f"/api/v1/groups/{g_pub_id}", headers=headers_b).status_code == 200
+    join_b = client.post(f"/api/v1/groups/{g_pub_id}/join", headers=headers_b)
+    assert join_b.status_code == 200
+    assert join_b.json()["status"] == "active"
+    g_detail_b = client.get(f"/api/v1/groups/{g_pub_id}", headers=headers_b)
+    assert g_detail_b.status_code == 200
+    assert g_detail_b.json()["my_membership"]["status"] == "active"
+    assert any(m["user_id"] == uid_b for m in g_detail_b.json()["members"])
+    assert client.get(f"/api/v1/groups/{g_priv_id}", headers=headers_b).status_code == 403
+
+    # 2. User A creates an individual public project, a group-owned public project, and a private project
+    priv_issue = Feedback(
+        user_id=uid_a,
+        title="Private Draft Issue",
+        body="Confidential note",
+        is_public=False,
+    )
+    db_session.add(priv_issue)
+    db_session.commit()
+    db_session.refresh(priv_issue)
+
+    p_ind = client.post(
+        "/api/v1/projects/community",
+        headers=headers_a,
+        json={
+            "title": "Beach Cleanup",
+            "description": "Weekend cleanup drive",
+            "category": "Environment",
+            "visibility": "public",
+            "requires_approval": True,
+            "issue_ids": [priv_issue.id],
+        },
+    )
+    assert p_ind.status_code == 201
+    p_ind_id = p_ind.json()["id"]
+
+    p_grp = client.post(
+        "/api/v1/projects/community",
+        headers=headers_a,
+        json={
+            "title": "Group Tree Plantation",
+            "description": "Organized by Green Volunteers",
+            "category": "Environment",
+            "visibility": "public",
+            "owner_group_id": g_pub_id,
+        },
+    )
+    assert p_grp.status_code == 201
+
+    p_priv = client.post(
+        "/api/v1/projects/community",
+        headers=headers_a,
+        json={
+            "title": "Hidden Project",
+            "description": "Private steering",
+            "category": "Community Development",
+            "visibility": "private",
+        },
+    )
+    assert p_priv.status_code == 201
+    p_priv_id = p_priv.json()["id"]
+
+    # User B and User C discover both public projects, neither sees Hidden Project
+    for h in (headers_b, headers_c):
+        p_list = client.get("/api/v1/projects/discover?scope=discover", headers=h)
+        assert p_list.status_code == 200
+        titles = [p["title"] for p in p_list.json()]
+        assert "Beach Cleanup" in titles
+        assert "Group Tree Plantation" in titles
+        assert "Hidden Project" not in titles
+
+    # Private project remains 403 for User B
+    assert client.get(f"/api/v1/projects/{p_priv_id}/workspace", headers=headers_b).status_code == 403
+
+    # User B views Beach Cleanup workspace (private linked issue must NOT leak!) and applies to volunteer
+    ws_b = client.get(f"/api/v1/projects/{p_ind_id}/workspace", headers=headers_b)
+    assert ws_b.status_code == 200
+    assert all(i["title"] != "Private Draft Issue" for i in ws_b.json()["linked_issues"])
+
+    vol_b = client.post(
+        f"/api/v1/projects/{p_ind_id}/volunteer",
+        headers=headers_b,
+        json={"message": "Count me in", "skills_offered": ["cleanup"]},
+    )
+    assert vol_b.status_code == 200
+    app_id = vol_b.json()["id"]
+
+    # Before acceptance: Beach Cleanup is NOT in User B's joined scope; IS in User A's mine scope
+    assert "Beach Cleanup" not in [
+        p["title"] for p in client.get("/api/v1/projects/discover?scope=joined", headers=headers_b).json()
+    ]
+    assert "Beach Cleanup" in [
+        p["title"] for p in client.get("/api/v1/projects/discover?scope=mine", headers=headers_a).json()
+    ]
+
+    # User A accepts User B -> now appears in User B's joined scope (still not User B's mine scope)
+    acc = client.post(
+        f"/api/v1/projects/{p_ind_id}/volunteer/{app_id}/review",
+        headers=headers_a,
+        json={"decision": "accept"},
+    )
+    assert acc.status_code == 200
+    assert "Beach Cleanup" in [
+        p["title"] for p in client.get("/api/v1/projects/discover?scope=joined", headers=headers_b).json()
+    ]
+    assert "Beach Cleanup" not in [
+        p["title"] for p in client.get("/api/v1/projects/discover?scope=mine", headers=headers_b).json()
+    ]
+
+

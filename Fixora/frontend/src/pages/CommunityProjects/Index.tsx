@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { FolderKanban, MapPin, Plus, Search, Users } from 'lucide-react';
 import api from '@/services/api';
+import { useAuthStore } from '@/store/auth';
 
 interface CommunityProjectItem {
     id: number;
@@ -29,6 +30,7 @@ const cardSurface =
     'rounded-3xl border border-white/80 bg-white/90 shadow-[0_12px_32px_-12px_rgba(30,64,175,0.16)] backdrop-blur-sm';
 
 export default function CommunityProjectsPage() {
+    const userId = useAuthStore((s) => s.user?.id);
     const [searchParams, setSearchParams] = useSearchParams();
     const linkedIssueId = searchParams.get('issue_id');
     const [projects, setProjects] = useState<CommunityProjectItem[]>([]);
@@ -37,6 +39,7 @@ export default function CommunityProjectsPage() {
     const [search, setSearch] = useState('');
     const [locationFilter, setLocationFilter] = useState('');
     const [openOnly, setOpenOnly] = useState(false);
+    const [scope, setScope] = useState<'discover' | 'mine' | 'joined'>('discover');
 
     const [showCreate, setShowCreate] = useState(Boolean(linkedIssueId));
     const [creating, setCreating] = useState(false);
@@ -44,6 +47,7 @@ export default function CommunityProjectsPage() {
         title: '',
         category: 'Environment',
         location: '',
+        visibility: 'public' as 'public' | 'private',
         description: '',
         objectives: '',
         required_volunteers: 10,
@@ -55,7 +59,7 @@ export default function CommunityProjectsPage() {
     const loadProjects = useCallback(async () => {
         setLoading(true);
         try {
-            const params: Record<string, string | boolean> = {};
+            const params: Record<string, string | boolean> = { scope };
             if (search.trim()) params.search = search.trim();
             if (locationFilter.trim()) params.location = locationFilter.trim();
             if (openOnly) params.open_for_volunteers = true;
@@ -66,7 +70,7 @@ export default function CommunityProjectsPage() {
         } finally {
             setLoading(false);
         }
-    }, [search, locationFilter, openOnly]);
+    }, [search, locationFilter, openOnly, scope, userId]);
 
     useEffect(() => {
         void loadProjects();
@@ -93,6 +97,7 @@ export default function CommunityProjectsPage() {
                 title: form.title.trim(),
                 category: form.category,
                 location: form.location.trim() || null,
+                visibility: form.visibility,
                 description: form.description.trim() || null,
                 objectives: form.objectives.trim() || null,
                 required_volunteers: Number(form.required_volunteers) || 0,
@@ -113,6 +118,7 @@ export default function CommunityProjectsPage() {
                 title: '',
                 category: 'Environment',
                 location: '',
+                visibility: 'public',
                 description: '',
                 objectives: '',
                 required_volunteers: 10,
@@ -290,7 +296,28 @@ export default function CommunityProjectsPage() {
                     </form>
                 )}
 
-                {/* Filters */}
+                {/* Scope Tabs + Filters */}
+                <div className="flex flex-wrap gap-2">
+                    {[
+                        { key: 'discover' as const, label: 'Discover Projects' },
+                        { key: 'mine' as const, label: 'My Projects' },
+                        { key: 'joined' as const, label: 'Joined Projects' },
+                    ].map((tab) => (
+                        <button
+                            key={tab.key}
+                            type="button"
+                            onClick={() => setScope(tab.key)}
+                            className={`rounded-full px-4 py-1.5 text-xs font-semibold transition-colors ${
+                                scope === tab.key
+                                    ? 'bg-blue-600 text-white shadow-xs'
+                                    : 'bg-white/85 text-slate-700 hover:bg-blue-50'
+                            }`}
+                        >
+                            {tab.label}
+                        </button>
+                    ))}
+                </div>
+
                 <div className={`${cardSurface} flex flex-wrap items-center gap-3 p-4`}>
                     <div className="relative min-w-[200px] flex-1">
                         <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />

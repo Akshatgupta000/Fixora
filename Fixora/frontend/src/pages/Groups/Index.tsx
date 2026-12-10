@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { BadgeCheck, MapPin, Plus, Search, Users } from 'lucide-react';
 import api from '@/services/api';
+import { useAuthStore } from '@/store/auth';
 
 interface GroupItem {
     id: number;
@@ -34,6 +35,7 @@ const cardSurface =
     'rounded-3xl border border-white/80 bg-white/90 shadow-[0_12px_32px_-12px_rgba(30,64,175,0.16)] backdrop-blur-sm';
 
 export default function GroupsPage() {
+    const userId = useAuthStore((s) => s.user?.id);
     const [groups, setGroups] = useState<GroupItem[]>([]);
     const [loading, setLoading] = useState(true);
     const [search, setSearch] = useState('');
@@ -72,7 +74,7 @@ export default function GroupsPage() {
         } finally {
             setLoading(false);
         }
-    }, [search, category, locationFilter, mineOnly, page]);
+    }, [search, category, locationFilter, mineOnly, page, userId]);
 
     useEffect(() => {
         setPage(1);

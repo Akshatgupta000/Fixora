@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import desc, or_
+from sqlalchemy import desc, func, or_
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_optional_user
@@ -162,11 +162,26 @@ def discover_community_projects(
     status_filter: Optional[str] = Query(None),
     search: Optional[str] = Query(None, max_length=120),
     open_for_volunteers: bool = Query(False),
+    scope: str = Query("discover"),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(24, ge=1, le=100),
     db: Session = Depends(get_db),
     current_user: Optional[User] = Depends(get_optional_user),
 ) -> list[dict[str, Any]]:
     q = db.query(Project)
-    if not (current_user and current_user.role == "admin"):
+    normalized_scope = (scope or "discover").strip().lower()
+
+    if normalized_scope == "mine":
+        if not current_user:
+            raise HTTPException(status_code=401, detail="Authentication required")
+        q = q.filter(Project.owner_user_id == current_user.id)
+    elif normalized_scope == "joined":
+        if not current_user:
+            raise HTTPException(status_code=401, detail="Authentication required")
+        q = q.join(ProjectMember, ProjectMember.project_id == Project.id).filter(
+            ProjectMember.user_id == current_user.id
+        )
+    elif not (current_user and current_user.role == "admin"):
         if current_user:
             member_proj_ids = [
                 pm.project_id
@@ -177,15 +192,20 @@ def discover_community_projects(
             if member_proj_ids:
                 q = q.filter(
                     or_(
-                        Project.visibility == "public",
+                        func.lower(Project.visibility) == "public",
                         Project.owner_user_id == current_user.id,
                         Project.id.in_(member_proj_ids),
                     )
                 )
             else:
-                q = q.filter(or_(Project.visibility == "public", Project.owner_user_id == current_user.id))
+                q = q.filter(
+                    or_(
+                        func.lower(Project.visibility) == "public",
+                        Project.owner_user_id == current_user.id,
+                    )
+                )
         else:
-            q = q.filter(Project.visibility == "public")
+            q = q.filter(func.lower(Project.visibility) == "public")
 
     if category:
         q = q.filter(Project.category == category.strip())
@@ -199,7 +219,12 @@ def discover_community_projects(
         pat = f"%{search.strip()}%"
         q = q.filter(or_(Project.title.ilike(pat), Project.description.ilike(pat)))
 
-    projects = q.order_by(desc(Project.created_at)).limit(50).all()
+    projects = (
+        q.order_by(desc(Project.created_at))
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+        .all()
+    )
     return [_serialize_project(p, db) for p in projects]
 
 
@@ -310,12 +335,14 @@ def get_project_workspace(
     if project.visibility == "private" and not (is_manager or my_member):
         raise HTTPException(status_code=403, detail="This project is private.")
 
-    linked_issues = (
+    linked_issues_q = (
         db.query(Feedback)
         .join(ProjectIssueLink, ProjectIssueLink.feedback_id == Feedback.id)
         .filter(ProjectIssueLink.project_id == project.id)
-        .all()
     )
+    if not is_manager:
+        linked_issues_q = linked_issues_q.filter(Feedback.is_public.is_(True))
+    linked_issues = linked_issues_q.all()
     members = (
         db.query(ProjectMember, User.name)
         .join(User, User.id == ProjectMember.user_id)
