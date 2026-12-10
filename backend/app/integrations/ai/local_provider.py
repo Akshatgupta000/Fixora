@@ -132,12 +132,14 @@ class LocalNLPProvider(AIProvider):
         max_tokens: int = 4000,
         temperature: float = 0.7,
     ) -> ChatAIResult:
-        user_msg = ""
+        user_msgs = [m.get("content", "").strip() for m in messages if m.get("role") == "user"]
+        assistant_msgs = [m.get("content", "").strip() for m in messages if m.get("role") == "assistant"]
+        user_msg = user_msgs[-1] if user_msgs else ""
+        prev_user_msg = user_msgs[-2] if len(user_msgs) >= 2 else ""
+        prev_assistant_msg = assistant_msgs[-1] if assistant_msgs else ""
         system_msg = ""
         for m in messages:
-            if m.get("role") == "user":
-                user_msg = m.get("content", "").strip()
-            elif m.get("role") == "system":
+            if m.get("role") == "system":
                 system_msg = m.get("content", "")
 
         pred = self.classifier.predict(user_msg or "hello")
@@ -174,14 +176,142 @@ class LocalNLPProvider(AIProvider):
             "database_summary",
             "farewell",
         }
+        lower_msg = user_msg.lower()
+        prev_lower = (prev_assistant_msg + " " + prev_user_msg).lower()
+
+        if "LIVE DATABASE RESULT:" in system_msg:
+            live_block = system_msg.split("LIVE DATABASE RESULT:", 1)[1].split("\nDOCUMENTATION REFERENCE", 1)[0].strip()
+            if live_block:
+                return ChatAIResult(
+                    content=live_block,
+                    token_usage=max(12, len(live_block.split()) + len(user_msg.split())),
+                    model="local-nlp (live-db)",
+                )
+
+        if "what did i" in lower_msg and "ask" in lower_msg:
+            reply = (
+                f'You previously asked: **"{prev_user_msg}"**'
+                if prev_user_msg
+                else "This is the start of our conversation—you haven't asked a previous question yet."
+            )
+            return ChatAIResult(
+                content=reply,
+                token_usage=max(10, len(reply.split()) + len(user_msg.split())),
+                model="local-nlp (memory)",
+            )
+
+        aishe_match = re.search(
+            r"AISHE Directory:\s*(\d+)\s*universities,\s*(\d+)\s*colleges\s*across\s*(\d+)\s*states\s*"
+            r"\(Top university state:\s*([^;]+);\s*Top college state:\s*([^)]+)\)",
+            system_msg,
+        )
+        u_cnt, c_cnt, s_cnt, top_u_state, top_c_state = (
+            aishe_match.groups() if aishe_match else ("0", "0", "0", "N/A", "N/A")
+        )
+
+        if "which state" in lower_msg and ("most" in lower_msg or "highest" in lower_msg):
+            if "college" in prev_lower and "universit" not in prev_lower.split("college")[-1]:
+                reply = f"Based on Fixora's AISHE directory, **{top_c_state}** has the most colleges."
+            else:
+                reply = f"Based on Fixora's AISHE directory, **{top_u_state}** has the most universities (and **{top_c_state}** has the most colleges)."
+            return ChatAIResult(
+                content=reply,
+                token_usage=max(12, len(reply.split()) + len(user_msg.split())),
+                model="local-nlp (aishe-followup)",
+            )
+
+        if any(k in lower_msg for k in ("universit", "college", "aishe")):
+            if "college" in lower_msg and "universit" not in lower_msg:
+                reply = f"Fixora's AISHE directory currently includes **{c_cnt} colleges** across **{s_cnt} states**."
+            elif "universit" in lower_msg and "college" not in lower_msg:
+                reply = f"Fixora's AISHE directory currently includes **{u_cnt} universities** across **{s_cnt} states**."
+            else:
+                reply = (
+                    f"Fixora's AISHE directory currently includes **{u_cnt} universities** and "
+                    f"**{c_cnt} colleges** across **{s_cnt} states**.\n\n"
+                    "You can browse and filter them on the **Universities** and **Colleges** pages."
+                )
+            return ChatAIResult(
+                content=reply,
+                token_usage=max(12, len(reply.split()) + len(user_msg.split())),
+                model="local-nlp (aishe-context)",
+            )
+
+        if any(k in lower_msg for k in ("fixora kya hai", "what is fixora")) and not any(
+            t in lower_msg for t in ("architecture", "tech", "stack", "api", "database", "ai", "matching")
+        ):
+            reply = (
+                "Fixora is a civic engagement and community collaboration platform where citizens report local issues, "
+                "organize community projects, coordinate volunteers/resources, and explore the AISHE university & college directory."
+            )
+            return ChatAIResult(
+                content=reply,
+                token_usage=max(12, len(reply.split()) + len(user_msg.split())),
+                model="local-nlp (fixora-overview)",
+            )
+
+        if "explain" in lower_msg and ("analysis" in lower_msg or "feedback" in lower_msg or "prioritiz" in lower_msg or "priority" in lower_msg):
+            reply = (
+                "Fixora analyzes civic feedback in three steps:\n\n"
+                "1. **Triage & Classification:** Predicts the issue category, department, and urgency.\n"
+                "2. **Sentiment & Clustering:** Measures citizen sentiment and groups related reports.\n"
+                "3. **Routing & Tracking:** Assigns the issue to the right department for resolution."
+            )
+            return ChatAIResult(
+                content=reply,
+                token_usage=max(12, len(reply.split()) + len(user_msg.split())),
+                model="local-nlp (civic-guidance)",
+            )
+
+        is_followup_ref = any(
+            p in lower_msg
+            for p in ("tell me more", "simplify", "second feature", "about them", "about it", "about that", "what about")
+        )
+        if is_followup_ref and prev_assistant_msg:
+            if "second feature" in lower_msg:
+                reply = (
+                    "The second core feature is **Community & Project Collaboration**—citizens can form public or private groups, "
+                    "link civic issues to projects, recruit volunteers, and track resource pledges."
+                )
+            elif "simplify" in lower_msg:
+                reply = "In short: Fixora lets citizens report local issues, organize community projects, and track verified real-world impact."
+            elif "universit" in prev_lower or "college" in prev_lower or "aishe" in prev_lower:
+                reply = (
+                    f"Fixora's AISHE directory covers **{u_cnt} universities** and **{c_cnt} colleges** across **{s_cnt} states** "
+                    f"(led by **{top_u_state}** for universities and **{top_c_state}** for colleges)."
+                )
+            else:
+                reply = (
+                    "Here's a bit more detail: you can explore **Feedback** to report or upvote issues, "
+                    "**Groups** to join local communities, and **Universities/Colleges** to browse the AISHE directory."
+                )
+            return ChatAIResult(
+                content=reply,
+                token_usage=max(12, len(reply.split()) + len(user_msg.split())),
+                model="local-nlp (followup)",
+            )
+
         if intent not in platform_intents or pred.confidence < 0.65:
             comp_pred = self.complaint_classifier.predict(user_msg)
-            if comp_pred["confidence"] >= 0.25:
+            if comp_pred["confidence"] >= 0.55:
                 reply = self.complaint_classifier.format_human_reply(comp_pred)
                 return ChatAIResult(
                     content=reply,
                     token_usage=max(12, len(reply.split()) + len(user_msg.split())),
                     model=f"complaint-mlp ({comp_pred['category']}:{comp_pred['confidence']:.2f})",
+                )
+
+        if "DOCUMENTATION REFERENCE" in system_msg and intent not in {"greeting", "smalltalk", "farewell"}:
+            doc_block = system_msg.split("DOCUMENTATION REFERENCE", 1)[1]
+            src_match = re.search(r"\[Source:\s*([^\]]+)\]\n(.+?)(?:\n---|\Z)", doc_block, re.DOTALL)
+            if src_match:
+                source_label = src_match.group(1).strip()
+                excerpt = re.sub(r"\s+", " ", src_match.group(2)).strip()[:450]
+                reply = f"{excerpt}\n\n*Source: `{source_label}`*"
+                return ChatAIResult(
+                    content=reply,
+                    token_usage=max(15, len(reply.split()) + len(user_msg.split())),
+                    model="local-nlp (doc-rag)",
                 )
 
         if intent == "greeting":
