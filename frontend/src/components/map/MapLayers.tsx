@@ -294,6 +294,16 @@ export function MapViewController({
         map.flyTo([userLocation.lat, userLocation.lng], 13, { duration: 0.6 });
     }, [map, userLocation]);
 
+    useEffect(() => {
+        const container = map.getContainer();
+        if (!container || typeof ResizeObserver === 'undefined') return;
+        const observer = new ResizeObserver(() => {
+            map.invalidateSize({ animate: false });
+        });
+        observer.observe(container);
+        return () => observer.disconnect();
+    }, [map]);
+
     return null;
 }
 

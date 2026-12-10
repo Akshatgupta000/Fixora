@@ -307,7 +307,7 @@ export default function MapPage() {
     return (
         <div
             ref={stageRef}
-            className="flex h-[calc(100vh-3.5rem)] flex-col bg-slate-50 lg:h-screen dark:bg-slate-950"
+            className="flex h-[calc(100vh-3.5rem)] w-full max-w-full flex-col overflow-hidden bg-slate-50 lg:h-screen dark:bg-slate-950"
         >
             {/* Compact Top Intelligence Header & Analytics Strip */}
             <header className="border-b border-blue-200/60 bg-white/90 px-4 py-3 backdrop-blur-md sm:px-6 dark:border-slate-800 dark:bg-slate-900/90">
@@ -546,8 +546,8 @@ export default function MapPage() {
             )}
 
             {/* Main Map + Issue Detail Side Panel */}
-            <div className="relative flex min-h-0 flex-1 overflow-hidden">
-                <div className="relative flex-1">
+            <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden">
+                <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
                     <MapContainer
                         center={[22.5937, 78.9629]}
                         zoom={5}
@@ -556,6 +556,7 @@ export default function MapPage() {
                             [5.5, 67.5],
                             [38.0, 98.0],
                         ]}
+                        maxBoundsViscosity={1.0}
                         zoomControl={false}
                         style={{ height: '100%', width: '100%' }}
                     >
@@ -618,7 +619,7 @@ export default function MapPage() {
                 </div>
 
                 {/* Desktop Side Panel */}
-                <div className="hidden w-96 shrink-0 border-l border-blue-200/60 lg:block dark:border-slate-800">
+                <div className="hidden w-80 shrink-0 border-l border-blue-200/60 lg:block xl:w-96 dark:border-slate-800">
                     <IssueSidePanel
                         issues={filteredPoints}
                         selectedIssue={selectedIssue}
