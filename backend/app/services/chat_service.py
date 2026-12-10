@@ -340,14 +340,6 @@ class ChatService:
             db.add(asst_msg_row)
             conversation.last_activity_at = datetime.now(timezone.utc)
             db.commit()
-        AIResponseCache.get_instance().set(
-            user_message,
-            provider_name,
-            scope_key,
-            cache_cat,
-            ai_result.content,
-            ai_result.model,
-        )
             db.refresh(user_msg_row)
             db.refresh(asst_msg_row)
             return {
