@@ -133,3 +133,4 @@ class AIDataTools:
             for s, c in db.query(Project.status, func.count(Project.id)).group_by(Project.status).all()
         }
         return {"total_projects": int(total), "by_status": by_status}
+
