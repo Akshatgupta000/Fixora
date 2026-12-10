@@ -189,3 +189,39 @@ def test_analytics_dashboard_and_chat(client, citizen_headers, admin_headers, db
     del_conv = client.delete(f"/api/v1/chat/conversations/{conv_id}", headers=admin_headers)
     assert del_conv.status_code == 200
 
+
+def test_background_feedback_analysis_session_lifecycle(db_session, citizen_user):
+    from unittest.mock import MagicMock, patch
+    from app.models.models import Feedback
+    from app.tasks.background import run_feedback_analysis_sync
+
+    fb = Feedback(
+        user_id=citizen_user.id,
+        title="Broken streetlight on Main Rd",
+        body="Streetlight near Main Rd junction has been out for 5 days.",
+        location="Main Rd",
+        status="submitted",
+        is_public=True,
+    )
+    db_session.add(fb)
+    db_session.commit()
+    db_session.refresh(fb)
+
+    # 1. Successful background analysis uses test SessionLocal and populates AI fields
+    run_feedback_analysis_sync(fb.id, force=True)
+    db_session.expire_all()
+    refreshed = db_session.query(Feedback).filter(Feedback.id == fb.id).first()
+    assert refreshed is not None
+    assert refreshed.feedback_type is not None
+    assert refreshed.sentiment is not None
+
+    # 2. Exception during analysis rolls back and closes the background session reliably
+    mock_session = MagicMock()
+    mock_session.query.return_value.filter.return_value.first.return_value = refreshed
+    with patch("app.tasks.background.SessionLocal", return_value=mock_session), patch(
+        "app.tasks.background.analyze_feedback_item", side_effect=RuntimeError("AI failure")
+    ):
+        run_feedback_analysis_sync(fb.id, force=True)
+    mock_session.rollback.assert_called_once()
+    mock_session.close.assert_called_once()
+

@@ -200,7 +200,7 @@ export default function AdminUsersPage() {
                             <tbody className="divide-y">
                                 {data.items.map((u) => {
                                     const isSelf = currentUser?.id === u.id;
-                                    const nextRole: 'admin' | 'citizen' = u.role === 'admin' ? 'citizen' : 'admin';
+                                    const isManagedAdmin = u.role === 'admin';
                                     return (
                                         <tr key={u.id} className="hover:bg-muted/30">
                                             <td className="px-4 py-3">
@@ -248,48 +248,43 @@ export default function AdminUsersPage() {
                                             </td>
                                             <td className="px-4 py-3 text-right">
                                                 <div className="inline-flex items-center gap-2">
-                                                    <button
-                                                        type="button"
-                                                        disabled={isSelf}
-                                                        title={isSelf ? 'Cannot change your own role' : undefined}
-                                                        onClick={() =>
-                                                            setPendingAction({ type: 'role', user: u, nextRole })
-                                                        }
-                                                        className="text-xs border px-2.5 py-1 rounded hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed"
-                                                    >
-                                                        Make {nextRole === 'admin' ? 'Admin' : 'Citizen'}
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        disabled={isSelf && u.is_active}
-                                                        title={
-                                                            isSelf && u.is_active
-                                                                ? 'Cannot deactivate your own account'
-                                                                : undefined
-                                                        }
-                                                        onClick={() =>
-                                                            setPendingAction({
-                                                                type: 'status',
-                                                                user: u,
-                                                                nextActive: !u.is_active,
-                                                            })
-                                                        }
-                                                        className={`inline-flex items-center gap-1 text-xs border px-2.5 py-1 rounded disabled:opacity-40 disabled:cursor-not-allowed ${
-                                                            u.is_active
-                                                                ? 'border-red-200 text-red-600 hover:bg-red-50'
-                                                                : 'border-green-200 text-green-700 hover:bg-green-50'
-                                                        }`}
-                                                    >
-                                                        {u.is_active ? (
-                                                            <>
-                                                                <UserX className="h-3.5 w-3.5" /> Deactivate
-                                                            </>
-                                                        ) : (
-                                                            <>
-                                                                <UserCheck className="h-3.5 w-3.5" /> Activate
-                                                            </>
-                                                        )}
-                                                    </button>
+                                                    {isManagedAdmin ? (
+                                                        <span className="text-xs text-muted-foreground px-2 py-1">
+                                                            Owner-managed
+                                                        </span>
+                                                    ) : (
+                                                        <button
+                                                            type="button"
+                                                            disabled={isSelf && u.is_active}
+                                                            title={
+                                                                isSelf && u.is_active
+                                                                    ? 'Cannot deactivate your own account'
+                                                                    : undefined
+                                                            }
+                                                            onClick={() =>
+                                                                setPendingAction({
+                                                                    type: 'status',
+                                                                    user: u,
+                                                                    nextActive: !u.is_active,
+                                                                })
+                                                            }
+                                                            className={`inline-flex items-center gap-1 text-xs border px-2.5 py-1 rounded disabled:opacity-40 disabled:cursor-not-allowed ${
+                                                                u.is_active
+                                                                    ? 'border-red-200 text-red-600 hover:bg-red-50'
+                                                                    : 'border-green-200 text-green-700 hover:bg-green-50'
+                                                            }`}
+                                                        >
+                                                            {u.is_active ? (
+                                                                <>
+                                                                    <UserX className="h-3.5 w-3.5" /> Deactivate
+                                                                </>
+                                                            ) : (
+                                                                <>
+                                                                    <UserCheck className="h-3.5 w-3.5" /> Activate
+                                                                </>
+                                                            )}
+                                                        </button>
+                                                    )}
                                                 </div>
                                             </td>
                                         </tr>

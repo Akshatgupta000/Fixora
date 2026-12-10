@@ -1,7 +1,9 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight, BrainCircuit, Copy, Gauge, Landmark } from 'lucide-react';
 import { LogoMark } from './art';
-import { scrollToId } from './Nav';
+function scrollToId(id: string) {
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
 
 const steps = [
     { title: 'Report an issue', body: 'Describe what you see, drop a pin, and add a photo. It takes a minute.' },

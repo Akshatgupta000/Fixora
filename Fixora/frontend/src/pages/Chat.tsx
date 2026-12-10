@@ -23,7 +23,7 @@ interface Conversation {
 }
 
 export default function ChatPage() {
-    const { user } = useAuthStore();
+    useAuthStore();
     const [conversations, setConversations] = useState<Conversation[]>([]);
     const [current, setCurrent] = useState<Conversation | null>(null);
     const [messages, setMessages] = useState<Message[]>([]);
@@ -53,8 +53,9 @@ export default function ChatPage() {
             const { data } = await api.get(`/api/v1/chat/conversations/${conv.id}`);
             setCurrent(data.conversation);
             setMessages(data.conversation.messages ?? []);
-        } catch (err: any) {
-            toast.error(err.response?.data?.detail ?? 'Failed to load conversation.');
+        } catch (err: unknown) {
+            const detail = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
+            toast.error(typeof detail === 'string' ? detail : 'Failed to load conversation.');
         } finally {
             setLoading(false);
         }
@@ -67,8 +68,9 @@ export default function ChatPage() {
             setConversations((prev) => [conv, ...prev]);
             setCurrent(conv);
             setMessages([]);
-        } catch (err: any) {
-            toast.error(err.response?.data?.detail ?? 'Failed to create conversation.');
+        } catch (err: unknown) {
+            const detail = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
+            toast.error(typeof detail === 'string' ? detail : 'Failed to create conversation.');
         }
     };
 
@@ -81,8 +83,9 @@ export default function ChatPage() {
                 setCurrent(null);
                 setMessages([]);
             }
-        } catch (err: any) {
-            toast.error(err.response?.data?.detail ?? 'Failed to delete conversation.');
+        } catch (err: unknown) {
+            const detail = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
+            toast.error(typeof detail === 'string' ? detail : 'Failed to delete conversation.');
         }
     };
 
@@ -108,8 +111,9 @@ export default function ChatPage() {
                 setMessages((prev) => [...prev, data.assistant_message]);
             }
             fetchConversations();
-        } catch (err: any) {
-            toast.error(err.response?.data?.detail ?? 'Failed to send message.');
+        } catch (err: unknown) {
+            const detail = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
+            toast.error(typeof detail === 'string' ? detail : 'Failed to send message.');
             setMessages((prev) => prev.filter((m) => m.id !== userMsg.id));
         } finally {
             setSending(false);
@@ -117,13 +121,13 @@ export default function ChatPage() {
     };
 
     return (
-        <div className="flex h-full">
+        <div className="flex h-[calc(100vh-3.5rem)] lg:h-screen">
             {/* Sidebar */}
-            <div className="w-72 border-r flex flex-col shrink-0 bg-muted/30">
-                <div className="p-4 border-b">
+            <div className="flex w-72 shrink-0 flex-col border-r border-blue-100/80 bg-white/80 backdrop-blur-md">
+                <div className="border-b border-blue-100/80 p-4">
                     <button
                         onClick={newConversation}
-                        className="w-full flex items-center gap-2 bg-primary text-primary-foreground px-4 py-2 rounded-md text-sm font-medium hover:bg-primary/90 transition-colors"
+                        className="flex w-full items-center justify-center gap-2 rounded-full bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-blue-700"
                     >
                         <Plus className="h-4 w-4" /> New Chat
                     </button>

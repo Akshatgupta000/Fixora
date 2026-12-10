@@ -20,6 +20,7 @@ from app.models.aishe import (
     DataImportBatch,
     DataQualityIssue,
 )
+from app.models.models import Organization
 from app.schemas.aishe import (
     AISHECollegeOut,
     AISHEStats,
@@ -120,8 +121,27 @@ def list_universities(
 
     items, total = _paginate(q, AISHEUniversity.name, page, page_size, db)
 
+    uni_ids = [u.id for u in items]
+    reg_map: dict[int, tuple[int, str]] = {}
+    if uni_ids:
+        rows = (
+            db.query(Organization.aishe_university_id, Organization.id, Organization.verified_status)
+            .filter(Organization.aishe_university_id.in_(uni_ids))
+            .all()
+        )
+        for aishe_uid, org_id, v_status in rows:
+            if aishe_uid is not None:
+                reg_map[aishe_uid] = (org_id, v_status)
+
+    out_items = []
+    for u in items:
+        item = AISHEUniversityListItem.model_validate(u)
+        if u.id in reg_map:
+            item.registered_organization_id, item.registered_verification_status = reg_map[u.id]
+        out_items.append(item)
+
     return PaginatedUniversities(
-        items=[AISHEUniversityListItem.model_validate(u) for u in items],
+        items=out_items,
         total=total,
         page=page,
         page_size=page_size,
@@ -132,16 +152,30 @@ def list_universities(
 @router.get(
     "/universities/{aishe_code}",
     response_model=AISHEUniversityOut,
-    summary="Get a single AISHE university by AISHE code",
+    summary="Get a single AISHE university by AISHE code or numeric ID",
 )
 def get_university(aishe_code: str, db: Session = Depends(get_db)):
     """Return full details for a single university."""
-    uni = db.execute(
-        select(AISHEUniversity).where(AISHEUniversity.aishe_code == aishe_code.upper())
-    ).scalar_one_or_none()
+    if aishe_code.isdigit():
+        uni = db.execute(
+            select(AISHEUniversity).where(AISHEUniversity.id == int(aishe_code))
+        ).scalar_one_or_none()
+    else:
+        uni = db.execute(
+            select(AISHEUniversity).where(AISHEUniversity.aishe_code == aishe_code.upper())
+        ).scalar_one_or_none()
     if not uni:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="University not found")
-    return AISHEUniversityOut.model_validate(uni)
+    out = AISHEUniversityOut.model_validate(uni)
+    reg = (
+        db.query(Organization.id, Organization.verified_status)
+        .filter(Organization.aishe_university_id == uni.id)
+        .first()
+    )
+    if reg:
+        out.registered_organization_id = reg[0]
+        out.registered_verification_status = reg[1]
+    return out
 
 
 @router.get(
@@ -184,8 +218,27 @@ def list_colleges(
 
     items, total = _paginate(q, AISHECollege.name, page, page_size, db)
 
+    col_ids = [c.id for c in items]
+    reg_map: dict[int, tuple[int, str]] = {}
+    if col_ids:
+        rows = (
+            db.query(Organization.aishe_college_id, Organization.id, Organization.verified_status)
+            .filter(Organization.aishe_college_id.in_(col_ids))
+            .all()
+        )
+        for aishe_cid, org_id, v_status in rows:
+            if aishe_cid is not None:
+                reg_map[aishe_cid] = (org_id, v_status)
+
+    out_items = []
+    for c in items:
+        item = AISHECollegeListItem.model_validate(c)
+        if c.id in reg_map:
+            item.registered_organization_id, item.registered_verification_status = reg_map[c.id]
+        out_items.append(item)
+
     return PaginatedColleges(
-        items=[AISHECollegeListItem.model_validate(c) for c in items],
+        items=out_items,
         total=total,
         page=page,
         page_size=page_size,
@@ -196,16 +249,30 @@ def list_colleges(
 @router.get(
     "/colleges/{aishe_code}",
     response_model=AISHECollegeOut,
-    summary="Get a single AISHE college by AISHE code",
+    summary="Get a single AISHE college by AISHE code or numeric ID",
 )
 def get_college(aishe_code: str, db: Session = Depends(get_db)):
     """Return full details for a single college."""
-    college = db.execute(
-        select(AISHECollege).where(AISHECollege.aishe_code == aishe_code.upper())
-    ).scalar_one_or_none()
+    if aishe_code.isdigit():
+        college = db.execute(
+            select(AISHECollege).where(AISHECollege.id == int(aishe_code))
+        ).scalar_one_or_none()
+    else:
+        college = db.execute(
+            select(AISHECollege).where(AISHECollege.aishe_code == aishe_code.upper())
+        ).scalar_one_or_none()
     if not college:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="College not found")
-    return AISHECollegeOut.model_validate(college)
+    out = AISHECollegeOut.model_validate(college)
+    reg = (
+        db.query(Organization.id, Organization.verified_status)
+        .filter(Organization.aishe_college_id == college.id)
+        .first()
+    )
+    if reg:
+        out.registered_organization_id = reg[0]
+        out.registered_verification_status = reg[1]
+    return out
 
 
 # ---------------------------------------------------------------------------

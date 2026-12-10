@@ -24,10 +24,15 @@ def db_session():
     )
     Base.metadata.create_all(bind=engine)
     TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+    import app.tasks.background as bg_tasks
+
+    orig_session_local = bg_tasks.SessionLocal
+    bg_tasks.SessionLocal = TestingSessionLocal
     session = TestingSessionLocal()
     try:
         yield session
     finally:
+        bg_tasks.SessionLocal = orig_session_local
         session.close()
 
 

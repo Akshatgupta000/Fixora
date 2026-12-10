@@ -140,7 +140,7 @@ def get_challenge(challenge_id: int, db: Session = Depends(get_db)) -> dict[str,
 def match_universities(
     challenge_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_officer_or_admin),
 ) -> dict[str, object]:
     challenge = db.query(InnovationChallenge).filter(InnovationChallenge.id == challenge_id).first()
     if not challenge:
@@ -153,7 +153,7 @@ def match_universities(
 def match_industry(
     challenge_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_officer_or_admin),
 ) -> dict[str, object]:
     challenge = db.query(InnovationChallenge).filter(InnovationChallenge.id == challenge_id).first()
     if not challenge:

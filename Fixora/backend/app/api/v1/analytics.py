@@ -1,8 +1,8 @@
 from datetime import datetime, timedelta, timezone
-from typing import Any
+from typing import Any, Optional
 
-from fastapi import APIRouter, BackgroundTasks, Depends
-from sqlalchemy import desc, func
+from fastapi import APIRouter, BackgroundTasks, Depends, Query
+from sqlalchemy import desc, func, or_
 from sqlalchemy.orm import Session, joinedload
 
 from app.api.deps import get_current_user, require_admin, require_officer_or_admin
@@ -87,68 +87,174 @@ def get_job_progress(key: str) -> JobProgressOut:
 
 @router.get("/dashboard/summary")
 def get_dashboard_summary(
+    location: Optional[str] = Query(default=None, max_length=255),
+    days: Optional[int] = Query(default=None, ge=1, le=3650),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> dict[str, Any]:
-    total_feedback = db.query(func.count(Feedback.id)).scalar() or 0
-    active_citizens = db.query(func.count(func.distinct(Feedback.user_id))).scalar() or 0
-    resolved_count = db.query(func.count(Feedback.id)).filter(Feedback.status.in_(["resolved", "implemented"])).scalar() or 0
-    response_rate = round((resolved_count / total_feedback) * 100, 1) if total_feedback > 0 else 0.0
+    excluded_statuses = ("rejected", "invalid", "duplicate")
+    resolved_statuses = ("resolved", "implemented", "addressed")
+
+    base_q = db.query(Feedback).filter(
+        Feedback.is_public.is_(True),
+        or_(Feedback.status.is_(None), func.lower(Feedback.status).notin_(excluded_statuses)),
+    )
+
+    location_filter = location.strip() if location and location.strip() else None
+    if location_filter:
+        base_q = base_q.filter(
+            Feedback.location.isnot(None),
+            func.lower(func.trim(Feedback.location)).like(f"%{location_filter.lower()}%"),
+        )
+
+    if days is not None:
+        cutoff = datetime.now(timezone.utc) - timedelta(days=days)
+        base_q = base_q.filter(Feedback.created_at >= cutoff)
+
+    eligible_report_count = (
+        base_q.with_entities(func.count(func.distinct(Feedback.id))).scalar() or 0
+    )
+    resolved_count = (
+        base_q.filter(Feedback.status.isnot(None), func.lower(Feedback.status).in_(resolved_statuses))
+        .with_entities(func.count(func.distinct(Feedback.id)))
+        .scalar()
+        or 0
+    )
+    response_rate_pct: Optional[float] = (
+        round((resolved_count / eligible_report_count) * 100, 1)
+        if eligible_report_count > 0
+        else None
+    )
+    active_citizens = (
+        base_q.join(User, User.id == Feedback.user_id)
+        .filter(func.lower(User.role) != "admin")
+        .with_entities(func.count(func.distinct(Feedback.user_id)))
+        .scalar()
+        or 0
+    )
 
     type_colors = {
         "suggestion": "#45ADF2",
         "problem": "#FB7185",
-        "complaint": "#FB7185",
+        "complaint": "#F59E0B",
         "question": "#A78BFA",
         "praise": "#34D399",
         "compliment": "#34D399",
+        "other": "#94A3B8",
     }
-    type_rows = db.query(Feedback.feedback_type, func.count(Feedback.id)).group_by(Feedback.feedback_type).all()
-    feedback_by_type = [
-        {
-            "name": (ft or "other").capitalize(),
-            "value": cnt,
-            "color": type_colors.get((ft or "").lower(), "#94A3B8"),
-        }
-        for ft, cnt in type_rows
-    ]
-
-    sentiment_rows = (
-        db.query(Feedback.sentiment, func.count(Feedback.id))
-        .filter(Feedback.sentiment.isnot(None))
-        .group_by(Feedback.sentiment)
+    type_rows = (
+        base_q.with_entities(Feedback.feedback_type, func.count(func.distinct(Feedback.id)))
+        .group_by(Feedback.feedback_type)
         .all()
     )
-    total_sent = sum(c for _, c in sentiment_rows) or 1
-    sent_colors = {"positive": "#34D399", "neutral": "#A78BFA", "negative": "#FB7185"}
-    sentiment_distribution = [
+    merged_types: dict[str, int] = {}
+    for ft, cnt in type_rows:
+        key = (ft or "").strip().lower() or "other"
+        merged_types[key] = merged_types.get(key, 0) + int(cnt or 0)
+    feedback_by_type = [
         {
-            "name": (s or "neutral").capitalize(),
-            "value": round((cnt / total_sent) * 100),
-            "color": sent_colors.get((s or "").lower(), "#A78BFA"),
+            "name": key.replace("_", " ").capitalize(),
+            "value": cnt,
+            "color": type_colors.get(key, "#94A3B8"),
         }
-        for s, cnt in sentiment_rows
+        for key, cnt in sorted(merged_types.items(), key=lambda item: (-item[1], item[0]))
     ]
 
-    loc_rows = (
-        db.query(Feedback.location, func.count(Feedback.id))
-        .filter(Feedback.location.isnot(None))
-        .group_by(Feedback.location)
-        .order_by(desc(func.count(Feedback.id)))
-        .limit(5)
+    # Sentiment strictly from valid, completed, non-spam AIAnalysis records (latest per issue)
+    analysis_rows = (
+        base_q.join(AIAnalysis, AIAnalysis.feedback_id == Feedback.id)
+        .filter(
+            AIAnalysis.processing_status == "completed",
+            AIAnalysis.is_spam.is_(False),
+            AIAnalysis.sentiment.isnot(None),
+        )
+        .with_entities(
+            Feedback.id,
+            AIAnalysis.sentiment,
+            AIAnalysis.analysis_date,
+            AIAnalysis.id,
+        )
+        .order_by(Feedback.id.asc(), desc(AIAnalysis.analysis_date), desc(AIAnalysis.id))
         .all()
+    )
+    latest_sentiment_by_issue: dict[int, str] = {}
+    for fb_id, sent, _adate, _aid in analysis_rows:
+        if fb_id in latest_sentiment_by_issue:
+            continue
+        norm_sent = (sent or "").strip().lower()
+        if norm_sent in {"positive", "neutral", "negative"}:
+            latest_sentiment_by_issue[fb_id] = norm_sent
+
+    analyzed_count = len(latest_sentiment_by_issue)
+    sentiment_counts = {"positive": 0, "neutral": 0, "negative": 0}
+    for norm_sent in latest_sentiment_by_issue.values():
+        sentiment_counts[norm_sent] += 1
+
+    sent_colors = {"positive": "#34D399", "neutral": "#A78BFA", "negative": "#FB7185"}
+    if analyzed_count > 0:
+        pos_pct = round((sentiment_counts["positive"] / analyzed_count) * 100, 1)
+        neu_pct = round((sentiment_counts["neutral"] / analyzed_count) * 100, 1)
+        neg_pct = round((sentiment_counts["negative"] / analyzed_count) * 100, 1)
+        sentiment_distribution = [
+            {"name": label.capitalize(), "value": pct, "color": sent_colors[label]}
+            for label, pct in (
+                ("positive", pos_pct),
+                ("neutral", neu_pct),
+                ("negative", neg_pct),
+            )
+            if sentiment_counts[label] > 0
+        ]
+    else:
+        pos_pct = 0.0
+        neu_pct = 0.0
+        neg_pct = 0.0
+        sentiment_distribution = []
+
+    coverage_pct = (
+        round((analyzed_count / eligible_report_count) * 100, 1)
+        if eligible_report_count > 0
+        else 0.0
+    )
+    low_sample = 0 < analyzed_count < 5
+
+    # Top area from normalized non-empty Feedback.location values
+    loc_raw_rows = (
+        base_q.filter(Feedback.location.isnot(None))
+        .with_entities(Feedback.id, Feedback.location)
+        .all()
+    )
+    loc_groups: dict[str, dict[str, Any]] = {}
+    seen_fb_locs: set[int] = set()
+    for fb_id, raw_loc in loc_raw_rows:
+        if fb_id in seen_fb_locs:
+            continue
+        cleaned = " ".join((raw_loc or "").strip().split())
+        if not cleaned:
+            continue
+        seen_fb_locs.add(fb_id)
+        norm_key = cleaned.lower()
+        if norm_key not in loc_groups:
+            loc_groups[norm_key] = {"name": cleaned, "count": 0}
+        loc_groups[norm_key]["count"] += 1
+
+    sorted_locs = sorted(
+        loc_groups.values(),
+        key=lambda item: (-item["count"], item["name"].lower()),
     )
     loc_palette = ["#45ADF2", "#A78BFA", "#FB7185", "#38BDF8", "#34D399"]
     location_distribution = [
-        {"name": loc, "value": cnt, "color": loc_palette[i % len(loc_palette)]}
-        for i, (loc, cnt) in enumerate(loc_rows)
-        if loc
+        {"name": item["name"], "value": item["count"], "color": loc_palette[i % len(loc_palette)]}
+        for i, item in enumerate(sorted_locs[:5])
     ]
+    top_area = (
+        {"name": sorted_locs[0]["name"], "report_count": sorted_locs[0]["count"]}
+        if sorted_locs
+        else {"name": None, "report_count": 0}
+    )
 
     recent_items = (
-        db.query(Feedback)
-        .options(joinedload(Feedback.user), joinedload(Feedback.comments), joinedload(Feedback.votes))
-        .order_by(desc(Feedback.created_at))
+        base_q.options(joinedload(Feedback.user), joinedload(Feedback.comments), joinedload(Feedback.votes))
+        .order_by(desc(Feedback.created_at), desc(Feedback.id))
         .limit(5)
         .all()
     )
@@ -169,15 +275,42 @@ def get_dashboard_summary(
 
     return {
         "stats": {
-            "total_feedback": total_feedback,
+            "total_feedback": eligible_report_count,
             "active_citizens": active_citizens,
-            "response_rate": f"{response_rate}%",
+            "response_rate": f"{response_rate_pct}%" if response_rate_pct is not None else "0.0%",
             "resolved_count": resolved_count,
+        },
+        "community_response_rate": {
+            "percentage": response_rate_pct,
+            "resolved_count": resolved_count,
+            "eligible_report_count": eligible_report_count,
+        },
+        "community_activity": {
+            "resolved": resolved_count,
+            "reports": eligible_report_count,
+            "citizens": active_citizens,
         },
         "feedback_by_type": feedback_by_type,
         "sentiment_distribution": sentiment_distribution,
+        "community_sentiment": {
+            "positive": pos_pct,
+            "neutral": neu_pct,
+            "negative": neg_pct,
+            "analyzed_count": analyzed_count,
+            "eligible_count": eligible_report_count,
+            "coverage_percentage": coverage_pct,
+            "low_sample": low_sample,
+        },
         "location_distribution": location_distribution,
+        "top_area": top_area,
         "recent_feedback": recent_feedback,
+        "scope": {
+            "visibility": "public",
+            "excluded_statuses": list(excluded_statuses),
+            "location": location_filter,
+            "days": days,
+        },
+        "generated_at": datetime.now(timezone.utc).isoformat(),
     }
 
 

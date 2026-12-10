@@ -2,7 +2,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import List
 
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _BACKEND_DIR = Path(__file__).resolve().parents[2]
@@ -81,6 +81,19 @@ class Settings(BaseSettings):
         if url.startswith("postgresql://"):
             return "postgresql+psycopg://" + url[len("postgresql://"):]
         return url
+
+    @model_validator(mode="after")
+    def validate_production_security(self) -> "Settings":
+        env = (self.APP_ENV or "").strip().lower()
+        if env not in {"local", "dev", "development", "test", "testing"}:
+            if self.AUTH_DISABLED:
+                raise ValueError("AUTH_DISABLED cannot be enabled in non-local environments.")
+            secret = (self.SECRET_KEY or "").strip()
+            if secret in {"", "change-me-in-production-use-a-long-random-string", "secret", "changeme"} or len(secret) < 32:
+                raise ValueError(
+                    "SECRET_KEY must be set to a strong non-default value (at least 32 characters) in non-local environments."
+                )
+        return self
 
     @property
     def cors_origins_list(self) -> List[str]:

@@ -22,6 +22,7 @@ def run_feedback_analysis_sync(feedback_id: int, force: bool = False) -> None:
             return
         analyze_feedback_item(db, feedback, force=force)
     except Exception as exc:
+        db.rollback()
         logger.error("Background feedback analysis failed for id=%s: %s", feedback_id, exc)
     finally:
         db.close()
@@ -33,6 +34,7 @@ def run_ai_analytics_sync(user_id: int | None = None) -> None:
     try:
         generate_and_cache_analytics(db, user_id=user_id)
     except Exception as exc:
+        db.rollback()
         logger.error("Background AI analytics generation failed: %s", exc)
         existing = cache.get(ANALYTICS_STATUS_KEY)
         if not isinstance(existing, dict) or existing.get("status") != "failed":

@@ -7,23 +7,32 @@ import { FolderKanban, ArrowUpRight, Rocket, BarChart2, CheckCircle } from 'luci
 
 export default function ProjectsPage() {
     const { user } = useAuthStore();
-    const isOfficer = user?.role === 'admin' || user?.role === 'government_officer';
+    const isOfficer = user?.role === 'admin';
     const [projects, setProjects] = useState<Project[]>([]);
     const [selectedId, setSelectedId] = useState<number | null>(null);
     const [detail, setDetail] = useState<{
         project: Project;
         irl_definitions: IRLDefinition[];
+        milestones: Array<{ id: number; title: string; target_irl: string; status: string }>;
+        collaborations: Array<{ id: number; industry_org_id: number; collaboration_type: string; description: string; status: string }>;
         pilots: Array<{ id: number; target_community: string; location: string; status: string }>;
         deployments: Array<{ id: number; location: string; operational_status: string; estimated_beneficiaries: number }>;
         impact_assessments: Array<{
             id: number;
             total_impact_score: number;
             status: string;
+            measurement_stage?: string;
+            methodology_notes?: string | null;
             reduction_percentage: number | null;
         }>;
     } | null>(null);
 
     const [irlReason, setIrlReason] = useState('');
+    const [milestoneTitle, setMilestoneTitle] = useState('');
+    const [pilotCommunity, setPilotCommunity] = useState('');
+    const [pilotLocation, setPilotLocation] = useState('');
+    const [deployLocation, setDeployLocation] = useState('');
+    const [deployBeneficiaries, setDeployBeneficiaries] = useState(250);
     const [impactForm, setImpactForm] = useState({
         target_population: 500,
         raw_beneficiaries_count: 350,
@@ -32,6 +41,8 @@ export default function ProjectsPage() {
         citizen_satisfaction_avg: 4.3,
         has_sustainability_plan: true,
         is_deployment_active: true,
+        measurement_stage: 'MEASURED',
+        methodology_notes: '',
     });
 
     const loadProjects = () => {
@@ -71,8 +82,60 @@ export default function ProjectsPage() {
             setIrlReason('');
             loadDetail(detail.project.id);
             loadProjects();
-        } catch (err: any) {
-            toast.error(err.response?.data?.detail ?? 'IRL advancement blocked');
+        } catch (err: unknown) {
+            const detail = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
+            toast.error(typeof detail === 'string' ? detail : 'IRL advancement blocked');
+        }
+    };
+
+    const handleAddMilestone = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!detail || !milestoneTitle.trim()) return;
+        try {
+            await api.post(`/api/v1/projects/${detail.project.id}/milestones`, {
+                title: milestoneTitle.trim(),
+                target_irl: detail.project.current_irl,
+            });
+            toast.success('Milestone added');
+            setMilestoneTitle('');
+            loadDetail(detail.project.id);
+        } catch {
+            toast.error('Failed to add milestone');
+        }
+    };
+
+    const handleAddPilot = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!detail || !pilotCommunity.trim() || !pilotLocation.trim()) return;
+        try {
+            await api.post(`/api/v1/projects/${detail.project.id}/pilots`, {
+                target_community: pilotCommunity.trim(),
+                location: pilotLocation.trim(),
+                objectives: `Community pilot for ${detail.project.title}`,
+            });
+            toast.success('Pilot registered');
+            setPilotCommunity('');
+            setPilotLocation('');
+            loadDetail(detail.project.id);
+        } catch {
+            toast.error('Failed to register pilot');
+        }
+    };
+
+    const handleAddDeployment = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!detail || !deployLocation.trim()) return;
+        try {
+            await api.post(`/api/v1/projects/${detail.project.id}/deployments`, {
+                location: deployLocation.trim(),
+                operational_status: 'active',
+                estimated_beneficiaries: deployBeneficiaries,
+            });
+            toast.success('Deployment registered');
+            setDeployLocation('');
+            loadDetail(detail.project.id);
+        } catch {
+            toast.error('Failed to register deployment');
         }
     };
 
@@ -101,176 +164,297 @@ export default function ProjectsPage() {
         }
     };
 
+    const cardSurface =
+        'rounded-3xl border border-white/80 bg-white/90 shadow-[0_12px_36px_-12px_rgba(30,64,175,0.18)] backdrop-blur-sm';
+
     return (
-        <div className="p-8 space-y-6">
-            <div>
-                <h1 className="text-2xl font-bold flex items-center gap-2">
-                    <FolderKanban className="h-6 w-6 text-primary" /> Civic Innovation Projects & IRL Tracking
-                </h1>
-                <p className="text-sm text-muted-foreground">
-                    Track projects from IRL-1 (Problem Validated) through IRL-9 (Impact Verified) with pilots, deployments, and impact analytics.
-                </p>
-            </div>
+        <div
+            className="relative min-h-full overflow-x-hidden px-4 py-6 sm:px-6 lg:px-8 lg:py-8"
+            style={{
+                background:
+                    'radial-gradient(60rem 30rem at 85% -5%, rgba(255,255,255,.92), transparent 60%), radial-gradient(45rem 25rem at 0% 20%, rgba(224,242,254,.92), transparent 65%), linear-gradient(180deg, #DBEAFE 0%, #E0F2FE 45%, #F0F9FF 78%, #EFF6FF 100%)',
+            }}
+        >
+            <div className="relative mx-auto max-w-[1520px] space-y-6">
+                <header className="border-b border-blue-200/60 pb-5">
+                    <span className="mb-2.5 inline-flex items-center gap-1.5 rounded-full bg-white/85 px-3 py-1 text-xs font-medium text-blue-900 ring-1 ring-blue-100/80">
+                        <FolderKanban className="h-3.5 w-3.5 text-blue-700" />
+                        Innovation Readiness
+                    </span>
+                    <h1 className="font-serif text-3xl font-normal tracking-tight text-blue-950 sm:text-4xl">
+                        Civic Innovation Projects &amp; IRL Tracking
+                    </h1>
+                    <p className="mt-1 max-w-2xl text-sm text-slate-600">
+                        Track projects from IRL-1 (Problem Validated) through IRL-9 (Impact Verified) with pilots, deployments, and impact analytics.
+                    </p>
+                </header>
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <div className="space-y-3">
-                    {projects.length === 0 ? (
-                        <div className="bg-card border rounded-xl p-6 text-sm text-muted-foreground text-center">
-                            No active projects yet. Approve a challenge proposal to start a project.
-                        </div>
-                    ) : (
-                        projects.map((p) => (
-                            <button
-                                key={p.id}
-                                onClick={() => loadDetail(p.id)}
-                                className={`w-full text-left bg-card border rounded-xl p-4 transition-colors hover:border-primary ${
-                                    selectedId === p.id ? 'border-primary ring-1 ring-primary' : ''
-                                }`}
-                            >
-                                <div className="flex items-center justify-between text-xs mb-1">
-                                    <span className="font-mono px-2 py-0.5 rounded bg-blue-100 text-blue-800">{p.current_irl}</span>
-                                    <span className="uppercase text-muted-foreground">{p.status}</span>
-                                </div>
-                                <p className="font-semibold text-sm">{p.title}</p>
-                                <p className="text-xs text-muted-foreground mt-1">{p.department ?? 'General'}</p>
-                            </button>
-                        ))
-                    )}
-                </div>
-
-                <div className="lg:col-span-2">
-                    {!detail ? (
-                        <div className="bg-card border rounded-xl p-10 text-center text-muted-foreground text-sm">
-                            Select a project to inspect its IRL readiness progression, pilots, deployments, and impact score.
-                        </div>
-                    ) : (
-                        <div className="space-y-6">
-                            <div className="bg-card border rounded-xl p-6 space-y-4">
-                                <div className="flex items-center justify-between">
-                                    <h2 className="text-xl font-bold">{detail.project.title}</h2>
-                                    <span className="px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-bold">
-                                        {detail.project.current_irl}
-                                    </span>
-                                </div>
-
-                                <div className="grid grid-cols-5 sm:grid-cols-10 gap-1.5">
-                                    {detail.irl_definitions.map((d) => {
-                                        const curOrder = detail.irl_definitions.find((x) => x.level === detail.project.current_irl)?.order ?? 0;
-                                        const active = d.order <= curOrder;
-                                        return (
-                                            <div
-                                                key={d.level}
-                                                title={d.name}
-                                                className={`text-center py-1.5 rounded text-[11px] font-medium ${
-                                                    active ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'
-                                                }`}
-                                            >
-                                                {d.label}
-                                            </div>
-                                        );
-                                    })}
-                                </div>
-
-                                {isOfficer && (
-                                    <div className="flex gap-2 pt-2 border-t">
-                                        <input
-                                            placeholder="Evidence / reason for advancing to next IRL"
-                                            value={irlReason}
-                                            onChange={(e) => setIrlReason(e.target.value)}
-                                            className="flex-1 border rounded-md px-3 py-1.5 text-sm bg-background"
-                                        />
-                                        <button
-                                            onClick={handleAdvanceIRL}
-                                            className="flex items-center gap-1 bg-primary text-primary-foreground px-3 py-1.5 rounded-md text-sm font-medium"
-                                        >
-                                            <ArrowUpRight className="h-4 w-4" /> Advance IRL
-                                        </button>
+                <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+                    <div className="space-y-3">
+                        {projects.length === 0 ? (
+                            <div className={`${cardSurface} p-6 text-center text-sm text-slate-600`}>
+                                No active projects yet. Approve a challenge proposal to start a project.
+                            </div>
+                        ) : (
+                            projects.map((p) => (
+                                <button
+                                    key={p.id}
+                                    onClick={() => loadDetail(p.id)}
+                                    className={`w-full text-left ${cardSurface} p-5 transition-all hover:-translate-y-0.5 hover:border-blue-300 ${
+                                        selectedId === p.id ? 'border-blue-500 ring-2 ring-blue-500/20' : ''
+                                    }`}
+                                >
+                                    <div className="mb-2 flex items-center justify-between text-xs">
+                                        <span className="rounded-full bg-blue-50 px-2.5 py-0.5 font-mono font-medium text-blue-800 ring-1 ring-blue-100">
+                                            {p.current_irl}
+                                        </span>
+                                        <span className="font-medium uppercase tracking-wide text-slate-500">{p.status}</span>
                                     </div>
-                                )}
-                            </div>
+                                    <p className="font-serif text-xl leading-snug text-blue-950">{p.title}</p>
+                                    <p className="mt-1 text-xs text-slate-500">{p.department ?? 'General'}</p>
+                                </button>
+                            ))
+                        )}
+                    </div>
 
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                <div className="bg-card border rounded-xl p-5 space-y-2">
-                                    <h3 className="font-semibold text-sm flex items-center gap-1.5">
-                                        <Rocket className="h-4 w-4" /> Pilots ({detail.pilots.length})
-                                    </h3>
-                                    {detail.pilots.map((pl) => (
-                                        <div key={pl.id} className="text-xs bg-muted/40 rounded p-2">
-                                            {pl.target_community} — {pl.location} ({pl.status})
-                                        </div>
-                                    ))}
-                                </div>
-                                <div className="bg-card border rounded-xl p-5 space-y-2">
-                                    <h3 className="font-semibold text-sm">Deployments ({detail.deployments.length})</h3>
-                                    {detail.deployments.map((dp) => (
-                                        <div key={dp.id} className="text-xs bg-muted/40 rounded p-2">
-                                            {dp.location} · {dp.operational_status} · Est. {dp.estimated_beneficiaries} beneficiaries
-                                        </div>
-                                    ))}
-                                </div>
+                    <div className="lg:col-span-2">
+                        {!detail ? (
+                            <div className={`${cardSurface} p-10 text-center text-sm text-slate-600`}>
+                                Select a project to inspect its IRL readiness progression, pilots, deployments, and impact score.
                             </div>
+                        ) : (
+                            <div className="space-y-6">
+                                <div className={`${cardSurface} space-y-4 p-6`}>
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <h2 className="font-serif text-2xl font-normal text-blue-950">{detail.project.title}</h2>
+                                        <span className="rounded-full bg-blue-700 px-3.5 py-1 text-xs font-semibold text-white">
+                                            {detail.project.current_irl}
+                                        </span>
+                                    </div>
 
-                            <div className="bg-card border rounded-xl p-6 space-y-4">
-                                <h3 className="font-semibold text-sm flex items-center gap-2">
-                                    <BarChart2 className="h-4 w-4" /> Impact Assessments ({detail.impact_assessments.length})
-                                </h3>
-                                {detail.impact_assessments.map((ia) => (
-                                    <div key={ia.id} className="border rounded-lg p-3 flex items-center justify-between">
-                                        <div>
-                                            <span className="font-bold text-primary text-lg">{ia.total_impact_score}/100</span>
-                                            <span className="text-xs text-muted-foreground ml-2 capitalize">
-                                                Status: {ia.status}
-                                                {ia.reduction_percentage != null && ` · Problem reduced ${ia.reduction_percentage}%`}
-                                            </span>
-                                        </div>
-                                        {isOfficer && ia.status !== 'verified' && (
+                                    <div className="grid grid-cols-5 gap-1.5 sm:grid-cols-10">
+                                        {detail.irl_definitions.map((d) => {
+                                            const curOrder = detail.irl_definitions.find((x) => x.level === detail.project.current_irl)?.order ?? 0;
+                                            const active = d.order <= curOrder;
+                                            return (
+                                                <div
+                                                    key={d.level}
+                                                    title={d.name}
+                                                    className={`rounded-xl py-1.5 text-center text-[11px] font-medium transition-colors ${
+                                                        active ? 'bg-blue-700 text-white' : 'bg-blue-50/80 text-slate-500'
+                                                    }`}
+                                                >
+                                                    {d.label}
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+
+                                    {isOfficer && (
+                                        <div className="flex flex-wrap gap-2 border-t border-blue-100/70 pt-3">
+                                            <input
+                                                placeholder="Evidence / reason for advancing to next IRL"
+                                                value={irlReason}
+                                                onChange={(e) => setIrlReason(e.target.value)}
+                                                className="min-w-[200px] flex-1 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                                            />
                                             <button
-                                                onClick={() => handleVerifyImpact(ia.id)}
-                                                className="flex items-center gap-1 text-xs bg-emerald-600 text-white px-3 py-1 rounded"
+                                                onClick={handleAdvanceIRL}
+                                                className="inline-flex items-center gap-1.5 rounded-full bg-yellow-400 px-4 py-2 text-sm font-semibold text-slate-900 shadow-xs transition-colors hover:bg-yellow-300"
                                             >
-                                                <CheckCircle className="h-3.5 w-3.5" /> Verify Impact
+                                                <ArrowUpRight className="h-4 w-4" /> Advance IRL
                                             </button>
+                                        </div>
+                                    )}
+                                </div>
+
+                                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                                    <div className={`${cardSurface} space-y-2.5 p-5`}>
+                                        <h3 className="flex items-center gap-2 font-serif text-lg text-blue-950">
+                                            <Rocket className="h-4 w-4 text-blue-600" /> Pilots ({detail.pilots.length})
+                                        </h3>
+                                        {detail.pilots.map((pl) => (
+                                            <div key={pl.id} className="rounded-2xl bg-blue-50/70 p-2.5 text-xs text-slate-700">
+                                                {pl.target_community} — {pl.location} ({pl.status})
+                                            </div>
+                                        ))}
+                                        {isOfficer && (
+                                            <form onSubmit={handleAddPilot} className="flex gap-1.5 pt-2">
+                                                <input
+                                                    placeholder="Community"
+                                                    value={pilotCommunity}
+                                                    onChange={(e) => setPilotCommunity(e.target.value)}
+                                                    className="flex-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs focus:border-blue-500 focus:outline-none"
+                                                />
+                                                <input
+                                                    placeholder="Location"
+                                                    value={pilotLocation}
+                                                    onChange={(e) => setPilotLocation(e.target.value)}
+                                                    className="flex-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs focus:border-blue-500 focus:outline-none"
+                                                />
+                                                <button type="submit" className="rounded-full bg-blue-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-800">
+                                                    Add
+                                                </button>
+                                            </form>
                                         )}
                                     </div>
-                                ))}
 
-                                <form onSubmit={handleAddImpact} className="grid grid-cols-2 md:grid-cols-4 gap-3 pt-3 border-t">
-                                    <div>
-                                        <label className="text-xs text-muted-foreground">Beneficiaries</label>
-                                        <input
-                                            type="number"
-                                            value={impactForm.raw_beneficiaries_count}
-                                            onChange={(e) => setImpactForm({ ...impactForm, raw_beneficiaries_count: Number(e.target.value) })}
-                                            className="w-full border rounded px-2 py-1 text-sm bg-background"
-                                        />
+                                    <div className={`${cardSurface} space-y-2.5 p-5`}>
+                                        <h3 className="font-serif text-lg text-blue-950">Deployments ({detail.deployments.length})</h3>
+                                        {detail.deployments.map((dp) => (
+                                            <div key={dp.id} className="rounded-2xl bg-blue-50/70 p-2.5 text-xs text-slate-700">
+                                                {dp.location} · {dp.operational_status} · Est. {dp.estimated_beneficiaries} beneficiaries
+                                            </div>
+                                        ))}
+                                        {isOfficer && (
+                                            <form onSubmit={handleAddDeployment} className="flex gap-1.5 pt-2">
+                                                <input
+                                                    placeholder="Deployment Location"
+                                                    value={deployLocation}
+                                                    onChange={(e) => setDeployLocation(e.target.value)}
+                                                    className="flex-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs focus:border-blue-500 focus:outline-none"
+                                                />
+                                                <input
+                                                    type="number"
+                                                    value={deployBeneficiaries}
+                                                    onChange={(e) => setDeployBeneficiaries(Number(e.target.value))}
+                                                    className="w-20 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs focus:border-blue-500 focus:outline-none"
+                                                />
+                                                <button type="submit" className="rounded-full bg-blue-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-800">
+                                                    Add
+                                                </button>
+                                            </form>
+                                        )}
                                     </div>
-                                    <div>
-                                        <label className="text-xs text-muted-foreground">Baseline</label>
-                                        <input
-                                            type="number"
-                                            value={impactForm.baseline_value}
-                                            onChange={(e) => setImpactForm({ ...impactForm, baseline_value: Number(e.target.value) })}
-                                            className="w-full border rounded px-2 py-1 text-sm bg-background"
-                                        />
+                                </div>
+
+                                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                                    <div className={`${cardSurface} space-y-2.5 p-5`}>
+                                        <h3 className="font-serif text-lg text-blue-950">Milestones ({detail.milestones?.length ?? 0})</h3>
+                                        {(detail.milestones || []).map((ms) => (
+                                            <div key={ms.id} className="flex justify-between rounded-2xl bg-blue-50/70 p-2.5 text-xs text-slate-700">
+                                                <span>{ms.title}</span>
+                                                <span className="font-mono text-slate-500">{ms.target_irl} · {ms.status}</span>
+                                            </div>
+                                        ))}
+                                        {isOfficer && (
+                                            <form onSubmit={handleAddMilestone} className="flex gap-1.5 pt-2">
+                                                <input
+                                                    placeholder="New milestone title"
+                                                    value={milestoneTitle}
+                                                    onChange={(e) => setMilestoneTitle(e.target.value)}
+                                                    className="flex-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs focus:border-blue-500 focus:outline-none"
+                                                />
+                                                <button type="submit" className="rounded-full bg-blue-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-800">
+                                                    Add
+                                                </button>
+                                            </form>
+                                        )}
                                     </div>
-                                    <div>
-                                        <label className="text-xs text-muted-foreground">Post-Deployment</label>
-                                        <input
-                                            type="number"
-                                            value={impactForm.post_deployment_value}
-                                            onChange={(e) => setImpactForm({ ...impactForm, post_deployment_value: Number(e.target.value) })}
-                                            className="w-full border rounded px-2 py-1 text-sm bg-background"
-                                        />
+
+                                    <div className={`${cardSurface} space-y-2.5 p-5`}>
+                                        <h3 className="font-serif text-lg text-blue-950">Partner Collaborations ({detail.collaborations?.length ?? 0})</h3>
+                                        {(detail.collaborations || []).map((col) => (
+                                            <div key={col.id} className="space-y-0.5 rounded-2xl bg-blue-50/70 p-2.5 text-xs">
+                                                <div className="flex justify-between font-medium text-slate-800">
+                                                    <span>{col.collaboration_type}</span>
+                                                    <span className="text-blue-700">{col.status}</span>
+                                                </div>
+                                                <p className="text-slate-600">{col.description}</p>
+                                            </div>
+                                        ))}
                                     </div>
-                                    <div className="flex items-end">
-                                        <button type="submit" className="w-full bg-primary text-primary-foreground py-1.5 rounded text-sm font-medium">
-                                            Calculate Impact
-                                        </button>
-                                    </div>
-                                </form>
+                                </div>
+
+                                <div className={`${cardSurface} space-y-4 p-6`}>
+                                    <h3 className="flex items-center gap-2 font-serif text-xl text-blue-950">
+                                        <BarChart2 className="h-4 w-4 text-blue-600" /> Impact Assessments ({detail.impact_assessments.length})
+                                    </h3>
+                                    {detail.impact_assessments.map((ia) => (
+                                        <div key={ia.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-blue-100 bg-blue-50/40 p-3.5">
+                                            <div>
+                                                <span className="font-serif text-2xl text-blue-950">{ia.total_impact_score}/100</span>
+                                                <span className="ml-2 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-medium text-blue-800 ring-1 ring-blue-100">
+                                                    {ia.measurement_stage || 'ESTIMATED'}
+                                                </span>
+                                                <span className="ml-2 text-xs capitalize text-slate-600">
+                                                    Status: {ia.status}
+                                                    {ia.reduction_percentage != null && ` · Problem reduced ${ia.reduction_percentage}%`}
+                                                </span>
+                                                {ia.methodology_notes && (
+                                                    <p className="mt-1 text-xs text-slate-500">{ia.methodology_notes}</p>
+                                                )}
+                                            </div>
+                                            {isOfficer && ia.status !== 'verified' && (
+                                                <button
+                                                    onClick={() => handleVerifyImpact(ia.id)}
+                                                    className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-3.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-emerald-700"
+                                                >
+                                                    <CheckCircle className="h-3.5 w-3.5" /> Verify Impact
+                                                </button>
+                                            )}
+                                        </div>
+                                    ))}
+
+                                    <form onSubmit={handleAddImpact} className="grid grid-cols-2 gap-3 border-t border-blue-100/70 pt-4 md:grid-cols-6">
+                                        <div>
+                                            <label className="text-xs font-medium text-slate-600">Stage</label>
+                                            <select
+                                                value={impactForm.measurement_stage}
+                                                onChange={(e) => setImpactForm({ ...impactForm, measurement_stage: e.target.value })}
+                                                className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-sm"
+                                            >
+                                                <option value="PLANNED">PLANNED</option>
+                                                <option value="ESTIMATED">ESTIMATED</option>
+                                                <option value="MEASURED">MEASURED</option>
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label className="text-xs font-medium text-slate-600">Beneficiaries</label>
+                                            <input
+                                                type="number"
+                                                value={impactForm.raw_beneficiaries_count}
+                                                onChange={(e) => setImpactForm({ ...impactForm, raw_beneficiaries_count: Number(e.target.value) })}
+                                                className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-sm"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="text-xs font-medium text-slate-600">Baseline</label>
+                                            <input
+                                                type="number"
+                                                value={impactForm.baseline_value}
+                                                onChange={(e) => setImpactForm({ ...impactForm, baseline_value: Number(e.target.value) })}
+                                                className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-sm"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="text-xs font-medium text-slate-600">Post-Deployment</label>
+                                            <input
+                                                type="number"
+                                                value={impactForm.post_deployment_value}
+                                                onChange={(e) => setImpactForm({ ...impactForm, post_deployment_value: Number(e.target.value) })}
+                                                className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-sm"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="text-xs font-medium text-slate-600">Methodology</label>
+                                            <input
+                                                placeholder="Field survey / sensor logs"
+                                                value={impactForm.methodology_notes}
+                                                onChange={(e) => setImpactForm({ ...impactForm, methodology_notes: e.target.value })}
+                                                className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-sm"
+                                            />
+                                        </div>
+                                        <div className="flex items-end">
+                                            <button type="submit" className="w-full rounded-full bg-yellow-400 py-2 text-sm font-semibold text-slate-900 shadow-xs transition-colors hover:bg-yellow-300">
+                                                Calculate Impact
+                                            </button>
+                                        </div>
+                                    </form>
+                                </div>
                             </div>
-                        </div>
-                    )}
+                        )}
+                    </div>
                 </div>
             </div>
         </div>

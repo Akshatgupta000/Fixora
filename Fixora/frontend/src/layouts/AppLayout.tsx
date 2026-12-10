@@ -1,7 +1,9 @@
+import { useEffect, useState } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import api from '@/services/api';
 import { useAuthStore } from '@/store/auth';
 import { cn } from '@/lib/utils';
+import { LogoMark } from '@/components/landing/art';
 import {
     LayoutDashboard,
     MessageSquare,
@@ -9,33 +11,57 @@ import {
     Map,
     Bot,
     Settings,
-    ChevronRight,
     Layers,
     Trophy,
+    Sparkles,
     GraduationCap,
     FolderKanban,
     Bell,
     LogOut,
     UserCog,
+    Menu,
+    X,
+    Shield,
+    Users,
+    HandHelping,
+    PanelLeftClose,
+    PanelLeftOpen,
+    UserRound,
+    HelpCircle,
+    ChevronDown,
 } from 'lucide-react';
 
-const allNavItems = [
-    { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, adminOnly: false },
-    { href: '/feedback', label: 'Feedback', icon: MessageSquare, adminOnly: false },
-    { href: '/clusters', label: 'Clusters', icon: Layers, adminOnly: true },
-    { href: '/challenges', label: 'Challenges', icon: Trophy, adminOnly: true },
-    { href: '/universities', label: 'Partners', icon: GraduationCap, adminOnly: true },
-    { href: '/projects', label: 'Projects & IRL', icon: FolderKanban, adminOnly: true },
-    { href: '/analytics', label: 'Analytics', icon: BarChart3, adminOnly: true },
-    { href: '/map', label: 'Map', icon: Map, adminOnly: false },
-    { href: '/chat', label: 'AI Chat', icon: Bot, adminOnly: false },
-    { href: '/notifications', label: 'Notifications', icon: Bell, adminOnly: false },
-    { href: '/admin/users', label: 'User Management', icon: UserCog, adminOnly: true },
+interface NavItem {
+    href: string;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+}
+
+const mainNavItems: NavItem[] = [
+    { href: '/dashboard', label: 'Home', icon: LayoutDashboard },
+    { href: '/feedback', label: 'Issues', icon: MessageSquare },
+    { href: '/groups', label: 'Communities', icon: Users },
+    { href: '/community-projects', label: 'Projects', icon: FolderKanban },
+    { href: '/volunteer', label: 'Volunteer', icon: HandHelping },
+    { href: '/map', label: 'Map', icon: Map },
+    { href: '/chat', label: 'AI Assistant', icon: Bot },
+    { href: '/community-analytics', label: 'Analytics', icon: BarChart3 },
 ];
 
-const settingsItems = [
-    { href: '/settings/profile', label: 'Profile', icon: Settings },
+const adminNavItems: NavItem[] = [
+    { href: '/analytics', label: 'Admin AI Analytics', icon: BarChart3 },
+    { href: '/clusters', label: 'Clusters', icon: Layers },
+    { href: '/challenges', label: 'Challenges', icon: Trophy },
+    { href: '/matching', label: 'Smart Matching', icon: Sparkles },
+    { href: '/universities', label: 'Partners', icon: GraduationCap },
+    { href: '/projects', label: 'Projects & IRL', icon: FolderKanban },
+    { href: '/admin/group-verifications', label: 'Group Verifications', icon: Shield },
+    { href: '/admin/users', label: 'User Management', icon: UserCog },
 ];
+
+function isRouteActive(pathname: string, href: string): boolean {
+    return pathname === href || pathname.startsWith(href + '/');
+}
 
 export default function AppLayout() {
     const { user, logout } = useAuthStore();
@@ -43,7 +69,26 @@ export default function AppLayout() {
     const navigate = useNavigate();
     const displayName = user?.name || 'Guest';
     const isAdmin = user?.role === 'admin';
-    const navItems = allNavItems.filter((item) => !item.adminOnly || isAdmin);
+
+    const [collapsed, setCollapsed] = useState(false);
+    const [mobileOpen, setMobileOpen] = useState(false);
+    const [adminOpen, setAdminOpen] = useState(true);
+    const [helpOpen, setHelpOpen] = useState(false);
+
+    useEffect(() => {
+        setMobileOpen(false);
+    }, [location.pathname]);
+
+    useEffect(() => {
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') {
+                setMobileOpen(false);
+                setHelpOpen(false);
+            }
+        };
+        document.addEventListener('keydown', handleKeyDown);
+        return () => document.removeEventListener('keydown', handleKeyDown);
+    }, []);
 
     const handleLogout = async () => {
         try {
@@ -51,105 +96,341 @@ export default function AppLayout() {
         } catch {
             // Clear local auth state even if network fails
         } finally {
+            navigate('/', { replace: true });
             logout();
-            navigate('/login', { replace: true });
         }
     };
 
-    return (
-        <div className="flex h-screen bg-background">
-            {/* Sidebar */}
-            <aside className="w-64 border-r bg-sidebar flex flex-col shrink-0">
-                <div className="p-6 border-b">
-                    <Link to="/dashboard" className="flex items-center gap-2">
-                        <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center">
-                            <span className="text-primary-foreground font-bold text-sm">F</span>
-                        </div>
-                        <span className="font-semibold text-sidebar-foreground">Fixora</span>
+    const renderNavContent = (isMobileDrawer: boolean) => {
+        const isCompact = !isMobileDrawer && collapsed;
+
+        return (
+            <div className="flex h-full flex-col border-r border-blue-100/90 bg-white/90 text-slate-700 backdrop-blur-md">
+                {/* Brand + Collapse Toggle */}
+                <div
+                    className={cn(
+                        'flex h-16 shrink-0 items-center border-b border-blue-100/80 px-4',
+                        isCompact ? 'justify-center' : 'justify-between'
+                    )}
+                >
+                    <Link
+                        to="/dashboard"
+                        className="flex items-center gap-2.5 overflow-hidden"
+                        title="Fixora Home"
+                    >
+                        <LogoMark className="h-8 w-8 shrink-0 text-blue-600" />
+                        {!isCompact && (
+                            <div className="min-w-0">
+                                <span className="block font-serif text-2xl leading-none tracking-tight text-blue-950">
+                                    fixora
+                                </span>
+                                <span className="mt-0.5 block text-[10px] font-medium uppercase tracking-wider text-slate-500">
+                                    Civic Workspace
+                                </span>
+                            </div>
+                        )}
                     </Link>
+
+                    {isMobileDrawer ? (
+                        <button
+                            type="button"
+                            onClick={() => setMobileOpen(false)}
+                            aria-label="Close navigation menu"
+                            className="rounded-xl p-1.5 text-slate-500 hover:bg-blue-50 hover:text-blue-900"
+                        >
+                            <X className="h-5 w-5" />
+                        </button>
+                    ) : (
+                        !isCompact && (
+                            <button
+                                type="button"
+                                onClick={() => setCollapsed(true)}
+                                aria-label="Collapse sidebar"
+                                title="Collapse sidebar"
+                                className="rounded-xl p-1.5 text-slate-400 transition-colors hover:bg-blue-50 hover:text-blue-900"
+                            >
+                                <PanelLeftClose className="h-4 w-4" />
+                            </button>
+                        )
+                    )}
                 </div>
 
-                <nav className="flex-1 p-4 space-y-1 overflow-y-auto">
-                    {navItems.map(({ href, label, icon: Icon }) => (
-                        <Link
-                            key={href}
-                            to={href}
-                            className={cn(
-                                'flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-colors',
-                                location.pathname === href || location.pathname.startsWith(href + '/')
-                                    ? 'bg-sidebar-accent text-sidebar-accent-foreground'
-                                    : 'text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'
-                            )}
+                {isCompact && !isMobileDrawer && (
+                    <div className="flex justify-center border-b border-blue-100/80 py-2">
+                        <button
+                            type="button"
+                            onClick={() => setCollapsed(false)}
+                            aria-label="Expand sidebar"
+                            title="Expand sidebar"
+                            className="rounded-xl p-1.5 text-slate-400 transition-colors hover:bg-blue-50 hover:text-blue-900"
                         >
-                            <Icon className="h-4 w-4" />
-                            {label}
-                            {(location.pathname === href || location.pathname.startsWith(href + '/')) && (
-                                <ChevronRight className="ml-auto h-3 w-3" />
+                            <PanelLeftOpen className="h-4 w-4" />
+                        </button>
+                    </div>
+                )}
+
+                {/* Scrollable Main + Admin Navigation */}
+                <div className="flex-1 overflow-y-auto px-3 py-4">
+                    {!isCompact && (
+                        <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                            Workspace
+                        </p>
+                    )}
+                    <nav aria-label="Main navigation" className="space-y-1">
+                        {mainNavItems.map(({ href, label, icon: Icon }) => {
+                            const active = isRouteActive(location.pathname, href);
+                            return (
+                                <Link
+                                    key={href}
+                                    to={href}
+                                    title={isCompact ? label : undefined}
+                                    className={cn(
+                                        'flex items-center gap-3 rounded-full px-3.5 py-2.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-blue-600',
+                                        isCompact && 'justify-center px-2',
+                                        active
+                                            ? 'bg-blue-600 text-white shadow-sm shadow-blue-600/25'
+                                            : 'text-slate-700 hover:bg-blue-50/90 hover:text-blue-950'
+                                    )}
+                                >
+                                    <Icon className="h-4 w-4 shrink-0" />
+                                    {!isCompact && <span className="truncate">{label}</span>}
+                                </Link>
+                            );
+                        })}
+                    </nav>
+
+                    {isAdmin && (
+                        <div className="mt-6 border-t border-blue-100/80 pt-4">
+                            {!isCompact ? (
+                                <button
+                                    type="button"
+                                    onClick={() => setAdminOpen((v) => !v)}
+                                    className="mb-2 flex w-full items-center justify-between px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500 hover:text-blue-900"
+                                >
+                                    <span>Administration</span>
+                                    <ChevronDown
+                                        className={cn(
+                                            'h-3.5 w-3.5 transition-transform',
+                                            adminOpen && 'rotate-180'
+                                        )}
+                                    />
+                                </button>
+                            ) : (
+                                <div className="mb-2 text-center text-[10px] font-semibold uppercase text-slate-400">
+                                    Adm
+                                </div>
                             )}
-                        </Link>
-                    ))}
 
-                    <div className="pt-4 border-t mt-4">
-                        {settingsItems.map(({ href, label, icon: Icon }) => (
-                            <Link
-                                key={href}
-                                to={href}
-                                className={cn(
-                                    'flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-colors',
-                                    location.pathname === href
-                                        ? 'bg-sidebar-accent text-sidebar-accent-foreground'
-                                        : 'text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'
-                                )}
-                            >
-                                <Icon className="h-4 w-4" />
-                                {label}
-                            </Link>
-                        ))}
-                    </div>
-                </nav>
+                            {(adminOpen || isCompact) && (
+                                <nav aria-label="Admin navigation" className="space-y-1">
+                                    {adminNavItems.map(({ href, label, icon: Icon }) => {
+                                        const active = isRouteActive(location.pathname, href);
+                                        return (
+                                            <Link
+                                                key={href}
+                                                to={href}
+                                                title={isCompact ? label : undefined}
+                                                className={cn(
+                                                    'flex items-center gap-3 rounded-full px-3.5 py-2 text-xs font-medium transition-colors',
+                                                    isCompact && 'justify-center px-2',
+                                                    active
+                                                        ? 'bg-blue-600 text-white shadow-sm shadow-blue-600/25'
+                                                        : 'text-slate-600 hover:bg-blue-50/90 hover:text-blue-950'
+                                                )}
+                                            >
+                                                <Icon className="h-4 w-4 shrink-0" />
+                                                {!isCompact && <span className="truncate">{label}</span>}
+                                            </Link>
+                                        );
+                                    })}
+                                </nav>
+                            )}
+                        </div>
+                    )}
+                </div>
 
-                {/* User footer */}
-                <div className="p-4 border-t">
-                    <div className="flex items-center gap-3 mb-3">
-                        <div className="w-8 h-8 bg-primary rounded-full flex items-center justify-center shrink-0">
-                            <span className="text-primary-foreground text-xs font-semibold">
-                                {displayName.charAt(0).toUpperCase()}
-                            </span>
-                        </div>
-                        <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-1.5">
-                                <p className="text-sm font-medium text-sidebar-foreground truncate">{displayName}</p>
-                                {user?.role && (
-                                    <span
-                                        className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium capitalize shrink-0 ${
-                                            isAdmin
-                                                ? 'bg-purple-100 text-purple-800'
-                                                : 'bg-blue-100 text-blue-800'
-                                        }`}
-                                    >
-                                        {user.role}
-                                    </span>
-                                )}
-                            </div>
-                            <p className="text-xs text-muted-foreground truncate">{user?.email || 'visitor'}</p>
-                        </div>
-                    </div>
+                {/* Bottom Navigation */}
+                <div className="shrink-0 space-y-1 border-t border-blue-100/80 px-3 py-3">
+                    <Link
+                        to="/settings/profile"
+                        title={isCompact ? 'My Profile' : undefined}
+                        className={cn(
+                            'flex items-center gap-3 rounded-full px-3.5 py-2 text-sm font-medium transition-colors',
+                            isCompact && 'justify-center px-2',
+                            isRouteActive(location.pathname, '/settings/profile')
+                                ? 'bg-blue-600 text-white shadow-sm shadow-blue-600/25'
+                                : 'text-slate-700 hover:bg-blue-50/90 hover:text-blue-950'
+                        )}
+                    >
+                        <UserRound className="h-4 w-4 shrink-0" />
+                        {!isCompact && <span className="truncate">My Profile</span>}
+                    </Link>
+
+                    <Link
+                        to="/settings/password"
+                        title={isCompact ? 'Settings' : undefined}
+                        className={cn(
+                            'flex items-center gap-3 rounded-full px-3.5 py-2 text-sm font-medium transition-colors',
+                            isCompact && 'justify-center px-2',
+                            isRouteActive(location.pathname, '/settings/password')
+                                ? 'bg-blue-600 text-white shadow-sm shadow-blue-600/25'
+                                : 'text-slate-700 hover:bg-blue-50/90 hover:text-blue-950'
+                        )}
+                    >
+                        <Settings className="h-4 w-4 shrink-0" />
+                        {!isCompact && <span className="truncate">Settings</span>}
+                    </Link>
+
+                    <button
+                        type="button"
+                        onClick={() => setHelpOpen(true)}
+                        title={isCompact ? 'Help & Support' : undefined}
+                        className={cn(
+                            'flex w-full items-center gap-3 rounded-full px-3.5 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-blue-50/90 hover:text-blue-950',
+                            isCompact && 'justify-center px-2'
+                        )}
+                    >
+                        <HelpCircle className="h-4 w-4 shrink-0" />
+                        {!isCompact && <span className="truncate">Help & Support</span>}
+                    </button>
+
                     <button
                         type="button"
                         onClick={handleLogout}
-                        className="w-full flex items-center gap-2 px-3 py-2 rounded-md text-sm font-medium text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground transition-colors"
+                        title={isCompact ? 'Logout' : undefined}
+                        className={cn(
+                            'flex w-full items-center gap-3 rounded-full px-3.5 py-2 text-sm font-medium text-rose-700 transition-colors hover:bg-rose-50',
+                            isCompact && 'justify-center px-2'
+                        )}
                     >
-                        <LogOut className="h-4 w-4" />
-                        Log out
+                        <LogOut className="h-4 w-4 shrink-0" />
+                        {!isCompact && <span className="truncate">Logout</span>}
                     </button>
                 </div>
+            </div>
+        );
+    };
+
+    return (
+        <div className="fixora-workspace-bg flex min-h-screen text-slate-900">
+            {/* Desktop Persistent Left Sidebar */}
+            <aside
+                className={cn(
+                    'hidden shrink-0 transition-[width] duration-200 lg:sticky lg:top-0 lg:block lg:h-screen',
+                    collapsed ? 'w-20' : 'w-64'
+                )}
+            >
+                {renderNavContent(false)}
             </aside>
 
-            {/* Main content */}
-            <main className="flex-1 overflow-auto">
-                <Outlet />
-            </main>
+            {/* Mobile Slide-Out Drawer */}
+            {mobileOpen && (
+                <div className="fixed inset-0 z-50 flex lg:hidden">
+                    <div
+                        className="fixed inset-0 bg-blue-950/30 backdrop-blur-xs"
+                        onClick={() => setMobileOpen(false)}
+                        aria-hidden="true"
+                    />
+                    <aside className="relative z-10 h-full w-72 max-w-[85vw] shadow-2xl">
+                        {renderNavContent(true)}
+                    </aside>
+                </div>
+            )}
+
+            {/* Right Main Workspace */}
+            <div className="flex min-w-0 flex-1 flex-col">
+                {/* Compact Mobile Top Bar */}
+                <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-blue-100/80 bg-white/85 px-4 backdrop-blur-md sm:px-6 lg:hidden">
+                    <div className="flex items-center gap-3">
+                        <button
+                            type="button"
+                            onClick={() => setMobileOpen(true)}
+                            aria-label="Open navigation menu"
+                            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-blue-100 bg-white text-blue-950 hover:bg-blue-50"
+                        >
+                            <Menu className="h-5 w-5" />
+                        </button>
+                        <Link to="/dashboard" className="flex items-center gap-2">
+                            <LogoMark className="h-7 w-7 text-blue-600" />
+                            <span className="font-serif text-xl text-blue-950">fixora</span>
+                        </Link>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                        <Link
+                            to="/notifications"
+                            aria-label="Notifications"
+                            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-blue-100 bg-white text-slate-600 hover:bg-blue-50"
+                        >
+                            <Bell className="h-4 w-4" />
+                        </Link>
+                        <Link
+                            to="/settings/profile"
+                            aria-label="My Profile"
+                            className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-600 text-xs font-semibold text-white"
+                        >
+                            {displayName.charAt(0).toUpperCase()}
+                        </Link>
+                    </div>
+                </header>
+
+                {/* Single Main Content Scroll Area */}
+                <main className="min-w-0 flex-1">
+                    <Outlet />
+                </main>
+            </div>
+
+            {/* Help & Support Modal */}
+            {helpOpen && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-blue-950/35 p-4 backdrop-blur-xs">
+                    <div className="w-full max-w-md rounded-3xl border border-white/85 bg-white p-6 shadow-2xl">
+                        <div className="flex items-center justify-between">
+                            <h2 className="font-serif text-2xl text-blue-950">Help & Support</h2>
+                            <button
+                                type="button"
+                                onClick={() => setHelpOpen(false)}
+                                aria-label="Close help dialog"
+                                className="rounded-full p-1.5 text-slate-400 hover:bg-blue-50 hover:text-blue-900"
+                            >
+                                <X className="h-4 w-4" />
+                            </button>
+                        </div>
+                        <p className="mt-2 text-sm text-slate-600">
+                            Need assistance navigating Fixora or reporting a civic issue?
+                        </p>
+                        <div className="mt-4 space-y-2.5 text-sm text-slate-700">
+                            <div className="rounded-2xl border border-blue-100 bg-blue-50/50 p-3.5">
+                                <p className="font-semibold text-blue-950">Report & Track Issues</p>
+                                <p className="mt-0.5 text-xs text-slate-600">
+                                    Use the <strong>Issues</strong> workspace to submit public or private reports, upvote community concerns, and follow updates.
+                                </p>
+                            </div>
+                            <div className="rounded-2xl border border-blue-100 bg-blue-50/50 p-3.5">
+                                <p className="font-semibold text-blue-950">Ask Fixora AI</p>
+                                <p className="mt-0.5 text-xs text-slate-600">
+                                    Open the <strong>AI Assistant</strong> to explore local civic trends or draft project plans.
+                                </p>
+                            </div>
+                        </div>
+                        <div className="mt-5 flex justify-end gap-2">
+                            <Link
+                                to="/chat"
+                                onClick={() => setHelpOpen(false)}
+                                className="rounded-full bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700"
+                            >
+                                Open AI Assistant
+                            </Link>
+                            <button
+                                type="button"
+                                onClick={() => setHelpOpen(false)}
+                                className="rounded-full border border-blue-200 px-4 py-2 text-xs font-medium text-blue-950 hover:bg-blue-50"
+                            >
+                                Close
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }
-

@@ -26,7 +26,7 @@ export default function NotificationsPage() {
 
     useEffect(() => {
         loadData();
-    }, [isOfficer]);
+    }, [isOfficer]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const markRead = async (id: number) => {
         try {
@@ -48,20 +48,23 @@ export default function NotificationsPage() {
     };
 
     return (
-        <div className="p-8 space-y-6">
-            <div className="flex items-center justify-between">
+        <div className="mx-auto max-w-5xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+            <div className="flex flex-wrap items-end justify-between gap-4 border-b border-blue-200/50 pb-5">
                 <div>
-                    <h1 className="text-2xl font-bold flex items-center gap-2">
-                        <Bell className="h-6 w-6 text-primary" /> Notifications & Audit Trail
+                    <span className="mb-1.5 inline-flex items-center gap-1.5 rounded-full bg-white/85 px-3 py-1 text-xs font-medium text-blue-800 shadow-2xs ring-1 ring-white">
+                        <Bell className="h-3.5 w-3.5 text-blue-600" /> Activity Updates
+                    </span>
+                    <h1 className="font-serif text-3xl tracking-tight text-blue-950 sm:text-4xl">
+                        Notifications &amp; Audit Trail
                     </h1>
-                    <p className="text-sm text-muted-foreground">
+                    <p className="mt-1 text-sm text-slate-600">
                         Real-time updates on feedback status, priority decisions, proposals, and milestones.
                     </p>
                 </div>
                 {tab === 'notifications' && (
                     <button
                         onClick={markAllRead}
-                        className="flex items-center gap-1.5 border px-3 py-2 rounded-md text-sm hover:bg-muted"
+                        className="inline-flex items-center gap-1.5 rounded-full border border-blue-200/80 bg-white/90 px-4 py-2 text-xs font-medium text-blue-950 shadow-2xs hover:bg-blue-50"
                     >
                         <CheckCheck className="h-4 w-4" /> Mark All Read
                     </button>

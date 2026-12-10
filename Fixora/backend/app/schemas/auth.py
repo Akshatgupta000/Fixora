@@ -27,6 +27,7 @@ class UserLogin(BaseModel):
     email: EmailStr
     password: str
     device_name: Optional[str] = "web"
+    expected_role: Optional[Literal["citizen", "admin"]] = None
 
     @field_validator("email")
     @classmethod

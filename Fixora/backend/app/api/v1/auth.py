@@ -122,6 +122,11 @@ def login(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="This account is inactive.",
         )
+    if payload.expected_role and user.role != payload.expected_role:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"This account is not authorized for {payload.expected_role.title()} Login.",
+        )
     token = create_access_token(user.id, {"role": user.role, "email": user.email})
     _set_auth_cookie(response, token)
     return TokenResponse(access_token=token, user=UserOut.model_validate(user))
@@ -184,6 +189,7 @@ def update_password(
 @router.delete("/profile")
 def delete_account(
     payload: AccountDelete,
+    response: Response,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> dict[str, str]:
@@ -191,6 +197,7 @@ def delete_account(
         raise HTTPException(status_code=422, detail="Password is incorrect")
     db.delete(current_user)
     db.commit()
+    _clear_auth_cookie(response)
     return {"message": "Account deleted successfully"}
 
 
@@ -261,23 +268,12 @@ def update_user_role(
             status_code=400,
             detail="Cannot change your own role to avoid admin self-lockout.",
         )
-
-    prev_role = user.role
-    if prev_role != payload.role:
-        user.role = payload.role
-        record_audit_event(
-            db,
-            actor_id=admin.id,
-            actor_role=admin.role,
-            action="USER_ROLE_UPDATED",
-            resource_type="User",
-            resource_id=user.id,
-            before_state={"role": prev_role},
-            after_state={"role": payload.role},
-            reason=payload.reason,
+    if payload.role == "admin" or user.role == "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Administrator accounts can only be provisioned or modified by the project owner.",
         )
-        db.commit()
-        db.refresh(user)
+
     return UserOut.model_validate(user)
 
 
@@ -295,6 +291,11 @@ def update_user_status(
         raise HTTPException(
             status_code=400,
             detail="Cannot deactivate your own active admin account.",
+        )
+    if user.role == "admin" and user.id != admin.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Administrator account status can only be modified by the project owner.",
         )
 
     prev_active = bool(user.is_active)
