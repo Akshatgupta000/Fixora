@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import api from '@/services/api';
@@ -6,30 +6,45 @@ import { useAuthStore } from '@/store/auth';
 import AppLayout from '@/layouts/AppLayout';
 import AuthLayout from '@/layouts/AuthLayout';
 import LandingPage from '@/pages/Landing';
-import LoginPage from '@/pages/auth/Login';
-import RegisterPage from '@/pages/auth/Register';
-import DashboardPage from '@/pages/Dashboard';
-import CommunityAnalyticsPage from '@/pages/CommunityAnalytics';
-import FeedbackPage from '@/pages/Feedback/Index';
-import FeedbackShowPage from '@/pages/Feedback/Show';
-import AnalyticsPage from '@/pages/Analytics';
-import ChatPage from '@/pages/Chat';
-import MapPage from '@/pages/Map';
-import ClustersPage from '@/pages/Clusters';
-import ChallengesPage from '@/pages/Challenges';
-import MatchingPage from '@/pages/Matching';
-import UniversitiesPage from '@/pages/Universities';
-import ProjectsPage from '@/pages/Projects';
-import GroupsPage from '@/pages/Groups/Index';
-import GroupDetailPage from '@/pages/Groups/Detail';
-import CommunityProjectsPage from '@/pages/CommunityProjects/Index';
-import CommunityProjectDetailPage from '@/pages/CommunityProjects/Detail';
-import VolunteerPage from '@/pages/Volunteer';
-import NotificationsPage from '@/pages/Notifications';
-import AdminUsersPage from '@/pages/AdminUsers';
-import AdminGroupVerificationsPage from '@/pages/AdminGroupVerifications';
-import ProfilePage from '@/pages/settings/Profile';
-import PasswordPage from '@/pages/settings/Password';
+
+const LoginPage = lazy(() => import('@/pages/auth/Login'));
+const RegisterPage = lazy(() => import('@/pages/auth/Register'));
+const DashboardPage = lazy(() => import('@/pages/Dashboard'));
+const CommunityAnalyticsPage = lazy(() => import('@/pages/CommunityAnalytics'));
+const FeedbackPage = lazy(() => import('@/pages/Feedback/Index'));
+const FeedbackShowPage = lazy(() => import('@/pages/Feedback/Show'));
+const AnalyticsPage = lazy(() => import('@/pages/Analytics'));
+const ChatPage = lazy(() => import('@/pages/Chat'));
+const MapPage = lazy(() => import('@/pages/Map'));
+const ClustersPage = lazy(() => import('@/pages/Clusters'));
+const ChallengesPage = lazy(() => import('@/pages/Challenges'));
+const MatchingPage = lazy(() => import('@/pages/Matching'));
+const UniversitiesPage = lazy(() => import('@/pages/Universities'));
+const ProjectsPage = lazy(() => import('@/pages/Projects'));
+const GroupsPage = lazy(() => import('@/pages/Groups/Index'));
+const GroupDetailPage = lazy(() => import('@/pages/Groups/Detail'));
+const CommunityProjectsPage = lazy(() => import('@/pages/CommunityProjects/Index'));
+const CommunityProjectDetailPage = lazy(() => import('@/pages/CommunityProjects/Detail'));
+const VolunteerPage = lazy(() => import('@/pages/Volunteer'));
+const NotificationsPage = lazy(() => import('@/pages/Notifications'));
+const AdminUsersPage = lazy(() => import('@/pages/AdminUsers'));
+const AdminGroupVerificationsPage = lazy(() => import('@/pages/AdminGroupVerifications'));
+const ProfilePage = lazy(() => import('@/pages/settings/Profile'));
+const PasswordPage = lazy(() => import('@/pages/settings/Password'));
+
+function RouteSkeleton() {
+    return (
+        <div className="mx-auto max-w-7xl space-y-4 p-6">
+            <div className="h-8 w-56 animate-pulse rounded-xl bg-blue-100/70" />
+            <div className="grid gap-4 sm:grid-cols-3">
+                <div className="h-28 animate-pulse rounded-2xl bg-white/80" />
+                <div className="h-28 animate-pulse rounded-2xl bg-white/80" />
+                <div className="h-28 animate-pulse rounded-2xl bg-white/80" />
+            </div>
+            <div className="h-64 animate-pulse rounded-3xl bg-white/80" />
+        </div>
+    );
+}
 
 function AuthLoadingScreen() {
     return (
@@ -86,7 +101,10 @@ export default function App() {
 
         api.get('/api/v1/auth/me')
             .then((res) => {
-                if (active) setUser(res.data);
+                if (active) {
+                    setUser(res.data);
+                    void import('@/pages/Dashboard');
+                }
             })
             .catch(() => {
                 if (active) {
@@ -105,7 +123,8 @@ export default function App() {
     return (
         <BrowserRouter>
             <Toaster position="top-right" richColors closeButton />
-            <Routes>
+            <Suspense fallback={<RouteSkeleton />}>
+                <Routes>
                 {/* Public landing page */}
                 <Route path="/" element={<LandingPage />} />
 
@@ -144,6 +163,7 @@ export default function App() {
                 {/* Fallback */}
                 <Route path="*" element={<Navigate to="/dashboard" replace />} />
             </Routes>
+            </Suspense>
         </BrowserRouter>
     );
 }

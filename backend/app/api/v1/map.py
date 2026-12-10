@@ -1,3 +1,5 @@
+from typing import Optional
+
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import desc, or_
 from sqlalchemy.orm import Session, joinedload
@@ -13,6 +15,11 @@ router = APIRouter(prefix="/map", tags=["Map"])
 
 @router.get("/feedback", response_model=list[MapFeedbackOut])
 def get_map_feedback(
+    min_lat: Optional[float] = Query(default=None, ge=-90.0, le=90.0),
+    max_lat: Optional[float] = Query(default=None, ge=-90.0, le=90.0),
+    min_lng: Optional[float] = Query(default=None, ge=-180.0, le=180.0),
+    max_lng: Optional[float] = Query(default=None, ge=-180.0, le=180.0),
+    limit: int = Query(default=500, ge=1, le=2000),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> list[MapFeedbackOut]:
@@ -21,9 +28,17 @@ def get_map_feedback(
         .options(joinedload(Feedback.user), joinedload(Feedback.ai_analysis))
         .filter(Feedback.latitude.isnot(None), Feedback.longitude.isnot(None))
     )
+    if min_lat is not None:
+        q = q.filter(Feedback.latitude >= min_lat)
+    if max_lat is not None:
+        q = q.filter(Feedback.latitude <= max_lat)
+    if min_lng is not None:
+        q = q.filter(Feedback.longitude >= min_lng)
+    if max_lng is not None:
+        q = q.filter(Feedback.longitude <= max_lng)
     if current_user.role not in OFFICER_ROLES:
         q = q.filter(or_(Feedback.is_public.is_(True), Feedback.user_id == current_user.id))
-    items = q.order_by(desc(Feedback.created_at)).all()
+    items = q.order_by(desc(Feedback.created_at)).limit(limit).all()
     return [
         MapFeedbackOut(
             id=fb.id,

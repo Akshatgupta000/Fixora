@@ -2,14 +2,23 @@
 
 from __future__ import annotations
 
+import math
 import re
 import threading
 import time
+from collections import Counter
 from dataclasses import dataclass
 from typing import Any, Optional
 
-from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.metrics.pairwise import cosine_similarity
+try:
+    from sklearn.feature_extraction.text import TfidfVectorizer
+    from sklearn.metrics.pairwise import cosine_similarity
+
+    _HAS_SKLEARN = True
+except ImportError:  # pragma: no cover - fallback when optional local-ai deps are omitted
+    TfidfVectorizer = None  # type: ignore[assignment,misc]
+    cosine_similarity = None  # type: ignore[assignment]
+    _HAS_SKLEARN = False
 
 TTL_BY_CATEGORY = {
     "faq": 86400.0,
@@ -104,11 +113,30 @@ class AIResponseCache:
             ]
             if candidates:
                 corpus = [c.normalized_query for c in candidates]
-                vec = TfidfVectorizer(ngram_range=(1, 2))
-                mat = vec.fit_transform([norm, *corpus])
-                sims = cosine_similarity(mat[0:1], mat[1:]).flatten()
-                best_idx = int(sims.argmax())
-                if float(sims[best_idx]) >= semantic_threshold:
+                if _HAS_SKLEARN and TfidfVectorizer is not None and cosine_similarity is not None:
+                    vec = TfidfVectorizer(ngram_range=(1, 2))
+                    mat = vec.fit_transform([norm, *corpus])
+                    sims = cosine_similarity(mat[0:1], mat[1:]).flatten()
+                    best_idx = int(sims.argmax())
+                    best_sim = float(sims[best_idx])
+                else:
+                    def _ngrams(s: str) -> Counter[str]:
+                        w = s.split()
+                        return Counter([*w, *(f"{w[i]} {w[i + 1]}" for i in range(len(w) - 1))])
+
+                    q_cnt = _ngrams(norm)
+                    q_norm = math.sqrt(sum(v * v for v in q_cnt.values())) or 1.0
+                    best_idx = 0
+                    best_sim = 0.0
+                    for idx, cand in enumerate(corpus):
+                        c_cnt = _ngrams(cand)
+                        c_norm = math.sqrt(sum(v * v for v in c_cnt.values())) or 1.0
+                        dot = sum(v * c_cnt.get(k, 0) for k, v in q_cnt.items())
+                        sim = dot / (q_norm * c_norm)
+                        if sim > best_sim:
+                            best_sim = sim
+                            best_idx = idx
+                if best_sim >= semantic_threshold:
                     self.metrics["semantic_hits"] += 1
                     self.metrics["llm_calls_avoided"] += 1
                     self.metrics["db_queries_avoided"] += 1

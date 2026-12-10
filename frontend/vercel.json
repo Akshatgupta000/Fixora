@@ -4,5 +4,16 @@
       "source": "/api/:path*",
       "destination": "https://fixora-backend-17ff.onrender.com/api/:path*"
     }
+  ],
+  "headers": [
+    {
+      "source": "/assets/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    }
   ]
 }

@@ -9,7 +9,7 @@ from fastapi.encoders import jsonable_encoder
 from pydantic import ValidationError
 from sqlalchemy import asc, desc, func, or_
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.api.deps import OFFICER_ROLES, get_current_user, get_optional_user, require_admin, require_officer_or_admin
 from app.core.logging import logger
@@ -161,8 +161,8 @@ def list_feedback(
     items = (
         query.options(
             joinedload(Feedback.user),
-            joinedload(Feedback.comments),
-            joinedload(Feedback.votes),
+            selectinload(Feedback.comments),
+            selectinload(Feedback.votes),
             joinedload(Feedback.ai_analysis),
         )
         .offset((page - 1) * per_page)

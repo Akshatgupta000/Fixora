@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { Outlet, Link, useLocation } from 'react-router-dom';
-import api from '@/services/api';
+import api, { invalidateApiCache } from '@/services/api';
 import { useAuthStore } from '@/store/auth';
 import { cn } from '@/lib/utils';
 import { FixoraAIDrawer } from '@/components/FixoraAIDrawer';
@@ -96,6 +96,7 @@ export default function AppLayout() {
         } catch {
             // Clear local auth state even if network fails
         } finally {
+            invalidateApiCache();
             logout();
             window.location.replace('/');
         }
@@ -383,7 +384,21 @@ export default function AppLayout() {
 
                 {/* Single Main Content Scroll Area */}
                 <main className="min-w-0 flex-1">
-                    <Outlet />
+                    <Suspense
+                        fallback={
+                            <div className="mx-auto max-w-7xl space-y-4 p-6">
+                                <div className="h-8 w-52 animate-pulse rounded-xl bg-blue-100/70" />
+                                <div className="grid gap-4 sm:grid-cols-3">
+                                    <div className="h-28 animate-pulse rounded-2xl bg-white/80" />
+                                    <div className="h-28 animate-pulse rounded-2xl bg-white/80" />
+                                    <div className="h-28 animate-pulse rounded-2xl bg-white/80" />
+                                </div>
+                                <div className="h-64 animate-pulse rounded-3xl bg-white/80" />
+                            </div>
+                        }
+                    >
+                        <Outlet />
+                    </Suspense>
                 </main>
             </div>
 

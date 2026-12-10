@@ -24,6 +24,17 @@ export default defineConfig({
             },
         },
     },
+    build: {
+        rollupOptions: {
+            output: {
+                manualChunks: {
+                    'react-vendor': ['react', 'react-dom', 'react-router-dom', 'zustand', 'axios'],
+                    'leaflet-vendor': ['leaflet', 'react-leaflet'],
+                    'markdown-vendor': ['react-markdown', 'remark-gfm'],
+                },
+            },
+        },
+    },
     esbuild: {
         jsx: 'automatic',
     },

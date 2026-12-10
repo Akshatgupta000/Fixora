@@ -2,12 +2,21 @@
 
 from __future__ import annotations
 
+import math
 import re
+from collections import Counter
 from dataclasses import dataclass
 from typing import Optional
 
-from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.metrics.pairwise import cosine_similarity
+try:
+    from sklearn.feature_extraction.text import TfidfVectorizer
+    from sklearn.metrics.pairwise import cosine_similarity
+
+    _HAS_SKLEARN = True
+except ImportError:  # pragma: no cover - fallback when optional local-ai deps are omitted
+    TfidfVectorizer = None  # type: ignore[assignment,misc]
+    cosine_similarity = None  # type: ignore[assignment]
+    _HAS_SKLEARN = False
 
 FAQ_VERSION = "1.0.0"
 
@@ -258,8 +267,12 @@ class FAQService:
             for alt in e.alternatives:
                 self._exact_map[_norm(alt)] = e
             corpus.append(f"{e.question} {' '.join(e.alternatives)} {' '.join(e.keywords)}")
-        self._vectorizer = TfidfVectorizer(ngram_range=(1, 2), stop_words="english")
-        self._matrix = self._vectorizer.fit_transform(corpus) if corpus else None
+        self._corpus = corpus
+        self._vectorizer = None
+        self._matrix = None
+        if _HAS_SKLEARN and TfidfVectorizer is not None and corpus:
+            self._vectorizer = TfidfVectorizer(ngram_range=(1, 2), stop_words="english")
+            self._matrix = self._vectorizer.fit_transform(corpus)
 
     @classmethod
     def get_instance(cls) -> "FAQService":
@@ -277,12 +290,30 @@ class FAQService:
             return None
         if nq in self._exact_map:
             return (self._exact_map[nq], 1.0)
-        if self._matrix is None:
+        if _HAS_SKLEARN and self._vectorizer is not None and self._matrix is not None and cosine_similarity is not None:
+            q_vec = self._vectorizer.transform([nq])
+            sims = cosine_similarity(q_vec, self._matrix).flatten()
+            best_idx = int(sims.argmax())
+            score = float(sims[best_idx])
+        elif self._corpus:
+            def _ngrams(s: str) -> Counter[str]:
+                w = s.split()
+                return Counter([*w, *(f"{w[i]} {w[i + 1]}" for i in range(len(w) - 1))])
+
+            q_cnt = _ngrams(nq)
+            q_norm = math.sqrt(sum(v * v for v in q_cnt.values())) or 1.0
+            best_idx = 0
+            score = 0.0
+            for idx, doc in enumerate(self._corpus):
+                d_cnt = _ngrams(_norm(doc))
+                d_norm = math.sqrt(sum(v * v for v in d_cnt.values())) or 1.0
+                dot = sum(v * d_cnt.get(k, 0) for k, v in q_cnt.items())
+                sim = dot / (q_norm * d_norm)
+                if sim > score:
+                    score = sim
+                    best_idx = idx
+        else:
             return None
-        q_vec = self._vectorizer.transform([nq])
-        sims = cosine_similarity(q_vec, self._matrix).flatten()
-        best_idx = int(sims.argmax())
-        score = float(sims[best_idx])
         if score >= min_score:
             return (self.entries[best_idx], score)
         return None

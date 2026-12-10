@@ -58,6 +58,9 @@ export default function CommunityAnalyticsPage() {
     null,
   );
   const [profile, setProfile] = useState<CommunityProfileResponse | null>(null);
+  const [projectsList, setProjectsList] = useState<
+    Array<{ id: number; status: string }>
+  >([]);
   const [summaryFailed, setSummaryFailed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [daysFilter, setDaysFilter] = useState<string>("all");
@@ -89,6 +92,12 @@ export default function CommunityAnalyticsPage() {
           .get<CommunityProfileResponse>("/api/v1/profile/community")
           .then((r) => setProfile(r.data))
           .catch(() => setProfile(null)),
+        api
+          .get<Array<{ id: number; status: string }>>(
+            "/api/v1/projects/discover?page_size=100",
+          )
+          .then((r) => setProjectsList(Array.isArray(r.data) ? r.data : []))
+          .catch(() => setProjectsList([])),
       ];
 
       if (isAdmin) {
@@ -121,9 +130,24 @@ export default function CommunityAnalyticsPage() {
   const confirmedResourcesCount =
     contrib?.confirmed_resource_contributions ??
     resourceContribs.filter((c) => c.status === "confirmed").length;
-  const completedProjectsCount = activeProjects.filter(
-    (p) => p.status === "completed",
-  ).length;
+  const activeProjectStatuses = new Set([
+    "open_for_volunteers",
+    "in_progress",
+    "planning",
+    "active",
+  ]);
+  const activeProjectsCount =
+    projectsList.length > 0
+      ? projectsList.filter((p) =>
+          activeProjectStatuses.has((p.status || "").toLowerCase()),
+        ).length
+      : activeProjects.length;
+  const completedProjectsCount =
+    projectsList.length > 0
+      ? projectsList.filter(
+          (p) => (p.status || "").toLowerCase() === "completed",
+        ).length
+      : activeProjects.filter((p) => p.status === "completed").length;
   const timeframeLabel =
     daysFilter === "all"
       ? "All Time"
@@ -309,7 +333,7 @@ export default function CommunityAnalyticsPage() {
               <CivicMetrics
                 data={summary}
                 adminData={adminSummary}
-                isAdmin={false}
+                isAdmin={isAdmin}
                 failed={summaryFailed}
                 onRetry={() => void loadAnalytics()}
               />
@@ -474,7 +498,7 @@ export default function CommunityAnalyticsPage() {
               <div className="rounded-xl bg-slate-50 p-3.5">
                 <p className="text-xs text-slate-500">Active Projects</p>
                 <p className="mt-1 text-2xl font-semibold text-slate-900">
-                  {activeProjects.length.toLocaleString()}
+                  {activeProjectsCount.toLocaleString()}
                 </p>
               </div>
               <div className="rounded-xl bg-emerald-50/70 p-3.5">
