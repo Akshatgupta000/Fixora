@@ -17,10 +17,10 @@ export function PaperPlane({ className }: { className?: string }) {
 
 export function LogoMark({ className = 'size-7' }: { className?: string }) {
     return (
-        <svg aria-hidden viewBox="0 0 32 32" className={className} fill="none">
-            <circle cx="16" cy="16" r="15" fill="currentColor" opacity=".15" />
-            <path d="M16 5a8 8 0 0 0-8 8c0 6 8 14 8 14s8-8 8-14a8 8 0 0 0-8-8Z" fill="currentColor" />
-            <path d="m12.5 13.2 2.5 2.5 4.5-4.7" stroke="#2563eb" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+        <img
+            src="/logo.png"
+            alt="Fixora logo"
+            className={`${className} object-contain`}
+        />
     );
 }

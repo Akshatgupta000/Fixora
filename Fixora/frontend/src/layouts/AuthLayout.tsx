@@ -22,8 +22,8 @@ export default function AuthLayout() {
             <div className="relative w-full max-w-2xl">
                 <div className="mb-8 text-center">
                     <Link to="/" className="inline-flex flex-col items-center group">
-                        <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-700 text-lg font-bold text-white shadow-[0_10px_25px_-8px_rgba(29,78,216,0.55)] transition-transform group-hover:-translate-y-0.5">
-                            F
+                        <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-white p-1.5 shadow-[0_10px_25px_-8px_rgba(29,78,216,0.25)] transition-transform group-hover:-translate-y-0.5">
+                            <img src="/logo.png" alt="Fixora logo" className="h-full w-full object-contain" />
                         </div>
                         <span className="font-serif text-3xl tracking-tight text-blue-950">Fixora</span>
                     </Link>
