@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight, MapPin, Sparkles, Users } from 'lucide-react';
+import { ArrowRight, AlertTriangle, MapPin, Users } from 'lucide-react';
 import { Cloud, PaperPlane } from './art';
 
 function IssueCard() {
@@ -12,7 +12,7 @@ function IssueCard() {
                 </div>
                 <h3 className="mt-3 text-lg font-semibold leading-snug">Broken streetlight near City Park</h3>
                 <div className="mt-3 flex items-center gap-2 rounded-xl bg-blue-50 px-3 py-2 text-sm text-blue-800">
-                    <Sparkles className="size-4 shrink-0" /> High priority · Public safety
+                    <AlertTriangle className="size-4 shrink-0" /> High priority · Public safety
                 </div>
                 <div className="mt-4">
                     <div className="mb-1.5 flex justify-between text-xs text-slate-500"><span>Resolution progress</span><span>60%</span></div>

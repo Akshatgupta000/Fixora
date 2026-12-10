@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Brain, Calendar, Plus, RefreshCw, Shield, Users } from "lucide-react";
+import { BarChart3, Calendar, Plus, RefreshCw, Shield, Users } from "lucide-react";
 
 interface Props {
   name?: string;
@@ -93,7 +93,7 @@ export default function DashboardHeader({
               <Plus className="h-4 w-4 text-blue-700" /> Submit Feedback
             </Link>
             <Link to="/analytics" className={yellowCta}>
-              <Brain className="h-4 w-4" /> AI Analytics
+              <BarChart3 className="h-4 w-4" /> AI Analytics
             </Link>
           </>
         ) : (

@@ -4,8 +4,8 @@ import {
     Building2,
     Calendar,
     ExternalLink,
+    FileText,
     MapPin,
-    Sparkles,
     Tag,
     User,
     X,
@@ -141,7 +141,7 @@ export function IssueSidePanel({
                     {selectedIssue.analysis?.summary && (
                         <div className="rounded-2xl border border-blue-200/70 bg-gradient-to-br from-blue-50/90 to-indigo-50/60 p-3.5 dark:border-blue-900/60 dark:from-blue-950/40 dark:to-indigo-950/30">
                             <div className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-blue-900 dark:text-blue-300">
-                                <Sparkles className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+                                <FileText className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
                                 AI Intelligence Summary
                             </div>
                             <p className="text-xs leading-relaxed text-slate-700 dark:text-slate-300">

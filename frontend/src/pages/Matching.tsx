@@ -10,7 +10,7 @@ import {
 } from '@/types/civic';
 import { toast } from 'sonner';
 import {
-    Sparkles,
+    Target,
     CheckCircle,
     XCircle,
     Bookmark,
@@ -231,7 +231,7 @@ export default function MatchingPage() {
             <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
                     <h1 className="text-2xl font-bold flex items-center gap-2">
-                        <Sparkles className="h-6 w-6 text-primary" /> University &amp; Industry Smart Matching
+                        <Target className="h-6 w-6 text-primary" /> University &amp; Industry Smart Matching
                     </h1>
                     <p className="text-sm text-muted-foreground">
                         Explainable 8-dimension capability matching, AISHE outreach discovery, and collaboration lifecycle management.
@@ -370,7 +370,7 @@ export default function MatchingPage() {
                             disabled={!selectedChallengeId || running}
                             className="inline-flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-md text-sm font-medium disabled:opacity-50"
                         >
-                            <Sparkles className="h-4 w-4" />
+                            <Target className="h-4 w-4" />
                             {running ? 'Running 8-Dim Match…' : 'Run Smart Matching'}
                         </button>
                     </div>

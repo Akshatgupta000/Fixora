@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
+  Activity,
   AlertCircle,
   AlertTriangle,
   ArrowRight,
@@ -10,7 +11,6 @@ import {
   MapPin,
   RefreshCw,
   Smile,
-  Sparkles,
 } from "lucide-react";
 import {
   cardSurface,
@@ -103,7 +103,7 @@ export default function CivicMetrics({
         <div className="grid grid-cols-2 gap-2.5">
           <div className={`${cardSurface} p-3.5`}>
             <div className="flex items-center gap-1.5 text-xs text-slate-500">
-              <Sparkles className="h-3.5 w-3.5 text-blue-600" />
+              <Activity className="h-3.5 w-3.5 text-blue-600" />
               AI Analyzed
             </div>
             <div className="mt-1.5 font-sans text-2xl font-semibold tracking-tight text-blue-950">

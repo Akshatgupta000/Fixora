@@ -97,20 +97,8 @@ FAQ_ENTRIES: tuple[FAQEntry, ...] = (
         id="FAQ-B1",
         category="Technology and Architecture",
         question="Which technologies are used in Fixora?",
-        alternatives=(
-            "explain the architecture",
-            "explain the architecture of fixora",
-            "how is fixora built",
-            "describe fixora s system architecture",
-            "describe fixora's system architecture",
-            "explain the technical architecture",
-            "what are the frontend and backend components",
-            "how do all fixora modules communicate",
-            "which technologies are used",
-            "tech stack of fixora",
-            "what stack does fixora use",
-        ),
-        keywords=("technologies", "stack", "architecture", "fastapi", "react", "postgresql", "frontend", "backend", "modules"),
+        alternatives=("explain the architecture", "tech stack of fixora", "what stack does fixora use"),
+        keywords=("technologies", "stack", "architecture", "fastapi", "react", "postgresql"),
         answer=(
             "- **Frontend:** React 19, TypeScript 5.7, Vite 6.1, Tailwind CSS v4, Zustand 5, Axios, Leaflet\n"
             "- **Backend:** Python 3.12+, FastAPI, Uvicorn, SQLAlchemy 2.0, Alembic\n"
@@ -124,13 +112,8 @@ FAQ_ENTRIES: tuple[FAQEntry, ...] = (
         id="FAQ-C1",
         category="AI and Machine Learning",
         question="How does Fixora AI Assistant work?",
-        alternatives=(
-            "how does ai work in fixora",
-            "explain the ai architecture",
-            "does fixora use rag",
-            "which ai providers are supported",
-        ),
-        keywords=("ai", "assistant", "rag", "gemini", "openai", "local", "ml", "architecture"),
+        alternatives=("how does ai work in fixora", "does fixora use rag", "which ai providers are supported"),
+        keywords=("ai", "assistant", "rag", "gemini", "openai", "local", "ml"),
         answer=(
             "Fixora AI uses a **multi-level hybrid pipeline**:\n\n"
             "1. **FAQ & Response Cache:** Instant answers for common platform questions.\n"
@@ -280,13 +263,9 @@ class FAQService:
             cls._instance = cls()
         return cls._instance
 
-    def match(self, query: str, min_score: float = 0.42) -> Optional[tuple[FAQEntry, float]]:
+    def match(self, query: str, min_score: float = 0.45) -> Optional[tuple[FAQEntry, float]]:
         nq = _norm(query)
         if not nq:
-            return None
-        if nq.startswith(("how many ", "show ", "list ")) or any(
-            w in nq for w in ("hospital", "unrelated", "is fixora architecture feedback")
-        ):
             return None
         if nq in self._exact_map:
             return (self._exact_map[nq], 1.0)

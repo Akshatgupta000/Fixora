@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight, BrainCircuit, Copy, Gauge, Landmark } from 'lucide-react';
+import { Activity, ArrowRight, Copy, Gauge, Landmark } from 'lucide-react';
 import { LogoMark } from './art';
 function scrollToId(id: string) {
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -76,7 +76,7 @@ export function CommunityMap() {
 }
 
 const insights = [
-    { icon: BrainCircuit, title: 'Sentiment analysis', body: 'Understands how people feel, from frustrated to hopeful.', tag: 'Frustrated · 0.82' },
+    { icon: Activity, title: 'Sentiment analysis', body: 'Understands how people feel, from frustrated to hopeful.', tag: 'Frustrated · 0.82' },
     { icon: Gauge, title: 'Urgency detection', body: 'Flags hazards first so safety issues never wait in line.', tag: 'Urgent' },
     { icon: Landmark, title: 'Department recommendation', body: 'Routes each report to the team that can fix it.', tag: 'Public Works' },
     { icon: Copy, title: 'Duplicate detection', body: 'Merges matching reports so the community speaks once, loudly.', tag: '3 merged' },

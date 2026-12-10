@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
-import { HandHelping, MapPin, Package, Sparkles, Users } from 'lucide-react';
+import { HandHelping, MapPin, Package, Target, Users } from 'lucide-react';
 import api from '@/services/api';
 
 interface HomeFeed {
@@ -161,7 +161,7 @@ export default function VolunteerPage() {
                         <div className="space-y-4">
                             <section className={`${cardSurface} p-5`}>
                                 <h2 className="flex items-center gap-2 font-serif text-xl text-blue-950">
-                                    <Sparkles className="h-4 w-4 text-blue-600" /> AI Skill Matches
+                                    <Target className="h-4 w-4 text-blue-600" /> AI Skill Matches
                                 </h2>
                                 <p className="mt-1 text-xs text-slate-500">
                                     AI-generated suggestions based on your profile skills.

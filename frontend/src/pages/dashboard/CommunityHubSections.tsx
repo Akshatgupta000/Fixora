@@ -7,7 +7,7 @@ import {
   MapPin,
   Package,
   RefreshCw,
-  Sparkles,
+  Compass,
   Users,
 } from "lucide-react";
 import { cardSurface, type CommunityHomeResponse } from "./types";
@@ -52,7 +52,7 @@ export default function CommunityHubSections({
         <div className="flex items-center justify-between gap-2">
           <div>
             <h2 className="flex items-center gap-1.5 font-serif text-lg text-blue-950">
-              <Sparkles className="h-4 w-4 text-blue-600" />
+              <Compass className="h-4 w-4 text-blue-600" />
               Recommended Communities
             </h2>
             <p className="text-[11px] text-slate-500">

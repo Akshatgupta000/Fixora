@@ -16,7 +16,7 @@ import {
     Building2,
     FlaskConical,
     Plus,
-    Sparkles,
+    Database,
     Search,
     ChevronLeft,
     ChevronRight,
@@ -891,7 +891,7 @@ function PartnerOrgsTab({
                             onClick={handleSeed}
                             className="flex items-center gap-1.5 border px-3 py-2 rounded-md text-sm hover:bg-muted"
                         >
-                            <Sparkles className="h-4 w-4" /> Seed Sample Institutions
+                            <Database className="h-4 w-4" /> Seed Sample Institutions
                         </button>
                     )}
                     <button

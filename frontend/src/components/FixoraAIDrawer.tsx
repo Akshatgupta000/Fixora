@@ -1,6 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, Copy, Plus, Send, X } from 'lucide-react';
+import {
+    ArrowUp,
+    BarChart3,
+    BookOpen,
+    Check,
+    ChevronDown,
+    ChevronsRight,
+    Copy,
+    FolderKanban,
+    MessageSquarePlus,
+    Plus,
+    Search,
+    ShieldCheck,
+    Square,
+} from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import api from '../services/api';
@@ -21,21 +35,26 @@ const SUGGESTION_CARDS = [
         title: 'Civic Insights',
         subtitle: 'Understand civic feedback and emerging issues.',
         prompt: 'Analyze civic feedback and emerging issues in Fixora.',
+        icon: BarChart3,
+        badge: 'Live',
     },
     {
         title: 'University Discovery',
         subtitle: 'Explore universities and their capabilities.',
         prompt: 'How many universities and colleges are available in Fixora?',
+        icon: Search,
     },
     {
         title: 'Project Assistance',
         subtitle: 'Get help understanding projects and opportunities.',
         prompt: 'How do community projects and volunteer opportunities work in Fixora?',
+        icon: FolderKanban,
     },
     {
         title: 'Platform Guide',
         subtitle: 'Learn how to use Fixora effectively.',
         prompt: 'What is Fixora and how can I use it effectively?',
+        icon: BookOpen,
     },
 ];
 
@@ -156,20 +175,23 @@ export function FixoraAIDrawer({ open, onClose }: FixoraAIDrawerProps) {
             className="fixed inset-y-0 right-0 z-50 flex w-full flex-col border-l border-slate-200/90 bg-white shadow-2xl transition-transform duration-200 sm:w-[400px] lg:w-[30vw] lg:min-w-[360px] lg:max-w-[480px]"
         >
             {/* Header */}
-            <header className="flex items-center justify-between border-b border-slate-200/80 px-4 py-3">
-                <div className="flex items-center gap-2.5">
-                    <img src="/logo.png" alt="Fixora AI" className="h-6 w-6 rounded-full object-contain" />
-                    <span className="text-sm font-semibold tracking-tight text-slate-900">Fixora AI</span>
+            <header className="flex items-center justify-between px-4 py-3">
+                <div className="flex items-center gap-2">
+                    <div className="flex h-6 w-6 items-center justify-center rounded-full border border-black bg-white p-0.5">
+                        <img src="/logo.png" alt="Fixora AI" className="h-full w-full rounded-full object-contain" />
+                    </div>
+                    <span className="text-sm font-medium tracking-tight text-slate-900">New AI chat</span>
+                    <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
                 </div>
                 <div className="flex items-center gap-1">
                     <button
                         type="button"
                         onClick={handleNewChat}
                         title="New chat"
-                        className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        aria-label="New chat"
+                        className="rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
                     >
-                        <Plus className="h-3.5 w-3.5" />
-                        <span>New</span>
+                        <MessageSquarePlus className="h-4 w-4" />
                     </button>
                     <button
                         type="button"
@@ -178,38 +200,44 @@ export function FixoraAIDrawer({ open, onClose }: FixoraAIDrawerProps) {
                         aria-label="Close Fixora AI"
                         className="rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
                     >
-                        <X className="h-4 w-4" />
+                        <ChevronsRight className="h-4 w-4" />
                     </button>
                 </div>
             </header>
 
             {/* Body */}
-            <div className="flex-1 overflow-y-auto px-4 py-5">
+            <div className="flex flex-1 flex-col overflow-y-auto px-4 pb-3 pt-2">
                 {messages.length === 0 ? (
-                    <div className="flex h-full flex-col justify-center">
-                        <div className="mb-5">
-                            <img src="/logo.png" alt="Fixora AI" className="mb-3 h-10 w-10 rounded-full object-contain" />
-                            <h2 className="text-lg font-semibold tracking-tight text-slate-900">
-                                Hello! I&apos;m Fixora AI.
+                    <div className="mt-auto space-y-4 pb-2">
+                        <div>
+                            <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-full border-2 border-black bg-white p-1.5 shadow-xs">
+                                <img src="/logo.png" alt="Fixora AI" className="h-full w-full rounded-full object-contain" />
+                            </div>
+                            <h2 className="text-base font-semibold tracking-tight text-slate-900">
+                                How can I help you today?
                             </h2>
-                            <p className="mt-1 text-xs leading-relaxed text-slate-500">
-                                Your intelligent assistant for civic engagement, insights and collaboration.
-                            </p>
                         </div>
-                        <div className="grid grid-cols-1 gap-2.5">
-                            {SUGGESTION_CARDS.map((card) => (
-                                <button
-                                    key={card.title}
-                                    type="button"
-                                    onClick={() => void handleSend(card.prompt)}
-                                    className="group rounded-xl border border-slate-200/90 bg-slate-50/60 px-3.5 py-2.5 text-left transition hover:border-blue-300 hover:bg-blue-50/50 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                                >
-                                    <div className="text-xs font-semibold text-slate-800 group-hover:text-blue-900">
-                                        {card.title}
-                                    </div>
-                                    <div className="mt-0.5 text-[11px] text-slate-500">{card.subtitle}</div>
-                                </button>
-                            ))}
+                        <div className="space-y-0.5">
+                            {SUGGESTION_CARDS.map((card) => {
+                                const Icon = card.icon;
+                                return (
+                                    <button
+                                        key={card.title}
+                                        type="button"
+                                        title={card.subtitle}
+                                        onClick={() => void handleSend(card.prompt)}
+                                        className="flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left text-sm text-slate-700 transition hover:bg-slate-100 hover:text-slate-950 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                    >
+                                        <Icon className="h-4 w-4 shrink-0 text-slate-500" />
+                                        <span className="font-normal">{card.title}</span>
+                                        {'badge' in card && card.badge && (
+                                            <span className="rounded bg-blue-100 px-1.5 py-0.5 text-[10px] font-medium text-blue-700">
+                                                {card.badge}
+                                            </span>
+                                        )}
+                                    </button>
+                                );
+                            })}
                         </div>
                     </div>
                 ) : (
@@ -307,9 +335,9 @@ export function FixoraAIDrawer({ open, onClose }: FixoraAIDrawerProps) {
                     e.preventDefault();
                     void handleSend();
                 }}
-                className="border-t border-slate-200/80 bg-white px-3 pt-3 pb-2.5"
+                className="bg-white px-3 pb-3 pt-1"
             >
-                <div className="flex items-end gap-2 rounded-xl border border-slate-300 bg-white px-3 py-2 shadow-2xs transition focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/20">
+                <div className="rounded-2xl border border-slate-200 bg-slate-50/50 px-3.5 pt-3 pb-2 shadow-xs transition focus-within:border-slate-300 focus-within:bg-white">
                     <textarea
                         ref={textareaRef}
                         rows={1}
@@ -321,21 +349,52 @@ export function FixoraAIDrawer({ open, onClose }: FixoraAIDrawerProps) {
                                 void handleSend();
                             }
                         }}
-                        placeholder="Ask Fixora anything..."
-                        className="max-h-36 w-full resize-none bg-transparent text-xs leading-relaxed text-slate-900 placeholder:text-slate-400 focus:outline-none"
+                        placeholder="Ask Fixora AI"
+                        className="max-h-36 w-full resize-none bg-transparent text-sm leading-relaxed text-slate-900 placeholder:text-slate-400 focus:outline-none"
                     />
-                    <button
-                        type="submit"
-                        disabled={sending || !input.trim()}
-                        aria-label="Send message"
-                        className="shrink-0 rounded-lg bg-blue-600 p-1.5 text-white transition hover:bg-blue-700 disabled:opacity-40"
-                    >
-                        <Send className="h-3.5 w-3.5" />
-                    </button>
+                    <div className="mt-2 flex items-center justify-between">
+                        <div className="flex items-center gap-1.5 text-slate-400">
+                            <button
+                                type="button"
+                                onClick={handleNewChat}
+                                title="New chat"
+                                aria-label="New chat"
+                                className="rounded-lg p-1 transition hover:bg-slate-200/60 hover:text-slate-700"
+                            >
+                                <Plus className="h-4 w-4" />
+                            </button>
+                            <span title="Role-scoped read-only access" className="p-1">
+                                <ShieldCheck className="h-4 w-4" />
+                            </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <span className="text-xs font-medium text-slate-400">Auto</span>
+                            {sending ? (
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        abortRef.current?.abort();
+                                        abortRef.current = null;
+                                        setSending(false);
+                                    }}
+                                    aria-label="Stop generating"
+                                    className="flex h-7 w-7 items-center justify-center rounded-full bg-rose-600 text-white transition hover:bg-rose-700"
+                                >
+                                    <Square className="h-3 w-3 fill-current" />
+                                </button>
+                            ) : (
+                                <button
+                                    type="submit"
+                                    disabled={!input.trim()}
+                                    aria-label="Send message"
+                                    className="flex h-7 w-7 items-center justify-center rounded-full bg-slate-900 text-white transition hover:bg-slate-800 disabled:bg-slate-200 disabled:text-slate-400"
+                                >
+                                    <ArrowUp className="h-3.5 w-3.5" />
+                                </button>
+                            )}
+                        </div>
+                    </div>
                 </div>
-                <p className="mt-1.5 text-center text-[10px] text-slate-400">
-                    Fixora AI can make mistakes. Verify important information.
-                </p>
             </form>
         </aside>
     );

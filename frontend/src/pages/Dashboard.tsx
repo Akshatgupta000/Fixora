@@ -12,7 +12,7 @@ import {
   Plus,
   RefreshCw,
   Shield,
-  Sparkles,
+  Compass,
   Users,
 } from "lucide-react";
 import api from "@/services/api";
@@ -221,38 +221,38 @@ export default function DashboardPage() {
           aria-label="Personal overview"
           className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
         >
-          <Link to="/feedback" className="block">
+          <Link to="/feedback" className="block h-full">
             <MetricCard
               label="Issues Reported"
               value={issuesReported.toLocaleString()}
               icon={MessageSquare}
-              className={fixoraCardHoverClass}
+              className={`${fixoraCardHoverClass} flex h-full flex-col justify-between`}
             />
           </Link>
-          <Link to="/community-projects" className="block">
+          <Link to="/community-projects" className="block h-full">
             <MetricCard
               label="Projects Joined"
               value={projectsJoined.toLocaleString()}
               icon={FolderKanban}
-              className={fixoraCardHoverClass}
+              className={`${fixoraCardHoverClass} flex h-full flex-col justify-between`}
             />
           </Link>
-          <Link to="/groups" className="block">
+          <Link to="/groups" className="block h-full">
             <MetricCard
               label="Communities Joined"
               value={communitiesJoined.toLocaleString()}
               icon={Users}
-              className={fixoraCardHoverClass}
+              className={`${fixoraCardHoverClass} flex h-full flex-col justify-between`}
             />
           </Link>
-          <Link to="/volunteer" className="block">
+          <Link to="/volunteer" className="block h-full">
             <MetricCard
               label="Volunteer Hours"
               value={<span className="text-base font-semibold">Not yet tracked</span>}
               hint={`${contrib?.volunteer_applications ?? 0} application(s) submitted`}
               icon={Clock}
               accent="amber"
-              className={fixoraCardHoverClass}
+              className={`${fixoraCardHoverClass} flex h-full flex-col justify-between`}
             />
           </Link>
         </section>
@@ -369,7 +369,7 @@ export default function DashboardPage() {
           <div className={`${fixoraCardClass} p-5`}>
             <div className="flex items-center justify-between">
               <h2 className="flex items-center gap-2 font-serif text-xl text-blue-950">
-                <Sparkles className="h-4 w-4 text-blue-600" />
+                <Compass className="h-4 w-4 text-blue-600" />
                 Recommended Communities
               </h2>
               <Link

@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import {
     AlertCircle,
     AlertTriangle,
-    Brain,
+    BarChart3,
     Clock,
     Inbox,
     MapPin,
@@ -275,7 +275,7 @@ export default function AnalyticsPage() {
             <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
                     <h1 className="text-2xl font-bold flex items-center gap-2">
-                        <Brain className="h-6 w-6" /> AI Analytics
+                        <BarChart3 className="h-6 w-6" /> AI Analytics
                     </h1>
                     {data?.generated_at && (
                         <p className="text-xs text-muted-foreground mt-1">

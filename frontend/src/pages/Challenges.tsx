@@ -3,7 +3,7 @@ import api from '@/services/api';
 import { useAuthStore } from '@/store/auth';
 import { IndustryMatch, InnovationChallenge, Proposal, Team, UniversityMatch } from '@/types/civic';
 import { toast } from 'sonner';
-import { Trophy, Plus, Sparkles, Users, FileText, CheckCircle, XCircle } from 'lucide-react';
+import { Trophy, Plus, Target, Users, FileText, CheckCircle, XCircle } from 'lucide-react';
 
 export default function ChallengesPage() {
     const { user } = useAuthStore();
@@ -248,13 +248,13 @@ export default function ChallengesPage() {
                                             onClick={() => handleMatch('universities')}
                                             className="flex items-center gap-1 text-xs bg-blue-600 text-white px-3 py-1.5 rounded-md hover:bg-blue-700"
                                         >
-                                            <Sparkles className="h-3.5 w-3.5" /> Match Universities
+                                            <Target className="h-3.5 w-3.5" /> Match Universities
                                         </button>
                                         <button
                                             onClick={() => handleMatch('industry')}
                                             className="flex items-center gap-1 text-xs bg-purple-600 text-white px-3 py-1.5 rounded-md hover:bg-purple-700"
                                         >
-                                            <Sparkles className="h-3.5 w-3.5" /> Match Industry
+                                            <Target className="h-3.5 w-3.5" /> Match Industry
                                         </button>
                                     </div>
                                 </div>

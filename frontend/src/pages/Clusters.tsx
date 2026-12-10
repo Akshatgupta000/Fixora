@@ -4,7 +4,7 @@ import api from '@/services/api';
 import { useAuthStore } from '@/store/auth';
 import { ProblemCluster } from '@/types/civic';
 import { toast } from 'sonner';
-import { Layers, Sparkles, CheckCircle, Scissors, Users } from 'lucide-react';
+import { Layers, SlidersHorizontal, CheckCircle, Scissors, Users } from 'lucide-react';
 
 export default function ClustersPage() {
     const { user } = useAuthStore();
@@ -84,7 +84,7 @@ export default function ClustersPage() {
                         disabled={running}
                         className="flex items-center gap-2 bg-primary text-primary-foreground px-4 py-2 rounded-md text-sm font-medium hover:bg-primary/90 disabled:opacity-50"
                     >
-                        <Sparkles className="h-4 w-4" />
+                        <SlidersHorizontal className="h-4 w-4" />
                         {running ? 'Clustering…' : 'Run Auto-Clustering'}
                     </button>
                 )}
