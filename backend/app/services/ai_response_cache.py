@@ -83,7 +83,7 @@ class AIResponseCache:
 
         with self._lock:
             # Layer A: Exact match
-            key = (norm, provider, scope_key)
+            key = ("v2", norm, provider, scope_key)
             entry = self._exact.get(key)
             if entry is not None:
                 if now < entry.expires_at:

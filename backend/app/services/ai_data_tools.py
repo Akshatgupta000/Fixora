@@ -133,6 +133,33 @@ class AIDataTools:
         return {"total": int(total), "by_status": by_status, "by_urgency": by_urgency}
 
     @staticmethod
+    def list_feedback(
+        db: Session,
+        current_user: Optional[User],
+        urgency: Optional[str] = None,
+        limit: int = 5,
+    ) -> list[dict[str, Any]]:
+        q = db.query(Feedback)
+        if current_user is None:
+            q = q.filter(Feedback.is_public.is_(True))
+        elif current_user.role not in OFFICER_ROLES:
+            q = q.filter(or_(Feedback.is_public.is_(True), Feedback.user_id == current_user.id))
+        if urgency:
+            q = q.filter(Feedback.urgency_level == urgency)
+        rows = q.order_by(desc(Feedback.created_at)).limit(max(1, min(limit, 10))).all()
+        return [
+            {
+                "id": r.id,
+                "title": r.title,
+                "location": r.location or "N/A",
+                "urgency": r.urgency_level or "unknown",
+                "sentiment": r.sentiment or "neutral",
+                "status": r.status or "open",
+            }
+            for r in rows
+        ]
+
+    @staticmethod
     def get_groups_summary(db: Session, current_user: Optional[User]) -> dict[str, Any]:
         q = db.query(Group)
         if current_user is None:

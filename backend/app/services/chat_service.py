@@ -240,6 +240,24 @@ class ChatService:
             res = _cached_aishe(("state_count", entity, state_q.lower()), lambda: AIDataTools.get_state_count(db, state_q, entity=entity))
             return f"From live Fixora data: **{res['count']} {res['entity']}** found in **{res['state']}**."
 
+        if "how many" in lower and ("universit" in lower or "college" in lower):
+            summary = _cached_aishe(("aishe_summary",), lambda: AIDataTools.get_aishe_summary(db))
+            if "universit" in lower and "college" in lower:
+                return f"From live Fixora data: **{summary['total_universities']} universities** and **{summary['total_colleges']} colleges** across **{summary['states_covered']} states**."
+            if "college" in lower:
+                return f"From live Fixora data: **{summary['total_colleges']} colleges** across **{summary['states_covered']} states**."
+            return f"From live Fixora data: **{summary['total_universities']} universities** across **{summary['states_covered']} states**."
+
+        if "high urgency" in lower and "feedback" in lower:
+            items = AIDataTools.list_feedback(db, current_user, urgency="high", limit=5)
+            if not items:
+                return "From live Fixora data: No accessible high-urgency feedback reports found."
+            lines = "\n".join(
+                f"- **#{it['id']} {it['title']}** (Location: {it['location']}, Urgency: {it['urgency']}, Sentiment: {it['sentiment']}) — [View Feedback](/feedback/{it['id']})"
+                for it in items
+            )
+            return f"### High-Urgency Civic Feedback\nFound **{len(items)}** accessible high-urgency report(s):\n\n{lines}"
+
         if "top five" in lower or "top 5" in lower:
             rows = AIDataTools.get_top_states(db, entity=entity, limit=5)
             if not rows:
