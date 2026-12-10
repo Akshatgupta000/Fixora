@@ -83,6 +83,23 @@ class AIDataTools:
         if not clean:
             return []
         rows = (
+            db.query(AISHEUniversity.aishe_code, AISHEUniversity.name, AISHEUniversity.state, AISHEUniversity.university_type)
+            .filter(AISHEUniversity.state.ilike(f"%{clean}%"))
+            .order_by(AISHEUniversity.name.asc())
+            .limit(max(1, min(limit, 10)))
+            .all()
+        )
+        return [
+            {"aishe_code": r[0], "name": r[1], "state": r[2], "type": r[3]}
+            for r in rows
+        ]
+
+    @staticmethod
+    def list_universities_by_state(db: Session, state: str, limit: int = 5) -> list[dict[str, Any]]:
+        clean = state.strip()
+        if not clean:
+            return []
+        rows = (
             db.query(AISHEUniversity)
             .filter(AISHEUniversity.state.ilike(f"%{clean}%"))
             .order_by(AISHEUniversity.name.asc())
@@ -91,6 +108,23 @@ class AIDataTools:
         )
         return [
             {"aishe_code": r.aishe_code, "name": r.name, "state": r.state, "type": r.university_type}
+            for r in rows
+        ]
+
+    @staticmethod
+    def list_universities_by_state(db: Session, state: str, limit: int = 5) -> list[dict[str, Any]]:
+        clean = state.strip()
+        if not clean:
+            return []
+        rows = (
+            db.query(AISHEUniversity.aishe_code, AISHEUniversity.name, AISHEUniversity.state, AISHEUniversity.university_type)
+            .filter(AISHEUniversity.state.ilike(f"%{clean}%"))
+            .order_by(AISHEUniversity.name.asc())
+            .limit(max(1, min(limit, 10)))
+            .all()
+        )
+        return [
+            {"aishe_code": r[0], "name": r[1], "state": r[2], "type": r[3]}
             for r in rows
         ]
 

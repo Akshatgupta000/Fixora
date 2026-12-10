@@ -1,6 +1,8 @@
 from datetime import datetime, timezone
+import json
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi.responses import StreamingResponse
 from sqlalchemy import desc
 from sqlalchemy.orm import Session, joinedload
 
@@ -96,6 +98,47 @@ def send_message(
         user_message=MessageOut.model_validate(result["user_message"]),
         assistant_message=MessageOut.model_validate(result["assistant_message"]),
         token_usage=result["token_usage"],
+    )
+
+
+@router.post("/conversations/{conversation_id}/messages/stream")
+def stream_message(
+    conversation_id: int,
+    payload: SendMessageRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> StreamingResponse:
+    conv = db.query(Conversation).filter(Conversation.id == conversation_id).first()
+    if not conv:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    if conv.user_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Unauthorized")
+
+    service = ChatService()
+
+    async def event_generator():
+        stream = service.stream_message(db, conv, payload.message, current_user=current_user)
+        try:
+            for event in stream:
+                if await request.is_disconnected():
+                    break
+                yield f"data: {json.dumps(event)}\n\n"
+        except Exception as exc:
+            db.rollback()
+            logger.exception("Streaming error for conversation_id=%s: %s", conversation_id, exc)
+            yield f"data: {json.dumps({'type': 'error', 'detail': 'Unable to process your message right now. Please try again.'})}\n\n"
+        finally:
+            stream.close()
+
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
     )
 
 

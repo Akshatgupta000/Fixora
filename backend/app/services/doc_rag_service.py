@@ -55,6 +55,7 @@ class DocRAGService:
         self._fallback_vectors: list[dict[str, float]] = []
         self._fallback_idf: dict[str, float] = {}
         self._mtime_sig: dict[str, float] = {}
+        self._query_cache: dict[tuple[str, int, float, int], list[tuple[DocChunk, float]]] = {}
 
     @classmethod
     def get_instance(cls) -> "DocRAGService":
@@ -171,6 +172,7 @@ class DocRAGService:
 
         self._chunks = chunks
         self._mtime_sig = sig
+        self._query_cache.clear()
         if chunks:
             corpus = [f"{c.doc_title} {c.section} {c.content}" for c in chunks]
             if _HAS_SKLEARN and TfidfVectorizer is not None:
@@ -194,6 +196,11 @@ class DocRAGService:
         self._ensure_index()
         if not self._chunks:
             return []
+
+        cache_key = (query.strip().lower(), top_k, min_score, max_chars)
+        cached = self._query_cache.get(cache_key)
+        if cached is not None:
+            return cached
 
         if _HAS_SKLEARN and self._vectorizer is not None and self._matrix is not None:
             q_vec = self._vectorizer.transform([query])
@@ -223,4 +230,7 @@ class DocRAGService:
             if len(results) >= top_k:
                 break
 
+        if len(self._query_cache) >= 200:
+            self._query_cache.clear()
+        self._query_cache[cache_key] = results
         return results

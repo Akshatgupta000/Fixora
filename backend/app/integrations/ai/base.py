@@ -1,6 +1,6 @@
 from abc import ABC, abstractmethod
 import json
-from typing import Any, Optional
+from typing import Any, Iterator, Optional
 
 from pydantic import BaseModel, Field
 
@@ -58,6 +58,18 @@ class AIProvider(ABC):
     @abstractmethod
     def chat(self, messages: list[dict[str, str]], max_tokens: int = 4000, temperature: float = 0.7) -> ChatAIResult:
         """Generate a chat completion given conversation history."""
+
+    def stream_chat(
+        self,
+        messages: list[dict[str, str]],
+        max_tokens: int = 4000,
+        temperature: float = 0.7,
+        model_override: Optional[str] = None,
+    ) -> Iterator[str]:
+        """Yield chat response chunks progressively. Defaults to single-chunk non-streaming."""
+        res = self.chat(messages, max_tokens=max_tokens, temperature=temperature)
+        if res.content:
+            yield res.content
 
     @abstractmethod
     def generate_analytics(self, summary_data: dict[str, Any]) -> dict[str, Any]:
