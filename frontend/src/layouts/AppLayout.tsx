@@ -217,7 +217,7 @@ export default function AppLayout() {
                                 aria-label="Main navigation"
                                 className={cn(
                                     'space-y-0.5',
-                                    !isCompact && 'ml-4 border-l border-blue-200/80 pl-3 pt-1'
+                                    !isCompact && 'ml-4 border-l-[1.5px] border-slate-400/80 pl-3 pt-1'
                                 )}
                             >
                                 {mainNavItems.map(({ href, label, icon: Icon }) => {
@@ -238,7 +238,7 @@ export default function AppLayout() {
                                             {!isCompact && (
                                                 <span
                                                     aria-hidden="true"
-                                                    className="pointer-events-none absolute -left-3 top-1/2 h-3 w-2.5 -translate-y-full rounded-bl-lg border-b border-l border-blue-200/80"
+                                                    className="pointer-events-none absolute -left-3 top-1/2 h-3 w-2.5 -translate-y-full rounded-bl-lg border-b-[1.5px] border-l-[1.5px] border-slate-400/80"
                                                 />
                                             )}
                                             <span className="flex min-w-0 items-center gap-2.5">
@@ -250,8 +250,8 @@ export default function AppLayout() {
                                                     className={cn(
                                                         'h-3.5 w-3.5 shrink-0 transition-opacity',
                                                         active
-                                                            ? 'text-blue-600 opacity-100'
-                                                            : 'text-slate-400 opacity-0 group-hover:opacity-100'
+                                                            ? 'text-blue-700 opacity-100'
+                                                            : 'text-slate-600 opacity-0 group-hover:opacity-100'
                                                     )}
                                                 />
                                             )}
@@ -321,7 +321,7 @@ export default function AppLayout() {
                                                 {!isCompact && (
                                                     <span
                                                         aria-hidden="true"
-                                                        className="pointer-events-none absolute -left-3 top-1/2 h-3 w-2.5 -translate-y-full rounded-bl-lg border-b border-l border-blue-200/80"
+                                                        className="pointer-events-none absolute -left-3 top-1/2 h-3 w-2.5 -translate-y-full rounded-bl-lg border-b-[1.5px] border-l-[1.5px] border-slate-400/80"
                                                     />
                                                 )}
                                                 <span className="flex min-w-0 items-center gap-2.5">
