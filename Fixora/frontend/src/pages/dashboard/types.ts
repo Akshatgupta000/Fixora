@@ -5,9 +5,33 @@ export interface DashboardSummary {
     response_rate: string;
     resolved_count: number;
   };
+  community_response_rate?: {
+    percentage: number | null;
+    resolved_count: number;
+    eligible_report_count: number;
+  };
+  community_activity?: {
+    resolved: number;
+    reports: number;
+    citizens: number;
+  };
   feedback_by_type: Array<{ name: string; value: number; color: string }>;
   sentiment_distribution: Array<{ name: string; value: number; color: string }>;
+  community_sentiment?: {
+    positive: number;
+    neutral: number;
+    negative: number;
+    analyzed_count: number;
+    eligible_count: number;
+    coverage_percentage: number;
+    low_sample: boolean;
+  };
   location_distribution: Array<{ name: string; value: number; color: string }>;
+  top_area?: {
+    name: string | null;
+    report_count: number;
+  };
+  generated_at?: string | null;
   recent_feedback: Array<{
     id: number;
     title: string;

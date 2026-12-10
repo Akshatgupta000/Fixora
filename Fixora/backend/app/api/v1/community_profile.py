@@ -1,15 +1,16 @@
-from typing import Any
+from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import desc
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user
+from app.api.deps import get_current_user, get_optional_user
 from app.database.session import get_db
 from app.models.community import (
     FeedbackFollow,
     Group,
     GroupMembership,
+    ProjectIssueLink,
     ProjectMember,
     ProjectUpdate,
     ResourceContribution,
@@ -58,6 +59,51 @@ def unfollow_issue(
     db.delete(follow)
     db.commit()
     return {"following": False}
+
+
+@router.get("/feedback/{feedback_id}/community")
+def get_issue_community_context(
+    feedback_id: int,
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_optional_user),
+) -> dict[str, Any]:
+    if not db.query(Feedback.id).filter(Feedback.id == feedback_id).first():
+        raise HTTPException(status_code=404, detail="Issue not found")
+
+    followers_count = (
+        db.query(FeedbackFollow).filter(FeedbackFollow.feedback_id == feedback_id).count()
+    )
+    is_following = bool(
+        current_user
+        and db.query(FeedbackFollow)
+        .filter(
+            FeedbackFollow.feedback_id == feedback_id,
+            FeedbackFollow.user_id == current_user.id,
+        )
+        .first()
+    )
+    related_projects = (
+        db.query(Project)
+        .join(ProjectIssueLink, ProjectIssueLink.project_id == Project.id)
+        .filter(ProjectIssueLink.feedback_id == feedback_id, Project.visibility == "public")
+        .order_by(desc(Project.created_at))
+        .all()
+    )
+
+    return {
+        "is_following": is_following,
+        "followers_count": followers_count,
+        "related_projects": [
+            {
+                "id": p.id,
+                "title": p.title,
+                "status": p.status,
+                "progress_pct": p.progress_pct,
+                "location": p.location,
+            }
+            for p in related_projects
+        ],
+    }
 
 
 @router.get("/profile/community")

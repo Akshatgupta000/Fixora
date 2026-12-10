@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { FolderKanban, MapPin, Plus, Search, Users } from 'lucide-react';
 import api from '@/services/api';
@@ -29,6 +29,8 @@ const cardSurface =
     'rounded-3xl border border-white/80 bg-white/90 shadow-[0_12px_32px_-12px_rgba(30,64,175,0.16)] backdrop-blur-sm';
 
 export default function CommunityProjectsPage() {
+    const [searchParams, setSearchParams] = useSearchParams();
+    const linkedIssueId = searchParams.get('issue_id');
     const [projects, setProjects] = useState<CommunityProjectItem[]>([]);
     const [myGroups, setMyGroups] = useState<MyGroupOption[]>([]);
     const [loading, setLoading] = useState(true);
@@ -36,7 +38,7 @@ export default function CommunityProjectsPage() {
     const [locationFilter, setLocationFilter] = useState('');
     const [openOnly, setOpenOnly] = useState(false);
 
-    const [showCreate, setShowCreate] = useState(false);
+    const [showCreate, setShowCreate] = useState(Boolean(linkedIssueId));
     const [creating, setCreating] = useState(false);
     const [form, setForm] = useState({
         title: '',
@@ -100,8 +102,12 @@ export default function CommunityProjectsPage() {
                     .filter(Boolean),
                 owner_group_id: form.owner_group_id ? Number(form.owner_group_id) : null,
                 requires_approval: form.requires_approval,
+                issue_ids: linkedIssueId ? [Number(linkedIssueId)] : [],
             });
             toast.success('Community project started!');
+            if (linkedIssueId) {
+                setSearchParams({});
+            }
             setShowCreate(false);
             setForm({
                 title: '',

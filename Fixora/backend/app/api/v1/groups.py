@@ -201,17 +201,30 @@ def create_group(
     return GroupOut.model_validate(group)
 
 
-@router.get("/admin/verification-requests", response_model=list[GroupVerificationOut])
+@router.get("/admin/verification-requests")
 def list_verification_requests(
     status_filter: Optional[str] = Query("pending"),
     db: Session = Depends(get_db),
     _admin: User = Depends(require_admin),
-) -> list[GroupVerificationOut]:
-    q = db.query(GroupVerificationRequest)
-    if status_filter:
+) -> list[dict[str, Any]]:
+    q = (
+        db.query(GroupVerificationRequest, Group.name, Group.category, Group.location, User.name)
+        .join(Group, Group.id == GroupVerificationRequest.group_id)
+        .join(User, User.id == GroupVerificationRequest.requested_by_id)
+    )
+    if status_filter and status_filter != "all":
         q = q.filter(GroupVerificationRequest.status == status_filter)
-    items = q.order_by(desc(GroupVerificationRequest.created_at)).all()
-    return [GroupVerificationOut.model_validate(v) for v in items]
+    rows = q.order_by(desc(GroupVerificationRequest.created_at)).all()
+    return [
+        {
+            **GroupVerificationOut.model_validate(v).model_dump(),
+            "group_name": gname,
+            "group_category": gcat,
+            "group_location": gloc,
+            "requester_name": rname,
+        }
+        for v, gname, gcat, gloc, rname in rows
+    ]
 
 
 @router.post("/admin/verification-requests/{req_id}/review", response_model=GroupVerificationOut)

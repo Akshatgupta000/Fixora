@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
-import { ArrowLeft, Check, HandHelping, MapPin, Package, Users, X } from 'lucide-react';
+import { ArrowLeft, Check, Flag, HandHelping, MapPin, MessageSquare, Package, Pencil, Reply, Trash2, Users, X } from 'lucide-react';
 import api from '@/services/api';
+import { useAuthStore } from '@/store/auth';
+import { formatDateTime } from '@/lib/utils';
 
 interface WorkspaceData {
     project: {
@@ -40,6 +42,7 @@ interface WorkspaceData {
         resource_type: string;
         name: string;
         quantity_needed: number;
+        quantity_pledged?: number;
         quantity_fulfilled: number;
         remaining: number;
         unit: string | null;
@@ -57,7 +60,26 @@ interface WorkspaceData {
         group_name: string;
         role_description: string | null;
         status: string;
+        can_respond?: boolean;
     }>;
+    impact_assessments: Array<{
+        id: number;
+        total_impact_score: number;
+        status: string;
+        measurement_stage?: string;
+        methodology_notes?: string | null;
+    }>;
+}
+
+interface ProjectCommentItem {
+    id: number;
+    project_id: number;
+    user_id: number;
+    author_name: string;
+    parent_id: number | null;
+    content: string;
+    is_flagged: boolean;
+    created_at: string | null;
 }
 
 const cardSurface =
@@ -65,8 +87,18 @@ const cardSurface =
 
 export default function CommunityProjectDetailPage() {
     const { id } = useParams<{ id: string }>();
+    const { user } = useAuthStore();
     const [ws, setWs] = useState<WorkspaceData | null>(null);
     const [loading, setLoading] = useState(true);
+    const [comments, setComments] = useState<ProjectCommentItem[]>([]);
+    const [commentText, setCommentText] = useState('');
+    const [replyTo, setReplyTo] = useState<number | null>(null);
+    const [editingId, setEditingId] = useState<number | null>(null);
+    const [editingText, setEditingText] = useState('');
+
+    const [availableGroups, setAvailableGroups] = useState<Array<{ id: number; name: string }>>([]);
+    const [collabGroupId, setCollabGroupId] = useState('');
+    const [collabRoleDesc, setCollabRoleDesc] = useState('');
 
     const [volMsg, setVolMsg] = useState('');
     const [taskTitle, setTaskTitle] = useState('');
@@ -74,13 +106,27 @@ export default function CommunityProjectDetailPage() {
     const [updBody, setUpdBody] = useState('');
     const [resForm, setResForm] = useState({ name: '', resource_type: 'materials', quantity_needed: 10, unit: 'units' });
     const [pledgeQty, setPledgeQty] = useState<Record<number, number>>({});
+    const [impactForm, setImpactForm] = useState({
+        beneficiaries: 50,
+        volunteer_hours: 20,
+        activities_performed: '',
+        lessons_learned: '',
+        measurement_stage: 'SELF_REPORTED',
+        mark_completed: true,
+    });
 
     const loadWorkspace = useCallback(async () => {
         if (!id) return;
         setLoading(true);
         try {
-            const { data } = await api.get<WorkspaceData>(`/api/v1/projects/${id}/workspace`);
-            setWs(data);
+            const [wsRes, commRes, grpRes] = await Promise.all([
+                api.get<WorkspaceData>(`/api/v1/projects/${id}/workspace`),
+                api.get<ProjectCommentItem[]>(`/api/v1/projects/${id}/comments`).catch(() => ({ data: [] as ProjectCommentItem[] })),
+                api.get<Array<{ id: number; name: string }>>('/api/v1/groups').catch(() => ({ data: [] as Array<{ id: number; name: string }> })),
+            ]);
+            setWs(wsRes.data);
+            setComments(commRes.data);
+            setAvailableGroups(grpRes.data);
         } catch {
             toast.error('Could not load project workspace.');
         } finally {
@@ -210,6 +256,101 @@ export default function CommunityProjectDetailPage() {
         }
     };
 
+    const handlePublishImpact = async (e: React.FormEvent) => {
+        e.preventDefault();
+        try {
+            await api.post(`/api/v1/projects/${project.id}/impact-report`, impactForm);
+            toast.success('Impact report published!');
+            setImpactForm({
+                beneficiaries: 50,
+                volunteer_hours: 20,
+                activities_performed: '',
+                lessons_learned: '',
+                measurement_stage: 'SELF_REPORTED',
+                mark_completed: true,
+            });
+            await loadWorkspace();
+        } catch {
+            toast.error('Could not publish impact report.');
+        }
+    };
+
+    const handleInviteGroup = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!collabGroupId) return;
+        try {
+            await api.post(`/api/v1/projects/${project.id}/group-collaborations`, {
+                group_id: Number(collabGroupId),
+                role_description: collabRoleDesc.trim() || undefined,
+            });
+            toast.success('Collaboration invitation sent!');
+            setCollabGroupId('');
+            setCollabRoleDesc('');
+            await loadWorkspace();
+        } catch (err: unknown) {
+            const detail = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
+            toast.error(typeof detail === 'string' ? detail : 'Could not invite group.');
+        }
+    };
+
+    const handleRespondCollab = async (collabId: number, decision: 'accept' | 'reject') => {
+        try {
+            await api.post(`/api/v1/projects/group-collaborations/${collabId}/respond`, { decision });
+            toast.success(`Collaboration ${decision}ed.`);
+            await loadWorkspace();
+        } catch {
+            toast.error('Could not respond to collaboration.');
+        }
+    };
+
+    const handlePostComment = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!commentText.trim()) return;
+        try {
+            await api.post(`/api/v1/projects/${project.id}/comments`, {
+                content: commentText.trim(),
+                parent_id: replyTo,
+            });
+            setCommentText('');
+            setReplyTo(null);
+            await loadWorkspace();
+        } catch {
+            toast.error('Could not post comment.');
+        }
+    };
+
+    const handleSaveEditComment = async (commentId: number) => {
+        if (!editingText.trim()) return;
+        try {
+            await api.patch(`/api/v1/projects/comments/${commentId}`, { content: editingText.trim() });
+            setEditingId(null);
+            setEditingText('');
+            await loadWorkspace();
+        } catch {
+            toast.error('Could not edit comment.');
+        }
+    };
+
+    const handleDeleteComment = async (commentId: number) => {
+        try {
+            await api.delete(`/api/v1/projects/comments/${commentId}`);
+            toast.success('Comment deleted.');
+            await loadWorkspace();
+        } catch {
+            toast.error('Could not delete comment.');
+        }
+    };
+
+    const handleReportComment = async (commentId: number) => {
+        try {
+            await api.post(`/api/v1/projects/comments/${commentId}/report`, { reason: 'Inappropriate content' });
+            toast.success('Comment reported for moderation.');
+            await loadWorkspace();
+        } catch {
+            toast.error('Could not report comment.');
+        }
+    };
+
     return (
         <div
             className="min-h-full px-4 py-6 sm:px-6 lg:px-8"
@@ -309,8 +450,7 @@ export default function CommunityProjectDetailPage() {
                                         <div>
                                             <p className="font-medium text-blue-950">{r.name}</p>
                                             <p className="text-xs text-slate-500">
-                                                {r.quantity_fulfilled} / {r.quantity_needed} {r.unit || 'units'} confirmed (
-                                                {r.remaining} remaining)
+                                                Confirmed: {r.quantity_fulfilled} / {r.quantity_needed} {r.unit || 'units'} · Pledged (unverified): {r.quantity_pledged ?? 0} · Remaining: {r.remaining}
                                             </p>
                                         </div>
                                         <div className="flex items-center gap-2">
@@ -463,6 +603,95 @@ export default function CommunityProjectDetailPage() {
                                 )}
                             </section>
                         </div>
+
+                        {/* Impact Reports */}
+                        <section className={`${cardSurface} space-y-4 p-6`}>
+                            <h2 className="font-serif text-2xl text-blue-950">
+                                Completion &amp; Impact Reports ({ws.impact_assessments.length})
+                            </h2>
+                            {ws.impact_assessments.length === 0 ? (
+                                <p className="text-xs text-slate-500">No impact report published yet.</p>
+                            ) : (
+                                <div className="space-y-2.5">
+                                    {ws.impact_assessments.map((ia) => (
+                                        <div key={ia.id} className="rounded-2xl border border-blue-100 bg-blue-50/40 p-4 text-xs">
+                                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                                <span className="font-semibold text-blue-950">
+                                                    Impact Score: {ia.total_impact_score}/100
+                                                </span>
+                                                <span className="rounded-full bg-white px-2.5 py-0.5 font-medium text-blue-800 ring-1 ring-blue-100">
+                                                    {ia.measurement_stage || 'SELF_REPORTED'} · {ia.status}
+                                                </span>
+                                            </div>
+                                            {ia.methodology_notes && (
+                                                <p className="mt-2 whitespace-pre-line text-slate-600">{ia.methodology_notes}</p>
+                                            )}
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+
+                            {permissions.is_manager && (
+                                <form onSubmit={handlePublishImpact} className="space-y-3 border-t border-blue-50 pt-4">
+                                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                                        Publish Impact Report
+                                    </p>
+                                    <div className="grid gap-3 sm:grid-cols-3">
+                                        <div>
+                                            <label className="text-xs text-slate-600">Beneficiaries</label>
+                                            <input
+                                                type="number"
+                                                min={0}
+                                                value={impactForm.beneficiaries}
+                                                onChange={(e) => setImpactForm({ ...impactForm, beneficiaries: Number(e.target.value) })}
+                                                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-1.5 text-xs"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="text-xs text-slate-600">Volunteer Hours</label>
+                                            <input
+                                                type="number"
+                                                min={0}
+                                                value={impactForm.volunteer_hours}
+                                                onChange={(e) => setImpactForm({ ...impactForm, volunteer_hours: Number(e.target.value) })}
+                                                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-1.5 text-xs"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="text-xs text-slate-600">Measurement Stage</label>
+                                            <select
+                                                value={impactForm.measurement_stage}
+                                                onChange={(e) => setImpactForm({ ...impactForm, measurement_stage: e.target.value })}
+                                                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-1.5 text-xs"
+                                            >
+                                                <option value="ESTIMATED">ESTIMATED</option>
+                                                <option value="SELF_REPORTED">SELF_REPORTED</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <textarea
+                                        required
+                                        rows={2}
+                                        placeholder="Activities performed & real-world outcomes..."
+                                        value={impactForm.activities_performed}
+                                        onChange={(e) => setImpactForm({ ...impactForm, activities_performed: e.target.value })}
+                                        className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                                    />
+                                    <input
+                                        placeholder="Lessons learned (optional)"
+                                        value={impactForm.lessons_learned}
+                                        onChange={(e) => setImpactForm({ ...impactForm, lessons_learned: e.target.value })}
+                                        className="w-full rounded-xl border border-slate-200 px-3 py-1.5 text-xs"
+                                    />
+                                    <button
+                                        type="submit"
+                                        className="rounded-full bg-yellow-400 px-5 py-2 text-xs font-semibold text-slate-900 hover:bg-yellow-300"
+                                    >
+                                        Publish Impact Report
+                                    </button>
+                                </form>
+                            )}
+                        </section>
                     </div>
 
                     {/* Right Column: Volunteer & Team */}
@@ -541,6 +770,188 @@ export default function CommunityProjectDetailPage() {
                                     <span className="capitalize text-blue-800">{m.role}</span>
                                 </div>
                             ))}
+                        </section>
+
+                        {/* Group Collaborations */}
+                        <section className={`${cardSurface} space-y-3 p-5`}>
+                            <h2 className="font-serif text-xl text-blue-950">
+                                Collaborating Groups ({ws.group_collaborations.length})
+                            </h2>
+                            {ws.group_collaborations.length === 0 ? (
+                                <p className="text-xs text-slate-500">No collaborating groups yet.</p>
+                            ) : (
+                                <div className="space-y-2">
+                                    {ws.group_collaborations.map((gc) => (
+                                        <div key={gc.id} className="rounded-2xl bg-blue-50/60 p-3 text-xs">
+                                            <div className="flex items-center justify-between gap-2">
+                                                <Link
+                                                    to={`/groups/${gc.group_id}`}
+                                                    className="font-semibold text-blue-950 hover:underline"
+                                                >
+                                                    {gc.group_name}
+                                                </Link>
+                                                <span className="rounded-full bg-white px-2 py-0.5 capitalize text-blue-800">
+                                                    {gc.status}
+                                                </span>
+                                            </div>
+                                            {gc.role_description && (
+                                                <p className="mt-1 text-slate-600">{gc.role_description}</p>
+                                            )}
+                                            {gc.can_respond && (
+                                                <div className="mt-2 flex gap-2">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleRespondCollab(gc.id, 'accept')}
+                                                        className="rounded-full bg-emerald-600 px-2.5 py-0.5 text-white"
+                                                    >
+                                                        Accept
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleRespondCollab(gc.id, 'reject')}
+                                                        className="rounded-full bg-rose-600 px-2.5 py-0.5 text-white"
+                                                    >
+                                                        Decline
+                                                    </button>
+                                                </div>
+                                            )}
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+
+                            {permissions.is_manager && (
+                                <form onSubmit={handleInviteGroup} className="space-y-2 border-t border-blue-50 pt-3">
+                                    <select
+                                        value={collabGroupId}
+                                        onChange={(e) => setCollabGroupId(e.target.value)}
+                                        className="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                                    >
+                                        <option value="">Select a group to invite…</option>
+                                        {availableGroups.map((g) => (
+                                            <option key={g.id} value={g.id}>
+                                                {g.name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    <input
+                                        value={collabRoleDesc}
+                                        onChange={(e) => setCollabRoleDesc(e.target.value)}
+                                        placeholder="Assigned responsibility (e.g. Volunteer outreach)"
+                                        className="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                                    />
+                                    <button
+                                        type="submit"
+                                        className="w-full rounded-full bg-blue-700 py-1.5 text-xs font-semibold text-white hover:bg-blue-800"
+                                    >
+                                        Invite Group
+                                    </button>
+                                </form>
+                            )}
+                        </section>
+
+                        {/* Project Discussion Thread */}
+                        <section className={`${cardSurface} space-y-3 p-5`}>
+                            <h2 className="flex items-center gap-2 font-serif text-xl text-blue-950">
+                                <MessageSquare className="h-4 w-4 text-blue-600" /> Project Discussion ({comments.length})
+                            </h2>
+
+                            <form onSubmit={handlePostComment} className="space-y-2">
+                                {replyTo && (
+                                    <div className="flex items-center justify-between text-[11px] text-blue-700">
+                                        <span>Replying to comment #{replyTo}</span>
+                                        <button type="button" onClick={() => setReplyTo(null)} className="underline">
+                                            Cancel
+                                        </button>
+                                    </div>
+                                )}
+                                <textarea
+                                    rows={2}
+                                    value={commentText}
+                                    onChange={(e) => setCommentText(e.target.value)}
+                                    placeholder="Share ideas or coordinate with the team..."
+                                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
+                                />
+                                <button
+                                    type="submit"
+                                    className="rounded-full bg-yellow-400 px-4 py-1.5 text-xs font-semibold text-slate-900 hover:bg-yellow-300"
+                                >
+                                    {replyTo ? 'Post Reply' : 'Post Comment'}
+                                </button>
+                            </form>
+
+                            <div className="space-y-2.5">
+                                {comments.map((c) => (
+                                    <div
+                                        key={c.id}
+                                        className={`rounded-2xl bg-blue-50/60 p-3 text-xs ${c.parent_id ? 'ml-4 border-l-2 border-blue-200' : ''}`}
+                                    >
+                                        <div className="flex items-center justify-between gap-2">
+                                            <span className="font-semibold text-blue-950">{c.author_name}</span>
+                                            <span className="text-[10px] text-slate-500">
+                                                {c.created_at ? formatDateTime(c.created_at) : ''}
+                                            </span>
+                                        </div>
+
+                                        {editingId === c.id ? (
+                                            <div className="mt-2 flex gap-1.5">
+                                                <input
+                                                    value={editingText}
+                                                    onChange={(e) => setEditingText(e.target.value)}
+                                                    className="flex-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs"
+                                                />
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleSaveEditComment(c.id)}
+                                                    className="rounded-full bg-blue-700 px-2.5 py-1 text-white"
+                                                >
+                                                    Save
+                                                </button>
+                                            </div>
+                                        ) : (
+                                            <p className="mt-1 text-slate-700">{c.content}</p>
+                                        )}
+
+                                        <div className="mt-2 flex items-center gap-3 text-[11px] text-slate-500">
+                                            <button
+                                                type="button"
+                                                onClick={() => setReplyTo(c.id)}
+                                                className="inline-flex items-center gap-1 hover:text-blue-700"
+                                            >
+                                                <Reply className="h-3 w-3" /> Reply
+                                            </button>
+                                            {user?.id === c.user_id && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setEditingId(c.id);
+                                                        setEditingText(c.content);
+                                                    }}
+                                                    className="inline-flex items-center gap-1 hover:text-blue-700"
+                                                >
+                                                    <Pencil className="h-3 w-3" /> Edit
+                                                </button>
+                                            )}
+                                            {(user?.id === c.user_id || permissions.is_manager) && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleDeleteComment(c.id)}
+                                                    className="inline-flex items-center gap-1 hover:text-rose-600"
+                                                >
+                                                    <Trash2 className="h-3 w-3" /> Delete
+                                                </button>
+                                            )}
+                                            <button
+                                                type="button"
+                                                onClick={() => handleReportComment(c.id)}
+                                                className="inline-flex items-center gap-1 hover:text-amber-700"
+                                            >
+                                                <Flag className="h-3 w-3" /> {c.is_flagged ? 'Flagged' : 'Report'}
+                                            </button>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
                         </section>
                     </div>
                 </div>

@@ -11,6 +11,7 @@ from app.models.community import (
     Group,
     GroupMembership,
     GroupProjectCollaboration,
+    ProjectComment,
     ProjectIssueLink,
     ProjectMember,
     ProjectTask,
@@ -351,12 +352,31 @@ def get_project_workspace(
         .order_by(desc(ResourceContribution.created_at))
         .all()
     )
+    pledged_by_req: dict[int, int] = {}
+    for c, _ in contributions:
+        if c.status == "pledged":
+            pledged_by_req[c.requirement_id] = pledged_by_req.get(c.requirement_id, 0) + c.quantity
     group_collabs = (
         db.query(GroupProjectCollaboration, Group.name)
         .join(Group, Group.id == GroupProjectCollaboration.group_id)
         .filter(GroupProjectCollaboration.project_id == project.id)
         .all()
     )
+    respondable_group_ids: set[int] = set()
+    if current_user:
+        if current_user.role == "admin":
+            respondable_group_ids = {gc.group_id for gc, _ in group_collabs}
+        else:
+            respondable_group_ids = {
+                gm.group_id
+                for gm in db.query(GroupMembership)
+                .filter(
+                    GroupMembership.user_id == current_user.id,
+                    GroupMembership.status == "active",
+                    GroupMembership.role.in_(["owner", "admin", "project_lead"]),
+                )
+                .all()
+            }
     milestones = db.query(ProjectMilestone).filter(ProjectMilestone.project_id == project.id).all()
     impacts = db.query(ImpactAssessment).filter(ImpactAssessment.project_id == project.id).all()
 
@@ -432,6 +452,7 @@ def get_project_workspace(
                 "resource_type": r.resource_type,
                 "name": r.name,
                 "quantity_needed": r.quantity_needed,
+                "quantity_pledged": pledged_by_req.get(r.id, 0),
                 "quantity_fulfilled": r.quantity_fulfilled,
                 "remaining": max(0, r.quantity_needed - r.quantity_fulfilled),
                 "unit": r.unit,
@@ -457,6 +478,7 @@ def get_project_workspace(
                 "group_name": gname,
                 "role_description": gc.role_description,
                 "status": gc.status,
+                "can_respond": gc.status == "pending" and gc.group_id in respondable_group_ids,
             }
             for gc, gname in group_collabs
         ],
@@ -761,6 +783,17 @@ def create_project_update(
         after_image_url=payload.after_image_url,
     )
     db.add(upd)
+    for pm in db.query(ProjectMember).filter(ProjectMember.project_id == project_id).all():
+        if pm.user_id != current_user.id:
+            _notify(
+                db,
+                pm.user_id,
+                "project_update",
+                f"Update on {project.title}",
+                upd.title,
+                "Project",
+                project.id,
+            )
     db.commit()
     db.refresh(upd)
     return {"id": upd.id, "title": upd.title}
@@ -826,6 +859,17 @@ def contribute_resource(
         status="pledged",
     )
     db.add(contrib)
+    project = db.query(Project).filter(Project.id == project_id).first()
+    if project and project.owner_user_id and project.owner_user_id != current_user.id:
+        _notify(
+            db,
+            project.owner_user_id,
+            "resource_pledged",
+            "New resource pledge",
+            f"{current_user.name} pledged {payload.quantity} x {req.name} for '{project.title}'.",
+            "Project",
+            project.id,
+        )
     db.commit()
     db.refresh(contrib)
     return {"id": contrib.id, "status": contrib.status, "quantity": contrib.quantity}
@@ -856,6 +900,16 @@ def update_contribution_status(
         elif was_counted and not will_count:
             req.quantity_fulfilled = max(0, req.quantity_fulfilled - contrib.quantity)
 
+    if contrib.contributor_user_id != current_user.id:
+        _notify(
+            db,
+            contrib.contributor_user_id,
+            "resource_status",
+            f"Resource contribution {contrib.status}",
+            f"Your contribution for '{project.title}' was marked {contrib.status}.",
+            "Project",
+            project.id,
+        )
     db.commit()
     return {"id": contrib.id, "status": contrib.status}
 
@@ -929,3 +983,257 @@ def respond_group_collaboration(
     gc.responded_by_id = current_user.id
     db.commit()
     return {"status": gc.status}
+
+
+@router.post("/{project_id}/impact-report", status_code=201)
+def publish_impact_report(
+    project_id: int,
+    payload: dict[str, Any],
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> dict[str, Any]:
+    """Publish a transparent project completion & impact report using ImpactAssessment."""
+    project = db.query(Project).filter(Project.id == project_id).first()
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+    if not _is_project_manager(db, project, current_user):
+        raise HTTPException(status_code=403, detail="Only project managers can publish impact reports.")
+
+    beneficiaries = max(0, int(payload.get("beneficiaries") or 0))
+    volunteer_hours = max(0, int(payload.get("volunteer_hours") or 0))
+    activities = str(payload.get("activities_performed") or "").strip()
+    lessons = str(payload.get("lessons_learned") or "").strip()
+    evidence = [str(u).strip() for u in (payload.get("evidence_links") or []) if str(u).strip()]
+    requested_stage = str(payload.get("measurement_stage") or "SELF_REPORTED").upper()
+    if requested_stage not in {"ESTIMATED", "SELF_REPORTED"}:
+        requested_stage = "SELF_REPORTED"
+
+    volunteers_count = db.query(ProjectMember).filter(ProjectMember.project_id == project_id).count()
+    milestones_done = (
+        db.query(ProjectMilestone)
+        .filter(ProjectMilestone.project_id == project_id, ProjectMilestone.status == "approved")
+        .count()
+    )
+    pop_score = round(min(100.0, (min(beneficiaries, 500) / 500) * 100), 1)
+    hours_score = round(min(100.0, (min(volunteer_hours, 200) / 200) * 100), 1)
+    score = round((pop_score + hours_score) / 2, 1)
+
+    notes_parts = [p for p in [activities, f"Lessons learned: {lessons}" if lessons else ""] if p]
+    assessment = ImpactAssessment(
+        project_id=project_id,
+        population_benefited_score=pop_score,
+        problem_reduction_score=hours_score,
+        citizen_satisfaction_score=0.0,
+        sustainability_score=100.0 if milestones_done > 0 else 0.0,
+        deployment_success_score=100.0 if payload.get("mark_completed") else float(project.progress_pct),
+        total_impact_score=score,
+        raw_beneficiaries_count=beneficiaries,
+        verified_beneficiaries_count=0,
+        factor_breakdown=[
+            {"factor": "volunteers", "count": volunteers_count, "volunteer_hours": volunteer_hours},
+            {"factor": "completed_milestones", "count": milestones_done},
+        ],
+        measurement_stage=requested_stage,
+        methodology_notes="\n".join(notes_parts) or None,
+        evidence_links=evidence,
+        status="submitted",
+    )
+    db.add(assessment)
+    if activities:
+        project.completion_report = "\n".join(notes_parts)
+    if payload.get("mark_completed") and project.completed_at is None:
+        project.status = "completed"
+        project.progress_pct = 100
+        project.completed_at = datetime.now(timezone.utc)
+
+    for pm in db.query(ProjectMember).filter(ProjectMember.project_id == project_id).all():
+        if pm.user_id != current_user.id:
+            _notify(
+                db,
+                pm.user_id,
+                "project_impact",
+                f"Impact report published for {project.title}",
+                f"Measurement stage: {requested_stage}.",
+                "Project",
+                project.id,
+            )
+
+    db.commit()
+    db.refresh(assessment)
+    return {
+        "id": assessment.id,
+        "total_impact_score": assessment.total_impact_score,
+        "measurement_stage": assessment.measurement_stage,
+        "status": assessment.status,
+    }
+
+
+@router.get("/{project_id}/comments")
+def list_project_comments(
+    project_id: int,
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_optional_user),
+) -> list[dict[str, Any]]:
+    project = db.query(Project).filter(Project.id == project_id).first()
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+    if project.visibility == "private":
+        if not current_user:
+            raise HTTPException(status_code=403, detail="Private project discussion requires membership.")
+        is_member = (
+            db.query(ProjectMember)
+            .filter(ProjectMember.project_id == project_id, ProjectMember.user_id == current_user.id)
+            .first()
+            is not None
+        )
+        if not (is_member or _is_project_manager(db, project, current_user)):
+            raise HTTPException(status_code=403, detail="Private project discussion requires membership.")
+
+    rows = (
+        db.query(ProjectComment, User.name)
+        .join(User, User.id == ProjectComment.user_id)
+        .filter(ProjectComment.project_id == project_id)
+        .order_by(ProjectComment.created_at.asc(), ProjectComment.id.asc())
+        .all()
+    )
+    return [
+        {
+            "id": c.id,
+            "project_id": c.project_id,
+            "user_id": c.user_id,
+            "author_name": uname,
+            "parent_id": c.parent_id,
+            "content": c.content,
+            "is_flagged": c.is_flagged,
+            "created_at": c.created_at.isoformat() if c.created_at else None,
+            "updated_at": c.updated_at.isoformat() if c.updated_at else None,
+        }
+        for c, uname in rows
+    ]
+
+
+@router.post("/{project_id}/comments", status_code=201)
+def create_project_comment(
+    project_id: int,
+    payload: dict[str, Any],
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> dict[str, Any]:
+    project = db.query(Project).filter(Project.id == project_id).first()
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+    if project.visibility == "private":
+        is_member = (
+            db.query(ProjectMember)
+            .filter(ProjectMember.project_id == project_id, ProjectMember.user_id == current_user.id)
+            .first()
+            is not None
+        )
+        if not (is_member or _is_project_manager(db, project, current_user)):
+            raise HTTPException(status_code=403, detail="Private project discussion requires membership.")
+
+    content = str(payload.get("content") or "").strip()
+    if not content:
+        raise HTTPException(status_code=422, detail="Comment content is required.")
+    parent_id = payload.get("parent_id")
+    if parent_id is not None:
+        parent = (
+            db.query(ProjectComment)
+            .filter(ProjectComment.id == int(parent_id), ProjectComment.project_id == project_id)
+            .first()
+        )
+        if not parent:
+            raise HTTPException(status_code=404, detail="Parent comment not found")
+
+    comment = ProjectComment(
+        project_id=project_id,
+        user_id=current_user.id,
+        parent_id=int(parent_id) if parent_id is not None else None,
+        content=content,
+    )
+    db.add(comment)
+    if project.owner_user_id and project.owner_user_id != current_user.id:
+        _notify(
+            db,
+            project.owner_user_id,
+            "project_comment",
+            f"New comment on {project.title}",
+            f"{current_user.name}: {content[:80]}",
+            "Project",
+            project.id,
+        )
+    db.commit()
+    db.refresh(comment)
+    return {
+        "id": comment.id,
+        "project_id": comment.project_id,
+        "user_id": comment.user_id,
+        "author_name": current_user.name,
+        "parent_id": comment.parent_id,
+        "content": comment.content,
+        "is_flagged": comment.is_flagged,
+        "created_at": comment.created_at.isoformat() if comment.created_at else None,
+    }
+
+
+@router.patch("/comments/{comment_id}")
+def edit_project_comment(
+    comment_id: int,
+    payload: dict[str, Any],
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> dict[str, Any]:
+    comment = db.query(ProjectComment).filter(ProjectComment.id == comment_id).first()
+    if not comment:
+        raise HTTPException(status_code=404, detail="Comment not found")
+    if comment.user_id != current_user.id:
+        raise HTTPException(status_code=403, detail="You can only edit your own comments.")
+    content = str(payload.get("content") or "").strip()
+    if not content:
+        raise HTTPException(status_code=422, detail="Comment content cannot be empty.")
+    comment.content = content
+    db.commit()
+    return {"id": comment.id, "content": comment.content}
+
+
+@router.delete("/comments/{comment_id}")
+def delete_project_comment(
+    comment_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> dict[str, bool]:
+    comment = db.query(ProjectComment).filter(ProjectComment.id == comment_id).first()
+    if not comment:
+        raise HTTPException(status_code=404, detail="Comment not found")
+    project = db.query(Project).filter(Project.id == comment.project_id).first()
+    if comment.user_id != current_user.id and not (project and _is_project_manager(db, project, current_user)):
+        raise HTTPException(status_code=403, detail="Not authorized to delete this comment.")
+    db.delete(comment)
+    db.commit()
+    return {"deleted": True}
+
+
+@router.post("/comments/{comment_id}/report")
+def report_project_comment(
+    comment_id: int,
+    payload: dict[str, Any],
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> dict[str, bool]:
+    comment = db.query(ProjectComment).filter(ProjectComment.id == comment_id).first()
+    if not comment:
+        raise HTTPException(status_code=404, detail="Comment not found")
+    reason = str(payload.get("reason") or "Reported as inappropriate").strip()[:500]
+    comment.is_flagged = True
+    comment.flag_reason = reason
+    record_audit_event(
+        db,
+        actor_id=current_user.id,
+        actor_role=current_user.role,
+        action="PROJECT_COMMENT_REPORTED",
+        resource_type="ProjectComment",
+        resource_id=comment.id,
+        reason=reason,
+    )
+    db.commit()
+    return {"reported": True}

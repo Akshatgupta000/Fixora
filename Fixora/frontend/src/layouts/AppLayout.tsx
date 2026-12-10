@@ -44,6 +44,7 @@ const adminNavItems = [
     { href: '/matching', label: 'Smart Matching', icon: Sparkles },
     { href: '/universities', label: 'Partners', icon: GraduationCap },
     { href: '/projects', label: 'Projects & IRL', icon: FolderKanban },
+    { href: '/admin/group-verifications', label: 'Group Verifications', icon: Shield },
     { href: '/admin/users', label: 'User Management', icon: UserCog },
 ];
 

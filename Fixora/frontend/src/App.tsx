@@ -26,6 +26,7 @@ import CommunityProjectDetailPage from '@/pages/CommunityProjects/Detail';
 import VolunteerPage from '@/pages/Volunteer';
 import NotificationsPage from '@/pages/Notifications';
 import AdminUsersPage from '@/pages/AdminUsers';
+import AdminGroupVerificationsPage from '@/pages/AdminGroupVerifications';
 import ProfilePage from '@/pages/settings/Profile';
 import PasswordPage from '@/pages/settings/Password';
 
@@ -116,6 +117,7 @@ export default function App() {
                     <Route path="/projects" element={<RequireAdmin><ProjectsPage /></RequireAdmin>} />
                     <Route path="/analytics" element={<RequireAdmin><AnalyticsPage /></RequireAdmin>} />
                     <Route path="/admin/users" element={<RequireAdmin><AdminUsersPage /></RequireAdmin>} />
+                    <Route path="/admin/group-verifications" element={<RequireAdmin><AdminGroupVerificationsPage /></RequireAdmin>} />
                     <Route path="/map" element={<MapPage />} />
                     <Route path="/chat" element={<ChatPage />} />
                     <Route path="/notifications" element={<NotificationsPage />} />

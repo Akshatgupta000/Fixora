@@ -307,3 +307,344 @@ def test_community_discovery_multi_user_and_privacy(client):
         == 403
     )
 
+
+def test_end_to_end_issue_to_impact_lifecycle(client, db_session, citizen_user, citizen_headers):
+    # 1. Create a public community issue
+    fb = Feedback(
+        user_id=citizen_user.id,
+        title="Broken footbridge over stormwater drain",
+        body="Needs wooden planks and railings for school children.",
+        location="Ward 7",
+        is_public=True,
+        status="under_review",
+        severity="high",
+    )
+    db_session.add(fb)
+    db_session.commit()
+    db_session.refresh(fb)
+
+    # 2. Second user follows the issue & checks community context
+    reg = client.post(
+        "/api/v1/auth/register",
+        json={"name": "Builder Raj", "email": "raj@example.com", "password": "Password123!"},
+    )
+    assert reg.status_code == 201
+    raj_headers = {"Authorization": f"Bearer {reg.json()['access_token']}"}
+    raj_id = reg.json()["user"]["id"]
+
+    assert client.post(f"/api/v1/feedback/{fb.id}/follow", headers=raj_headers).status_code == 201
+
+    # 3. Convert issue into a community project (must NOT auto-resolve issue)
+    proj = client.post(
+        "/api/v1/projects/community",
+        headers=citizen_headers,
+        json={
+            "title": "Ward 7 Footbridge Repair",
+            "category": "Roads & Infrastructure",
+            "location": "Ward 7",
+            "requires_approval": True,
+            "required_volunteers": 5,
+            "issue_ids": [fb.id],
+        },
+    )
+    assert proj.status_code == 201
+    proj_id = proj.json()["id"]
+
+    db_session.refresh(fb)
+    assert fb.status == "under_review"
+
+    issue_ctx = client.get(f"/api/v1/feedback/{fb.id}/community", headers=raj_headers)
+    assert issue_ctx.status_code == 200
+    assert issue_ctx.json()["is_following"] is True
+    assert issue_ctx.json()["followers_count"] == 1
+    assert any(p["id"] == proj_id for p in issue_ctx.json()["related_projects"])
+
+    # 4. Volunteer applies, gets accepted, task created & marked done, update published
+    app_r = client.post(
+        f"/api/v1/projects/{proj_id}/volunteer",
+        headers=raj_headers,
+        json={"message": "Carpentry skills"},
+    )
+    assert app_r.status_code == 200
+    app_id = app_r.json()["id"]
+    assert (
+        client.post(
+            f"/api/v1/projects/{proj_id}/volunteer/{app_id}/review",
+            headers=citizen_headers,
+            json={"decision": "accept"},
+        ).status_code
+        == 200
+    )
+
+    task_r = client.post(
+        f"/api/v1/projects/{proj_id}/tasks",
+        headers=citizen_headers,
+        json={"title": "Install timber planks"},
+    )
+    assert task_r.status_code == 201
+    assert (
+        client.patch(
+            f"/api/v1/projects/tasks/{task_r.json()['id']}",
+            headers=citizen_headers,
+            json={"status": "done"},
+        ).status_code
+        == 200
+    )
+    assert (
+        client.post(
+            f"/api/v1/projects/{proj_id}/updates",
+            headers=citizen_headers,
+            json={"title": "Bridge planks installed", "body": "Safe crossing restored."},
+        ).status_code
+        == 201
+    )
+
+    # 5. Resource requirement -> pledged (unverified) -> confirmed
+    req_r = client.post(
+        f"/api/v1/projects/{proj_id}/resources",
+        headers=citizen_headers,
+        json={"resource_type": "materials", "name": "Timber planks", "quantity_needed": 10, "unit": "planks"},
+    )
+    req_id = req_r.json()["id"]
+    pledge_r = client.post(
+        f"/api/v1/projects/{proj_id}/resources/{req_id}/contribute",
+        headers=raj_headers,
+        json={"quantity": 4},
+    )
+    contrib_id = pledge_r.json()["id"]
+
+    ws_pledged = client.get(f"/api/v1/projects/{proj_id}/workspace", headers=raj_headers).json()
+    assert ws_pledged["resources"][0]["quantity_pledged"] == 4
+    assert ws_pledged["resources"][0]["quantity_fulfilled"] == 0
+    assert ws_pledged["resources"][0]["remaining"] == 10
+
+    assert (
+        client.patch(
+            f"/api/v1/projects/resources/contributions/{contrib_id}",
+            headers=citizen_headers,
+            json={"status": "confirmed"},
+        ).status_code
+        == 200
+    )
+
+    # 6. Publish completion & impact report (non-admin cannot forge VERIFIED stage)
+    imp_r = client.post(
+        f"/api/v1/projects/{proj_id}/impact-report",
+        headers=citizen_headers,
+        json={
+            "beneficiaries": 120,
+            "volunteer_hours": 18,
+            "activities_performed": "Replaced broken planks and added side rails.",
+            "lessons_learned": "Pre-treat timber before monsoon.",
+            "measurement_stage": "VERIFIED",  # Should downgrade to SELF_REPORTED
+            "mark_completed": True,
+        },
+    )
+    assert imp_r.status_code == 201
+    assert imp_r.json()["measurement_stage"] == "SELF_REPORTED"
+
+    ws_final = client.get(f"/api/v1/projects/{proj_id}/workspace", headers=raj_headers).json()
+    assert ws_final["project"]["status"] == "completed"
+    assert ws_final["project"]["progress_pct"] == 100
+    assert len(ws_final["impact_assessments"]) == 1
+    assert ws_final["resources"][0]["quantity_pledged"] == 0
+    assert ws_final["resources"][0]["quantity_fulfilled"] == 4
+    assert ws_final["resources"][0]["remaining"] == 6
+
+    # 7. Notifications delivered to Raj
+    unread = client.get("/api/v1/notifications/unread-count", headers=raj_headers)
+    assert unread.status_code == 200
+    assert unread.json()["unread_count"] >= 3
+    assert db_session.query(Notification).filter(Notification.user_id == raj_id).count() >= 3
+
+
+def test_group_collaboration_project_discussions_and_admin_verification_listing(
+    client, db_session, admin_user, admin_headers
+):
+    def _auth(email: str, name: str) -> dict:
+        r = client.post(
+            "/api/v1/auth/register",
+            json={"name": name, "email": email, "password": "Password123!"},
+        )
+        assert r.status_code == 201
+        login = client.post(
+            "/api/v1/auth/login",
+            json={"email": email, "password": "Password123!"},
+        )
+        assert login.status_code == 200
+        return {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+    owner_headers = _auth("collab_owner@example.com", "Collab Owner")
+    partner_headers = _auth("collab_partner@example.com", "Collab Partner")
+    outsider_headers = _auth("collab_outsider@example.com", "Collab Outsider")
+
+    # Partner creates a group and requests verification
+    grp_resp = client.post(
+        "/api/v1/groups",
+        headers=partner_headers,
+        json={
+            "name": "Green Hands Alliance",
+            "category": "environmental",
+            "location": "North Sector",
+            "description": "Local tree-planting and cleanup group",
+            "visibility": "public",
+        },
+    )
+    assert grp_resp.status_code == 201
+    partner_group_id = grp_resp.json()["id"]
+
+    ver_req = client.post(
+        f"/api/v1/groups/{partner_group_id}/verification-request",
+        headers=partner_headers,
+        json={
+            "verification_type": "registered_ngo",
+            "supporting_info": "Registered environmental nonprofit since 2022.",
+            "legal_registration_ref": "Reg #NG-402",
+        },
+    )
+    assert ver_req.status_code == 201
+
+    # Citizen cannot view admin verification requests
+    assert client.get("/api/v1/groups/admin/verification-requests", headers=partner_headers).status_code == 403
+
+    # Admin sees enriched verification request with group_name and requester_name
+    ver_list = client.get(
+        "/api/v1/groups/admin/verification-requests?status_filter=all",
+        headers=admin_headers,
+    )
+    assert ver_list.status_code == 200
+    items = ver_list.json()
+    matched = [i for i in items if i["group_id"] == partner_group_id]
+    assert len(matched) == 1
+    assert matched[0]["group_name"] == "Green Hands Alliance"
+    assert matched[0]["requester_name"] == "Collab Partner"
+
+    # Owner creates a public project and invites partner's group
+    proj_resp = client.post(
+        "/api/v1/projects/community",
+        headers=owner_headers,
+        json={
+            "title": "Riverbank Restoration",
+            "description": "Clean and replant the riverbank",
+            "category": "Environment",
+            "location": "North Sector",
+            "visibility": "public",
+        },
+    )
+    assert proj_resp.status_code == 201
+    project_id = proj_resp.json()["id"]
+
+    invite = client.post(
+        f"/api/v1/projects/{project_id}/group-collaborations",
+        headers=owner_headers,
+        json={"group_id": partner_group_id, "role_description": "Supply 50 saplings"},
+    )
+    assert invite.status_code == 201
+    collab_id = invite.json()["id"]
+
+    # Partner workspace sees can_respond=True; outsider cannot respond
+    partner_ws = client.get(f"/api/v1/projects/{project_id}/workspace", headers=partner_headers)
+    assert partner_ws.status_code == 200
+    collabs = partner_ws.json()["group_collaborations"]
+    assert len(collabs) == 1
+    assert collabs[0]["can_respond"] is True
+    assert collabs[0]["role_description"] == "Supply 50 saplings"
+
+    bad_respond = client.post(
+        f"/api/v1/projects/group-collaborations/{collab_id}/respond",
+        headers=outsider_headers,
+        json={"decision": "accept"},
+    )
+    assert bad_respond.status_code == 403
+
+    good_respond = client.post(
+        f"/api/v1/projects/group-collaborations/{collab_id}/respond",
+        headers=partner_headers,
+        json={"decision": "accept"},
+    )
+    assert good_respond.status_code == 200
+    assert good_respond.json()["status"] == "accepted"
+
+    # Project discussion: post, reply, edit, report, delete
+    c1 = client.post(
+        f"/api/v1/projects/{project_id}/comments",
+        headers=owner_headers,
+        json={"content": "Welcome everyone to the riverbank kickoff!"},
+    )
+    assert c1.status_code == 201
+    c1_id = c1.json()["id"]
+
+    c2 = client.post(
+        f"/api/v1/projects/{project_id}/comments",
+        headers=partner_headers,
+        json={"content": "We have 50 saplings ready.", "parent_id": c1_id},
+    )
+    assert c2.status_code == 201
+    c2_id = c2.json()["id"]
+
+    # Outsider cannot edit partner's comment
+    assert (
+        client.patch(
+            f"/api/v1/projects/comments/{c2_id}",
+            headers=outsider_headers,
+            json={"content": "Hacked"},
+        ).status_code
+        == 403
+    )
+
+    # Partner edits own comment
+    edit_c2 = client.patch(
+        f"/api/v1/projects/comments/{c2_id}",
+        headers=partner_headers,
+        json={"content": "We have 60 saplings ready."},
+    )
+    assert edit_c2.status_code == 200
+    assert edit_c2.json()["content"] == "We have 60 saplings ready."
+
+    # Outsider reports comment
+    rep = client.post(
+        f"/api/v1/projects/comments/{c2_id}/report",
+        headers=outsider_headers,
+        json={"reason": "Needs review"},
+    )
+    assert rep.status_code == 200
+    assert rep.json()["reported"] is True
+
+    # Verify threaded list
+    thread = client.get(f"/api/v1/projects/{project_id}/comments", headers=owner_headers)
+    assert thread.status_code == 200
+    comments = thread.json()
+    assert len(comments) == 2
+    assert comments[1]["parent_id"] == c1_id
+    assert comments[1]["is_flagged"] is True
+
+    # Outsider cannot delete partner's comment; partner can
+    assert client.delete(f"/api/v1/projects/comments/{c2_id}", headers=outsider_headers).status_code == 403
+    assert client.delete(f"/api/v1/projects/comments/{c2_id}", headers=partner_headers).status_code == 200
+
+    # Private project discussion restriction
+    priv_proj = client.post(
+        "/api/v1/projects/community",
+        headers=owner_headers,
+        json={
+            "title": "Private Steering Project",
+            "description": "Internal coordination",
+            "category": "Community Development",
+            "visibility": "private",
+        },
+    )
+    assert priv_proj.status_code == 201
+    priv_id = priv_proj.json()["id"]
+
+    assert client.get(f"/api/v1/projects/{priv_id}/comments", headers=outsider_headers).status_code == 403
+    assert (
+        client.post(
+            f"/api/v1/projects/{priv_id}/comments",
+            headers=outsider_headers,
+            json={"content": "Should be blocked"},
+        ).status_code
+        == 403
+    )
+    assert client.get(f"/api/v1/projects/{priv_id}/comments", headers=owner_headers).status_code == 200
+
+

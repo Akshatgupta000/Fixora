@@ -55,6 +55,7 @@ export default function DashboardPage() {
             })
             .catch(() => {
               if (!isMounted.current) return;
+              setData(null);
               setSummaryFailed(true);
               if (!silent) {
                 toast.error("Could not load community activity.");
@@ -182,6 +183,8 @@ export default function DashboardPage() {
                   data={data}
                   adminData={adminData}
                   isAdmin={isAdmin}
+                  failed={summaryFailed}
+                  onRetry={() => void fetchDashboard({ silent: false })}
                 />
               </div>
 

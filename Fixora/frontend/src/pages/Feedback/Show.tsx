@@ -3,7 +3,7 @@ import { useParams, Link, useNavigate } from 'react-router-dom';
 import api from '@/services/api';
 import { useAuthStore } from '@/store/auth';
 import { toast } from 'sonner';
-import { ArrowLeft, ThumbsUp, ThumbsDown, MessageSquare, Send, ShieldAlert, GitCompare, Trash2 } from 'lucide-react';
+import { ArrowLeft, ThumbsUp, ThumbsDown, MessageSquare, Send, ShieldAlert, GitCompare, Trash2, Bookmark, Share2, FolderKanban, Plus } from 'lucide-react';
 import { formatDateTime } from '@/lib/utils';
 import { PriorityAssessment, PriorityDecision, SimilarFeedbackItem } from '@/types/civic';
 
@@ -59,6 +59,9 @@ export default function FeedbackShowPage() {
     const [overrideReason, setOverrideReason] = useState('');
     const [nextStatus, setNextStatus] = useState('verified');
     const [statusComment, setStatusComment] = useState('');
+    const [isFollowing, setIsFollowing] = useState(false);
+    const [followersCount, setFollowersCount] = useState(0);
+    const [relatedProjects, setRelatedProjects] = useState<Array<{ id: number; title: string; status: string; progress_pct: number }>>([]);
 
     const fetchFeedback = () => {
         setLoading(true);
@@ -69,6 +72,41 @@ export default function FeedbackShowPage() {
         api.get(`/api/v1/feedback/${id}/similar`)
             .then((r) => setSimilar(r.data.similar ?? []))
             .catch(() => setSimilar([]));
+        api.get(`/api/v1/feedback/${id}/community`)
+            .then((r) => {
+                setIsFollowing(Boolean(r.data.is_following));
+                setFollowersCount(Number(r.data.followers_count || 0));
+                setRelatedProjects(r.data.related_projects ?? []);
+            })
+            .catch(() => {});
+    };
+
+    const handleToggleFollow = async () => {
+        if (!user) { toast.error('Please sign in to follow issues.'); return; }
+        try {
+            if (isFollowing) {
+                await api.delete(`/api/v1/feedback/${id}/follow`);
+                setIsFollowing(false);
+                setFollowersCount((c) => Math.max(0, c - 1));
+                toast.success('Unfollowed issue.');
+            } else {
+                await api.post(`/api/v1/feedback/${id}/follow`);
+                setIsFollowing(true);
+                setFollowersCount((c) => c + 1);
+                toast.success('Following issue for updates!');
+            }
+        } catch {
+            toast.error('Could not update follow status.');
+        }
+    };
+
+    const handleShare = async () => {
+        try {
+            await navigator.clipboard.writeText(window.location.href);
+            toast.success('Issue link copied to clipboard!');
+        } catch {
+            toast.info(window.location.href);
+        }
     };
 
     useEffect(() => { fetchFeedback(); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -234,7 +272,50 @@ export default function FeedbackShowPage() {
                         >
                             <ThumbsDown className="h-4 w-4 text-red-500" />
                         </button>
+                        <button
+                            type="button"
+                            onClick={handleToggleFollow}
+                            className={`flex items-center gap-1 px-3 py-1.5 rounded-xl border text-xs font-medium transition-colors ${
+                                isFollowing ? 'bg-blue-50 border-blue-300 text-blue-800' : 'hover:bg-muted'
+                            }`}
+                        >
+                            <Bookmark className="h-3.5 w-3.5" />
+                            {isFollowing ? 'Following' : 'Follow'} ({followersCount})
+                        </button>
+                        <button
+                            type="button"
+                            onClick={handleShare}
+                            className="flex items-center gap-1 px-3 py-1.5 rounded-xl border text-xs font-medium hover:bg-muted transition-colors"
+                        >
+                            <Share2 className="h-3.5 w-3.5" /> Share
+                        </button>
                     </div>
+                </div>
+
+                {/* Related Community Projects */}
+                <div className="mt-4 pt-4 border-t flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                        <span className="font-semibold flex items-center gap-1 text-muted-foreground">
+                            <FolderKanban className="h-3.5 w-3.5" /> Related Projects ({relatedProjects.length}):
+                        </span>
+                        {relatedProjects.map((rp) => (
+                            <Link
+                                key={rp.id}
+                                to={`/community-projects/${rp.id}`}
+                                className="rounded-full bg-blue-50 px-2.5 py-1 font-medium text-blue-800 hover:bg-blue-100"
+                            >
+                                {rp.title} ({rp.progress_pct}%)
+                            </Link>
+                        ))}
+                    </div>
+                    {user && (
+                        <Link
+                            to={`/community-projects?issue_id=${fb.id}`}
+                            className="inline-flex items-center gap-1 rounded-full bg-yellow-400 px-3.5 py-1.5 text-xs font-semibold text-slate-900 hover:bg-yellow-300"
+                        >
+                            <Plus className="h-3.5 w-3.5" /> Start a Project for this Issue
+                        </Link>
+                    )}
                 </div>
 
                 {/* AI Summary */}
