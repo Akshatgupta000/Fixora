@@ -12,6 +12,7 @@ from app.api.v1 import (
     community_projects,
     feedback,
     groups,
+    institutions,
     map,
     matching,
     notifications,
@@ -22,6 +23,7 @@ from app.api.v1 import (
 
 api_router = APIRouter()
 api_router.include_router(auth.router)
+api_router.include_router(institutions.router)
 api_router.include_router(feedback.router)
 api_router.include_router(comments.router)
 api_router.include_router(votes.router)
