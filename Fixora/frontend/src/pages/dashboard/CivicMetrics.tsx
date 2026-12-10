@@ -41,9 +41,9 @@ export default function CivicMetrics({ data, adminData, isAdmin }: Props) {
           Platform Governance
         </div>
 
-        {/* Large editorial metric directly on sky canvas */}
+        {/* Large metric directly on sky canvas */}
         <div className="px-1">
-          <div className="font-serif text-5xl font-normal leading-none tracking-tight text-blue-950 sm:text-6xl">
+          <div className="font-sans text-5xl font-medium leading-none tracking-tight text-blue-950 sm:text-6xl">
             {adminData.total_users.toLocaleString()}
           </div>
           <p className="mt-1 text-xs font-medium text-slate-700 sm:text-sm">
@@ -67,19 +67,19 @@ export default function CivicMetrics({ data, adminData, isAdmin }: Props) {
           </div>
           <div className="mt-3 grid grid-cols-3 gap-2 text-slate-900">
             <div>
-              <div className="font-serif text-2xl leading-none">
+              <div className="font-sans text-2xl font-semibold leading-none tracking-tight">
                 {adminData.total_feedback.toLocaleString()}
               </div>
               <p className="mt-1 text-[11px] text-slate-800">Total</p>
             </div>
             <div>
-              <div className="font-serif text-2xl leading-none">
+              <div className="font-sans text-2xl font-semibold leading-none tracking-tight">
                 {adminData.resolved_feedback.toLocaleString()}
               </div>
               <p className="mt-1 text-[11px] text-slate-800">Resolved</p>
             </div>
             <div>
-              <div className="font-serif text-2xl leading-none">
+              <div className="font-sans text-2xl font-semibold leading-none tracking-tight">
                 {adminData.pending_feedback.toLocaleString()}
               </div>
               <p className="mt-1 text-[11px] text-slate-800">Pending</p>
@@ -94,7 +94,7 @@ export default function CivicMetrics({ data, adminData, isAdmin }: Props) {
               <Sparkles className="h-3.5 w-3.5 text-blue-600" />
               AI Analyzed
             </div>
-            <div className="mt-1.5 font-serif text-2xl text-blue-950">
+            <div className="mt-1.5 font-sans text-2xl font-semibold tracking-tight text-blue-950">
               {adminData.analyzed_feedback.toLocaleString()}
             </div>
           </div>
@@ -103,7 +103,7 @@ export default function CivicMetrics({ data, adminData, isAdmin }: Props) {
               <AlertTriangle className="h-3.5 w-3.5 text-rose-600" />
               High / Critical
             </div>
-            <div className="mt-1.5 font-serif text-2xl text-blue-950">
+            <div className="mt-1.5 font-sans text-2xl font-semibold tracking-tight text-blue-950">
               {adminData.high_critical_feedback.toLocaleString()}
             </div>
           </div>
@@ -166,9 +166,9 @@ export default function CivicMetrics({ data, adminData, isAdmin }: Props) {
         {topLocation ? `Top area: ${topLocation}` : "Community Overview"}
       </div>
 
-      {/* Large editorial statistic directly on sky canvas */}
+      {/* Large statistic directly on sky canvas */}
       <div className="px-1">
-        <div className="font-serif text-5xl font-normal leading-none tracking-tight text-blue-950 sm:text-6xl">
+        <div className="font-sans text-5xl font-medium leading-none tracking-tight text-blue-950 sm:text-6xl">
           {stats?.response_rate ?? "—"}
         </div>
         <p className="mt-1 text-xs font-medium text-slate-700 sm:text-sm">
@@ -202,19 +202,19 @@ export default function CivicMetrics({ data, adminData, isAdmin }: Props) {
         </div>
         <div className="mt-3 grid grid-cols-3 gap-2 text-slate-900">
           <div>
-            <div className="font-serif text-2xl leading-none">
+            <div className="font-sans text-2xl font-semibold leading-none tracking-tight">
               {resolved.toLocaleString()}
             </div>
             <p className="mt-1 text-[11px] text-slate-800">Resolved</p>
           </div>
           <div>
-            <div className="font-serif text-2xl leading-none">
+            <div className="font-sans text-2xl font-semibold leading-none tracking-tight">
               {total.toLocaleString()}
             </div>
             <p className="mt-1 text-[11px] text-slate-800">Reports</p>
           </div>
           <div>
-            <div className="font-serif text-2xl leading-none">
+            <div className="font-sans text-2xl font-semibold leading-none tracking-tight">
               {activeCitizens.toLocaleString()}
             </div>
             <p className="mt-1 text-[11px] text-slate-800">Citizens</p>

@@ -23,14 +23,18 @@ import {
     Menu,
     X,
     Shield,
+    Users,
+    HandHelping,
 } from 'lucide-react';
 
 const primaryNavItems = [
-    { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { href: '/feedback', label: 'Feedback', icon: MessageSquare },
+    { href: '/dashboard', label: 'Home', icon: LayoutDashboard },
+    { href: '/feedback', label: 'Issues', icon: MessageSquare },
+    { href: '/groups', label: 'Communities', icon: Users },
+    { href: '/community-projects', label: 'Projects', icon: FolderKanban },
+    { href: '/volunteer', label: 'Volunteer', icon: HandHelping },
     { href: '/map', label: 'Map', icon: Map },
-    { href: '/chat', label: 'AI Chat', icon: Bot },
-    { href: '/notifications', label: 'Notifications', icon: Bell },
+    { href: '/chat', label: 'AI Assistant', icon: Bot },
 ];
 
 const adminNavItems = [

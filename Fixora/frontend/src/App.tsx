@@ -19,6 +19,11 @@ import ChallengesPage from '@/pages/Challenges';
 import MatchingPage from '@/pages/Matching';
 import UniversitiesPage from '@/pages/Universities';
 import ProjectsPage from '@/pages/Projects';
+import GroupsPage from '@/pages/Groups/Index';
+import GroupDetailPage from '@/pages/Groups/Detail';
+import CommunityProjectsPage from '@/pages/CommunityProjects/Index';
+import CommunityProjectDetailPage from '@/pages/CommunityProjects/Detail';
+import VolunteerPage from '@/pages/Volunteer';
 import NotificationsPage from '@/pages/Notifications';
 import AdminUsersPage from '@/pages/AdminUsers';
 import ProfilePage from '@/pages/settings/Profile';
@@ -99,6 +104,11 @@ export default function App() {
                     <Route path="/dashboard" element={<DashboardPage />} />
                     <Route path="/feedback" element={<FeedbackPage />} />
                     <Route path="/feedback/:id" element={<FeedbackShowPage />} />
+                    <Route path="/groups" element={<GroupsPage />} />
+                    <Route path="/groups/:id" element={<GroupDetailPage />} />
+                    <Route path="/community-projects" element={<CommunityProjectsPage />} />
+                    <Route path="/community-projects/:id" element={<CommunityProjectDetailPage />} />
+                    <Route path="/volunteer" element={<VolunteerPage />} />
                     <Route path="/clusters" element={<RequireAdmin><ClustersPage /></RequireAdmin>} />
                     <Route path="/challenges" element={<RequireAdmin><ChallengesPage /></RequireAdmin>} />
                     <Route path="/matching" element={<RequireAdmin><MatchingPage /></RequireAdmin>} />

@@ -8,7 +8,10 @@ from app.api.v1 import (
     chat,
     clusters,
     comments,
+    community_profile,
+    community_projects,
     feedback,
+    groups,
     map,
     matching,
     notifications,
@@ -26,9 +29,12 @@ api_router.include_router(analytics.router)
 api_router.include_router(map.router)
 api_router.include_router(chat.router)
 api_router.include_router(clusters.router)
+api_router.include_router(groups.router)
+api_router.include_router(community_profile.router)
 api_router.include_router(organizations.router)
 api_router.include_router(challenges.router)
 api_router.include_router(matching.router)
+api_router.include_router(community_projects.router)
 api_router.include_router(projects.router)
 api_router.include_router(notifications.router)
 api_router.include_router(aishe.router)

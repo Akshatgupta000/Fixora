@@ -5,9 +5,9 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+    --font-sans: 'DM Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
-    --font-serif: 'Instrument Serif', Georgia, serif;
+    --font-serif: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
 
     --radius-lg: var(--radius);
     --radius-md: calc(var(--radius) - 2px);
@@ -126,11 +126,23 @@
 body {
     background-color: var(--background);
     color: var(--foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+@layer base {
+    h1,
+    h2 {
+        font-family: var(--font-serif);
+        font-weight: 500;
+        letter-spacing: -0.02em;
+    }
 }
 
 
 /* ---------- Landing page ---------- */
-.landing-serif { font-family: 'Instrument Serif', Georgia, serif; }
+.landing-serif { font-family: var(--font-serif); }
 .landing-sky {
     background:
         radial-gradient(120% 60% at 80% 0%, #3f86f0 0%, transparent 60%),

@@ -4,11 +4,13 @@ import api from "@/services/api";
 import { useAuthStore } from "@/store/auth";
 import CivicCopilot from "./dashboard/CivicCopilot";
 import CivicMetrics from "./dashboard/CivicMetrics";
+import CommunityHubSections from "./dashboard/CommunityHubSections";
 import DashboardHeader from "./dashboard/DashboardHeader";
 import DashboardSkeleton from "./dashboard/DashboardSkeleton";
 import FeedbackScrollPanel from "./dashboard/FeedbackScrollPanel";
 import type {
   AdminDashboardSummary,
+  CommunityHomeResponse,
   DashboardSummary,
 } from "./dashboard/types";
 
@@ -21,7 +23,10 @@ export default function DashboardPage() {
   const [adminData, setAdminData] = useState<AdminDashboardSummary | null>(
     null,
   );
+  const [communityData, setCommunityData] =
+    useState<CommunityHomeResponse | null>(null);
   const [summaryFailed, setSummaryFailed] = useState(false);
+  const [communityFailed, setCommunityFailed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const isMounted = useRef(true);
@@ -54,6 +59,17 @@ export default function DashboardPage() {
               if (!silent) {
                 toast.error("Could not load community activity.");
               }
+            }),
+          api
+            .get<CommunityHomeResponse>("/api/v1/community/home")
+            .then((r) => {
+              if (!isMounted.current) return;
+              setCommunityData(r.data);
+              setCommunityFailed(false);
+            })
+            .catch(() => {
+              if (!isMounted.current) return;
+              setCommunityFailed(true);
             }),
         ];
 
@@ -179,9 +195,14 @@ export default function DashboardPage() {
                 />
               </div>
 
-              {/* Right column: Ask Fixora AI */}
-              <div className="order-3 min-w-0 md:order-2 lg:order-3 lg:overflow-y-auto lg:pr-1">
+              {/* Right column: Ask Fixora AI + Community Hub */}
+              <div className="order-3 min-w-0 space-y-4 md:order-2 lg:order-3 lg:overflow-y-auto lg:pr-1">
                 <CivicCopilot />
+                <CommunityHubSections
+                  community={communityData}
+                  failed={communityFailed}
+                  onRetry={() => void fetchDashboard({ silent: true })}
+                />
               </div>
             </div>
           </div>

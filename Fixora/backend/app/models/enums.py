@@ -222,3 +222,87 @@ class DataQualityResolutionStatus(str, Enum):
     IN_REVIEW = "in_review"
     RESOLVED = "resolved"
     IGNORED = "ignored"
+
+
+class GroupCategory(str, Enum):
+    LOCAL_COMMUNITY = "local_community"
+    UNIVERSITY = "university"
+    NGO = "ngo"
+    RESIDENTIAL_SOCIETY = "residential_society"
+    STUDENT_CLUB = "student_club"
+    ENVIRONMENTAL = "environmental"
+    YOUTH_ORGANIZATION = "youth_organization"
+    INTEREST_BASED = "interest_based"
+    OTHER = "other"
+
+
+class GroupRole(str, Enum):
+    OWNER = "owner"
+    ADMIN = "admin"
+    PROJECT_LEAD = "project_lead"
+    COORDINATOR = "coordinator"
+    MEMBER = "member"
+
+
+class GroupMembershipStatus(str, Enum):
+    PENDING = "pending"
+    ACTIVE = "active"
+    REJECTED = "rejected"
+    LEFT = "left"
+
+
+class GroupVerificationType(str, Enum):
+    UNIVERSITY_AFFILIATED = "university_affiliated"
+    REGISTERED_NGO = "registered_ngo"
+    RESIDENTIAL_SOCIETY = "residential_society"
+    REGISTERED_ORGANIZATION = "registered_organization"
+    OTHER_INSTITUTION = "other_institution"
+
+
+class GroupVerificationStatus(str, Enum):
+    UNVERIFIED = "unverified"
+    PENDING = "pending"
+    VERIFIED = "verified"
+    REJECTED = "rejected"
+
+
+class CommunityProjectStatus(str, Enum):
+    DRAFT = "draft"
+    OPEN_FOR_VOLUNTEERS = "open_for_volunteers"
+    PLANNING = "planning"
+    IN_PROGRESS = "in_progress"
+    ON_HOLD = "on_hold"
+    COMPLETED = "completed"
+    CANCELLED = "cancelled"
+    ACTIVE = "active"
+
+
+class VolunteerApplicationStatus(str, Enum):
+    PENDING = "pending"
+    ACCEPTED = "accepted"
+    REJECTED = "rejected"
+    WITHDRAWN = "withdrawn"
+
+
+class ResourceType(str, Enum):
+    VOLUNTEER_HOURS = "volunteer_hours"
+    EQUIPMENT = "equipment"
+    MATERIALS = "materials"
+    PROFESSIONAL_SKILLS = "professional_skills"
+    TRANSPORTATION = "transportation"
+    VENUE = "venue"
+    FINANCIAL = "financial"
+    OTHER = "other"
+
+
+class ResourceContributionStatus(str, Enum):
+    PLEDGED = "pledged"
+    CONFIRMED = "confirmed"
+    DELIVERED = "delivered"
+    CANCELLED = "cancelled"
+
+
+class ProjectTaskStatus(str, Enum):
+    TODO = "todo"
+    IN_PROGRESS = "in_progress"
+    DONE = "done"

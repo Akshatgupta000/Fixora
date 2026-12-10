@@ -36,6 +36,11 @@ class User(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="true")
     password: Mapped[str] = mapped_column(String(255), nullable=False)
     remember_token: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    bio: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    location: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    skills: Mapped[Optional[Any]] = mapped_column(JSON, nullable=True, default=list)
+    interests: Mapped[Optional[Any]] = mapped_column(JSON, nullable=True, default=list)
+    availability: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
     created_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[Optional[datetime]] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
@@ -812,11 +817,30 @@ class Project(Base):
     __tablename__ = "projects"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    challenge_id: Mapped[int] = mapped_column(ForeignKey("innovation_challenges.id", ondelete="CASCADE"), nullable=False, index=True)
+    challenge_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("innovation_challenges.id", ondelete="CASCADE"), nullable=True, index=True
+    )
     proposal_id: Mapped[Optional[int]] = mapped_column(ForeignKey("proposals.id", ondelete="SET NULL"), nullable=True)
-    team_id: Mapped[int] = mapped_column(ForeignKey("teams.id", ondelete="CASCADE"), nullable=False, index=True)
+    team_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("teams.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    owner_user_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    owner_group_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("groups.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     title: Mapped[str] = mapped_column(String(255), nullable=False)
     description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    objectives: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    category: Mapped[Optional[str]] = mapped_column(String(100), nullable=True, index=True)
+    location: Mapped[Optional[str]] = mapped_column(String(255), nullable=True, index=True)
+    visibility: Mapped[str] = mapped_column(String(30), nullable=False, default="public", server_default="public")
+    requires_approval: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="true")
+    progress_pct: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    cover_image_url: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
+    required_volunteers: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    required_skills: Mapped[Optional[Any]] = mapped_column(JSON, nullable=True, default=list)
     department: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     status: Mapped[str] = mapped_column(String(50), nullable=False, default="active", index=True)
     current_irl: Mapped[str] = mapped_column(String(20), nullable=False, default="IRL_1", index=True)
@@ -832,8 +856,8 @@ class Project(Base):
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
 
-    challenge: Mapped["InnovationChallenge"] = relationship(back_populates="projects")
-    team: Mapped["Team"] = relationship(back_populates="projects")
+    challenge: Mapped[Optional["InnovationChallenge"]] = relationship(back_populates="projects")
+    team: Mapped[Optional["Team"]] = relationship(back_populates="projects")
     milestones: Mapped[list["ProjectMilestone"]] = relationship(back_populates="project", cascade="all, delete-orphan")
     irl_transitions: Mapped[list["IRLTransition"]] = relationship(back_populates="project", cascade="all, delete-orphan")
     collaborations: Mapped[list["Collaboration"]] = relationship(back_populates="project", cascade="all, delete-orphan")

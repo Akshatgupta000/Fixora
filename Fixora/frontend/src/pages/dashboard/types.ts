@@ -51,3 +51,77 @@ export const statusStyles: Record<string, string> = {
   Implemented: "bg-violet-50 text-violet-800 ring-violet-200",
   Rejected: "bg-rose-50 text-rose-800 ring-rose-200",
 };
+
+export interface CommunityHomeResponse {
+  recent_issues: Array<{
+    id: number;
+    title: string;
+    location: string | null;
+    status: string | null;
+    severity: string | null;
+    created_at: string | null;
+  }>;
+  recommended_groups: Array<{
+    id: number;
+    name: string;
+    category: string;
+    location: string | null;
+    member_count: number;
+    verification_status: string;
+    match_reason?: string;
+  }>;
+  active_projects: Array<{
+    id: number;
+    title: string;
+    location: string | null;
+    category: string | null;
+    status: string;
+    progress_pct: number;
+    required_volunteers: number;
+  }>;
+  volunteer_opportunities: Array<{
+    id: number;
+    title: string;
+    location: string | null;
+    category: string | null;
+    required_volunteers: number;
+    required_skills: string[];
+    status: string;
+  }>;
+  projects_needing_resources: Array<{
+    requirement_id: number;
+    project_id: number;
+    project_title: string;
+    resource_name: string;
+    resource_type: string;
+    remaining: number;
+    unit: string | null;
+  }>;
+  recent_activity: Array<{
+    id: number;
+    project_id: number;
+    project_title: string;
+    title: string;
+    author_name: string;
+    created_at: string | null;
+  }>;
+  my_communities: Array<{
+    id: number;
+    name: string;
+    category: string;
+    member_count: number;
+    my_role: string;
+  }>;
+  my_contributions: {
+    issues_reported: number;
+    projects_joined: number;
+    volunteer_applications: number;
+    resource_contributions: number;
+    recent_projects: Array<{
+      id: number;
+      title: string;
+      status: string;
+      my_role: string;
+    }>;
+  };
+}
