@@ -4,6 +4,7 @@ os.environ.setdefault("FIXORA_DISABLE_HF_DOWNLOAD", "1")
 
 from app.integrations.ai.factory import get_ai_provider
 from app.integrations.ai.local_provider import LocalNLPProvider
+from app.ml.complaint_model import CivicComplaintClassifier
 from app.ml.intent_classifier import LocalIntentClassifier
 
 
@@ -46,7 +47,7 @@ def test_local_provider_chat_and_analysis():
     assert "Broken water main on 5th Ave" in urgent_res.content
 
     analysis = provider.analyze_feedback("Huge pothole on Main St", "Dangerous road hazard near school")
-    assert analysis.department == "Public Works"
+    assert analysis.department in {"BBMP Roads", "Public Works"}
     assert analysis.is_fallback is False
 
 
@@ -60,3 +61,32 @@ def test_factory_selects_local_provider(monkeypatch):
         assert isinstance(provider, LocalNLPProvider)
     finally:
         get_settings.cache_clear()
+
+
+def test_civic_complaint_classifier_and_human_replies():
+    clf = CivicComplaintClassifier()
+    metrics = clf.train()
+    assert metrics["dataset_rows"] == 2000
+    assert metrics["num_categories"] == 16
+    assert metrics["validation_accuracy"] >= 0.95
+
+    provider = LocalNLPProvider()
+    pothole_res = provider.chat([
+        {"role": "user", "content": "During raining season, road get damage and potholes form, thus requesting to solve the issue"}
+    ])
+    assert "BBMP Roads" in pothole_res.content
+    assert "COMP_" not in pothole_res.content
+
+    power_res = provider.chat([
+        {"role": "user", "content": "Transformer issue reported at Yelahanka"}
+    ])
+    assert "BESCOM" in power_res.content
+    assert "Yelahanka" in power_res.content
+    assert "COMP_" not in power_res.content
+
+    water_res = provider.chat([
+        {"role": "user", "content": "no water coming in the tap in Indiranagar"}
+    ])
+    assert "BWSSB" in water_res.content
+    assert "Indiranagar" in water_res.content
+    assert "COMP_" not in water_res.content

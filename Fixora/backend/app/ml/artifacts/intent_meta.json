@@ -1,11 +1,15 @@
 {
   "labels": [
     "capabilities",
+    "civic_guidance",
     "database_summary",
     "department_routing",
     "farewell",
+    "followup",
     "greeting",
+    "map_and_voting",
     "sentiment_summary",
+    "smalltalk",
     "submit_feedback_help",
     "urgent_issues"
   ],

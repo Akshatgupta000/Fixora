@@ -1,0 +1,256 @@
+{
+  "classes": [
+    "Burst pipe / flooding",
+    "Cracked road",
+    "Damaged electric pole",
+    "Damaged road surface",
+    "Illegal dumping",
+    "Missed garbage collection",
+    "No water supply",
+    "Overflowing dustbin",
+    "Pothole causing traffic issues",
+    "Pothole near bus stop",
+    "Power outage",
+    "Scattered waste",
+    "Street light failure",
+    "Transformer fault",
+    "Water contamination",
+    "Water leakage"
+  ],
+  "category_meta": {
+    "Damaged road surface": {
+      "issue_type": "roads",
+      "department": "BBMP Roads",
+      "priority": "High",
+      "all_priorities": [
+        "High",
+        "Medium"
+      ],
+      "target_resolution": "Within 48 hours",
+      "all_resolutions": [
+        "Within 48 hours",
+        "Within 5 working days"
+      ]
+    },
+    "Transformer fault": {
+      "issue_type": "electricity",
+      "department": "BESCOM",
+      "priority": "Critical",
+      "all_priorities": [
+        "Critical",
+        "High"
+      ],
+      "target_resolution": "Within 24 hours",
+      "all_resolutions": [
+        "Within 24 hours",
+        "Within 48 hours"
+      ]
+    },
+    "Power outage": {
+      "issue_type": "electricity",
+      "department": "BESCOM",
+      "priority": "Critical",
+      "all_priorities": [
+        "Critical",
+        "High"
+      ],
+      "target_resolution": "Within 24 hours",
+      "all_resolutions": [
+        "Within 24 hours",
+        "Within 48 hours"
+      ]
+    },
+    "No water supply": {
+      "issue_type": "water",
+      "department": "BWSSB",
+      "priority": "Critical",
+      "all_priorities": [
+        "Critical",
+        "High"
+      ],
+      "target_resolution": "Within 24 hours",
+      "all_resolutions": [
+        "Within 24 hours",
+        "Within 48 hours"
+      ]
+    },
+    "Burst pipe / flooding": {
+      "issue_type": "water",
+      "department": "BWSSB",
+      "priority": "Critical",
+      "all_priorities": [
+        "Critical",
+        "High"
+      ],
+      "target_resolution": "Within 24 hours",
+      "all_resolutions": [
+        "Within 24 hours",
+        "Within 48 hours"
+      ]
+    },
+    "Damaged electric pole": {
+      "issue_type": "electricity",
+      "department": "BESCOM",
+      "priority": "Critical",
+      "all_priorities": [
+        "Critical",
+        "High"
+      ],
+      "target_resolution": "Within 24 hours",
+      "all_resolutions": [
+        "Within 24 hours",
+        "Within 48 hours"
+      ]
+    },
+    "Scattered waste": {
+      "issue_type": "garbage",
+      "department": "BBMP Sanitation",
+      "priority": "High",
+      "all_priorities": [
+        "High",
+        "Medium"
+      ],
+      "target_resolution": "Within 48 hours",
+      "all_resolutions": [
+        "Within 48 hours",
+        "Within 5 working days"
+      ]
+    },
+    "Illegal dumping": {
+      "issue_type": "garbage",
+      "department": "BBMP Sanitation",
+      "priority": "High",
+      "all_priorities": [
+        "High",
+        "Medium"
+      ],
+      "target_resolution": "Within 48 hours",
+      "all_resolutions": [
+        "Within 48 hours",
+        "Within 5 working days"
+      ]
+    },
+    "Overflowing dustbin": {
+      "issue_type": "garbage",
+      "department": "BBMP Sanitation",
+      "priority": "High",
+      "all_priorities": [
+        "High",
+        "Medium"
+      ],
+      "target_resolution": "Within 48 hours",
+      "all_resolutions": [
+        "Within 48 hours",
+        "Within 5 working days"
+      ]
+    },
+    "Street light failure": {
+      "issue_type": "electricity",
+      "department": "BESCOM",
+      "priority": "Critical",
+      "all_priorities": [
+        "Critical",
+        "High"
+      ],
+      "target_resolution": "Within 24 hours",
+      "all_resolutions": [
+        "Within 24 hours",
+        "Within 48 hours"
+      ]
+    },
+    "Water contamination": {
+      "issue_type": "water",
+      "department": "BWSSB",
+      "priority": "Critical",
+      "all_priorities": [
+        "Critical",
+        "High"
+      ],
+      "target_resolution": "Within 24 hours",
+      "all_resolutions": [
+        "Within 24 hours",
+        "Within 48 hours"
+      ]
+    },
+    "Pothole causing traffic issues": {
+      "issue_type": "roads",
+      "department": "BBMP Roads",
+      "priority": "High",
+      "all_priorities": [
+        "High",
+        "Medium"
+      ],
+      "target_resolution": "Within 48 hours",
+      "all_resolutions": [
+        "Within 48 hours",
+        "Within 5 working days"
+      ]
+    },
+    "Missed garbage collection": {
+      "issue_type": "garbage",
+      "department": "BBMP Sanitation",
+      "priority": "High",
+      "all_priorities": [
+        "High",
+        "Medium"
+      ],
+      "target_resolution": "Within 48 hours",
+      "all_resolutions": [
+        "Within 48 hours",
+        "Within 5 working days"
+      ]
+    },
+    "Water leakage": {
+      "issue_type": "water",
+      "department": "BWSSB",
+      "priority": "Critical",
+      "all_priorities": [
+        "Critical",
+        "High"
+      ],
+      "target_resolution": "Within 24 hours",
+      "all_resolutions": [
+        "Within 24 hours",
+        "Within 48 hours"
+      ]
+    },
+    "Pothole near bus stop": {
+      "issue_type": "roads",
+      "department": "BBMP Roads",
+      "priority": "High",
+      "all_priorities": [
+        "High",
+        "Medium"
+      ],
+      "target_resolution": "Within 48 hours",
+      "all_resolutions": [
+        "Within 48 hours",
+        "Within 5 working days"
+      ]
+    },
+    "Cracked road": {
+      "issue_type": "roads",
+      "department": "BBMP Roads",
+      "priority": "High",
+      "all_priorities": [
+        "High",
+        "Medium"
+      ],
+      "target_resolution": "Within 48 hours",
+      "all_resolutions": [
+        "Within 48 hours",
+        "Within 5 working days"
+      ]
+    }
+  },
+  "locations": [
+    "BTM Layout",
+    "Indiranagar",
+    "Jayanagar",
+    "Koramangala",
+    "MG Road",
+    "Malleshwaram",
+    "Whitefield",
+    "Yelahanka"
+  ]
+}

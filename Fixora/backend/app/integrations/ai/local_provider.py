@@ -10,6 +10,7 @@ import numpy as np
 
 from app.integrations.ai.base import AIAnalysisResult, AIProvider, ChatAIResult
 from app.integrations.ai.mock_provider import MockAIProvider
+from app.ml.complaint_model import CivicComplaintClassifier
 from app.ml.intent_classifier import LocalIntentClassifier
 
 
@@ -17,6 +18,7 @@ class LocalNLPProvider(AIProvider):
     """Local neural intent + semantic AI provider with conversational, context-aware replies."""
 
     _instance_classifier: LocalIntentClassifier | None = None
+    _instance_complaint_classifier: CivicComplaintClassifier | None = None
 
     DEPARTMENT_PROTOTYPES = {
         "Public Works": "broken road pothole streetlight sidewalk water pipe drainage infrastructure repair",
@@ -29,7 +31,15 @@ class LocalNLPProvider(AIProvider):
     def __init__(self) -> None:
         if LocalNLPProvider._instance_classifier is None:
             LocalNLPProvider._instance_classifier = LocalIntentClassifier()
+        if LocalNLPProvider._instance_complaint_classifier is None:
+            loaded = CivicComplaintClassifier.load()
+            if loaded is None:
+                loaded = CivicComplaintClassifier()
+                loaded.train()
+                loaded.save()
+            LocalNLPProvider._instance_complaint_classifier = loaded
         self.classifier = LocalNLPProvider._instance_classifier
+        self.complaint_classifier = LocalNLPProvider._instance_complaint_classifier
         self._fallback = MockAIProvider()
         self._dept_vecs: tuple[list[str], np.ndarray] | None = None
 
@@ -43,8 +53,26 @@ class LocalNLPProvider(AIProvider):
 
     def analyze_feedback(self, title: str, body: str) -> AIAnalysisResult:
         result = self._fallback.analyze_feedback(title, body)
+        full_text = f"{title}. {body}".strip()
+        comp_pred = self.complaint_classifier.predict(full_text)
+        if comp_pred["confidence"] >= 0.40:
+            result.department = comp_pred["department"]
+            result.domain = comp_pred["issue_type"]
+            prio_map = {"Critical": "critical", "High": "high", "Medium": "medium"}
+            mapped_urg = prio_map.get(comp_pred["priority"])
+            if mapped_urg:
+                result.urgency_level = mapped_urg
+                result.severity = mapped_urg
+            cat_tag = comp_pred["category"].lower()
+            if cat_tag not in result.tags:
+                result.tags = [cat_tag, *result.tags[:4]]
+            result.confidence = round(max(result.confidence, comp_pred["confidence"]), 3)
+            result.model_version = "local-nlp+complaint-mlp"
+            result.is_fallback = False
+            return result
+
         names, dept_vecs = self._get_dept_vectors()
-        query_vec, emb_backend = self.classifier.embedder.encode([f"{title}. {body}"])
+        query_vec, emb_backend = self.classifier.embedder.encode([full_text])
         sims = (query_vec @ dept_vecs.T).squeeze(0)
         best_idx = int(np.argmax(sims))
         best_score = float(sims[best_idx])
@@ -134,6 +162,27 @@ class LocalNLPProvider(AIProvider):
 
         if pred.confidence < 0.45:
             intent = "conversational_fallback"
+
+        platform_intents = {
+            "greeting",
+            "smalltalk",
+            "capabilities",
+            "map_and_voting",
+            "urgent_issues",
+            "sentiment_summary",
+            "submit_feedback_help",
+            "database_summary",
+            "farewell",
+        }
+        if intent not in platform_intents or pred.confidence < 0.65:
+            comp_pred = self.complaint_classifier.predict(user_msg)
+            if comp_pred["confidence"] >= 0.25:
+                reply = self.complaint_classifier.format_human_reply(comp_pred)
+                return ChatAIResult(
+                    content=reply,
+                    token_usage=max(12, len(reply.split()) + len(user_msg.split())),
+                    model=f"complaint-mlp ({comp_pred['category']}:{comp_pred['confidence']:.2f})",
+                )
 
         if intent == "greeting":
             greetings = [
