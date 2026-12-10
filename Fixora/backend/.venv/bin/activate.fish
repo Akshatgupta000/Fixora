@@ -33,7 +33,7 @@ end
 # Unset irrelevant variables.
 deactivate nondestructive
 
-set -gx VIRTUAL_ENV /mnt/2EF48A35F489FF79/projects/PulseGov-master/backend/.venv
+set -gx VIRTUAL_ENV /mnt/2EF48A35F489FF79/projects/PulseGov-master/Fixora/backend/.venv
 
 set -gx _OLD_VIRTUAL_PATH $PATH
 set -gx PATH "$VIRTUAL_ENV/"bin $PATH
