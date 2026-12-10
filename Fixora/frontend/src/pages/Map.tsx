@@ -49,10 +49,10 @@ export default function MapPage() {
     }
 
     return (
-        <div className="flex flex-col h-full">
-            <div className="p-6 border-b">
-                <h1 className="text-2xl font-bold">Feedback Map</h1>
-                <p className="text-muted-foreground text-sm">{points.length} geolocated submissions</p>
+        <div className="flex h-[calc(100vh-3.5rem)] flex-col lg:h-screen">
+            <div className="border-b border-blue-200/50 bg-white/80 px-6 py-4 backdrop-blur-md">
+                <h1 className="font-serif text-3xl tracking-tight text-blue-950">Community Map</h1>
+                <p className="text-sm text-slate-600">{points.length} geolocated public submissions</p>
             </div>
             <div className="flex-1">
                 <MapContainer

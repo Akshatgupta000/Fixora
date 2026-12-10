@@ -141,6 +141,14 @@ body {
 }
 
 
+/* ---------- Authenticated Citizen Workspace ---------- */
+.fixora-workspace-bg {
+    background:
+        radial-gradient(60rem 28rem at 85% -5%, rgba(255, 255, 255, 0.85), transparent 60%),
+        radial-gradient(45rem 25rem at 0% 15%, rgba(219, 234, 254, 0.9), transparent 65%),
+        linear-gradient(180deg, #DBEAFE 0%, #E9F2FF 38%, #F4F8FF 78%, #EFF6FF 100%);
+}
+
 /* ---------- Landing page ---------- */
 .landing-serif { font-family: var(--font-serif); }
 .landing-sky {

@@ -16,6 +16,13 @@ import {
 } from "lucide-react";
 import api from "@/services/api";
 import { useAuthStore } from "@/store/auth";
+import {
+  MetricCard,
+  PageHeader,
+  StatusBadge,
+  fixoraCardClass,
+  fixoraSecondaryBtnClass,
+} from "@/components/ui/FixoraUI";
 import CivicMetrics from "./dashboard/CivicMetrics";
 import type {
   AdminDashboardSummary,
@@ -136,56 +143,51 @@ export default function CommunityAnalyticsPage() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
-      {/* Header */}
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-slate-200/80 pb-5">
-        <div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-50 px-3 py-1 text-xs font-medium text-violet-700 ring-1 ring-violet-200/70">
-            <BarChart3 className="h-3.5 w-3.5" />
+      <PageHeader
+        eyebrow={
+          <>
+            <BarChart3 className="h-3.5 w-3.5 text-blue-600" />
             Civic Analytics & Impact
-          </span>
-          <h1 className="mt-2 font-serif text-3xl text-slate-900 sm:text-4xl">
-            Your Impact & Community Insights
-          </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Personal participation records alongside live, database-backed
-            public community metrics.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          <select
-            aria-label="Community insights timeframe"
-            value={daysFilter}
-            onChange={(e) => setDaysFilter(e.target.value)}
-            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 shadow-xs focus:border-violet-500 focus:outline-none"
-          >
-            <option value="all">All Time (Public Scope)</option>
-            <option value="30">Last 30 Days</option>
-            <option value="7">Last 7 Days</option>
-          </select>
-
-          <button
-            type="button"
-            onClick={() => void loadAnalytics()}
-            disabled={loading}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 shadow-xs hover:bg-slate-50 disabled:opacity-60"
-          >
-            <RefreshCw
-              className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`}
-            />
-            Refresh
-          </button>
-
-          {isAdmin && (
-            <Link
-              to="/analytics"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-violet-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-violet-700"
+          </>
+        }
+        title="Your Impact & Community Insights"
+        subtitle="Personal participation records alongside live, database-backed public community metrics."
+        actions={
+          <>
+            <select
+              aria-label="Community insights timeframe"
+              value={daysFilter}
+              onChange={(e) => setDaysFilter(e.target.value)}
+              className="rounded-full border border-blue-200/80 bg-white/90 px-3.5 py-2 text-xs font-medium text-blue-950 shadow-2xs focus:border-blue-500 focus:outline-none"
             >
-              Admin AI Analytics <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          )}
-        </div>
-      </div>
+              <option value="all">All Time (Public Scope)</option>
+              <option value="30">Last 30 Days</option>
+              <option value="7">Last 7 Days</option>
+            </select>
+
+            <button
+              type="button"
+              onClick={() => void loadAnalytics()}
+              disabled={loading}
+              className={fixoraSecondaryBtnClass}
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`}
+              />
+              Refresh
+            </button>
+
+            {isAdmin && (
+              <Link
+                to="/analytics"
+                className="inline-flex items-center gap-1.5 rounded-full bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700"
+              >
+                Admin AI Analytics <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            )}
+          </>
+        }
+      />
 
       {/* Section 1: My Impact (Personal) */}
       <section className="space-y-3">

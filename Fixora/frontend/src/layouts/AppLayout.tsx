@@ -3,6 +3,7 @@ import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import api from '@/services/api';
 import { useAuthStore } from '@/store/auth';
 import { cn } from '@/lib/utils';
+import { LogoMark } from '@/components/landing/art';
 import {
     LayoutDashboard,
     MessageSquare,
@@ -104,11 +105,11 @@ export default function AppLayout() {
         const isCompact = !isMobileDrawer && collapsed;
 
         return (
-            <div className="flex h-full flex-col bg-[#0F172A] text-slate-200">
+            <div className="flex h-full flex-col border-r border-blue-100/90 bg-white/90 text-slate-700 backdrop-blur-md">
                 {/* Brand + Collapse Toggle */}
                 <div
                     className={cn(
-                        'flex h-16 shrink-0 items-center border-b border-white/10 px-4',
+                        'flex h-16 shrink-0 items-center border-b border-blue-100/80 px-4',
                         isCompact ? 'justify-center' : 'justify-between'
                     )}
                 >
@@ -117,15 +118,13 @@ export default function AppLayout() {
                         className="flex items-center gap-2.5 overflow-hidden"
                         title="Fixora Home"
                     >
-                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-violet-600 text-sm font-bold text-white shadow-sm">
-                            F
-                        </div>
+                        <LogoMark className="h-8 w-8 shrink-0 text-blue-600" />
                         {!isCompact && (
                             <div className="min-w-0">
-                                <span className="block font-serif text-xl leading-none tracking-tight text-white">
-                                    Fixora
+                                <span className="block font-serif text-2xl leading-none tracking-tight text-blue-950">
+                                    fixora
                                 </span>
-                                <span className="mt-0.5 block text-[10px] font-medium uppercase tracking-wider text-slate-400">
+                                <span className="mt-0.5 block text-[10px] font-medium uppercase tracking-wider text-slate-500">
                                     Civic Workspace
                                 </span>
                             </div>
@@ -137,7 +136,7 @@ export default function AppLayout() {
                             type="button"
                             onClick={() => setMobileOpen(false)}
                             aria-label="Close navigation menu"
-                            className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white"
+                            className="rounded-xl p-1.5 text-slate-500 hover:bg-blue-50 hover:text-blue-900"
                         >
                             <X className="h-5 w-5" />
                         </button>
@@ -148,7 +147,7 @@ export default function AppLayout() {
                                 onClick={() => setCollapsed(true)}
                                 aria-label="Collapse sidebar"
                                 title="Collapse sidebar"
-                                className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-white/10 hover:text-white"
+                                className="rounded-xl p-1.5 text-slate-400 transition-colors hover:bg-blue-50 hover:text-blue-900"
                             >
                                 <PanelLeftClose className="h-4 w-4" />
                             </button>
@@ -157,13 +156,13 @@ export default function AppLayout() {
                 </div>
 
                 {isCompact && !isMobileDrawer && (
-                    <div className="flex justify-center border-b border-white/10 py-2">
+                    <div className="flex justify-center border-b border-blue-100/80 py-2">
                         <button
                             type="button"
                             onClick={() => setCollapsed(false)}
                             aria-label="Expand sidebar"
                             title="Expand sidebar"
-                            className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-white/10 hover:text-white"
+                            className="rounded-xl p-1.5 text-slate-400 transition-colors hover:bg-blue-50 hover:text-blue-900"
                         >
                             <PanelLeftOpen className="h-4 w-4" />
                         </button>
@@ -173,7 +172,7 @@ export default function AppLayout() {
                 {/* Scrollable Main + Admin Navigation */}
                 <div className="flex-1 overflow-y-auto px-3 py-4">
                     {!isCompact && (
-                        <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                        <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                             Workspace
                         </p>
                     )}
@@ -186,11 +185,11 @@ export default function AppLayout() {
                                     to={href}
                                     title={isCompact ? label : undefined}
                                     className={cn(
-                                        'flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors',
+                                        'flex items-center gap-3 rounded-full px-3.5 py-2.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-blue-600',
                                         isCompact && 'justify-center px-2',
                                         active
-                                            ? 'bg-violet-600 text-white shadow-sm'
-                                            : 'text-slate-300 hover:bg-white/8 hover:text-white'
+                                            ? 'bg-blue-600 text-white shadow-sm shadow-blue-600/25'
+                                            : 'text-slate-700 hover:bg-blue-50/90 hover:text-blue-950'
                                     )}
                                 >
                                     <Icon className="h-4 w-4 shrink-0" />
@@ -201,12 +200,12 @@ export default function AppLayout() {
                     </nav>
 
                     {isAdmin && (
-                        <div className="mt-6 border-t border-white/10 pt-4">
+                        <div className="mt-6 border-t border-blue-100/80 pt-4">
                             {!isCompact ? (
                                 <button
                                     type="button"
                                     onClick={() => setAdminOpen((v) => !v)}
-                                    className="mb-2 flex w-full items-center justify-between px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 hover:text-slate-200"
+                                    className="mb-2 flex w-full items-center justify-between px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500 hover:text-blue-900"
                                 >
                                     <span>Administration</span>
                                     <ChevronDown
@@ -217,7 +216,7 @@ export default function AppLayout() {
                                     />
                                 </button>
                             ) : (
-                                <div className="mb-2 text-center text-[10px] font-semibold uppercase text-slate-500">
+                                <div className="mb-2 text-center text-[10px] font-semibold uppercase text-slate-400">
                                     Adm
                                 </div>
                             )}
@@ -232,11 +231,11 @@ export default function AppLayout() {
                                                 to={href}
                                                 title={isCompact ? label : undefined}
                                                 className={cn(
-                                                    'flex items-center gap-3 rounded-xl px-3 py-2 text-xs font-medium transition-colors',
+                                                    'flex items-center gap-3 rounded-full px-3.5 py-2 text-xs font-medium transition-colors',
                                                     isCompact && 'justify-center px-2',
                                                     active
-                                                        ? 'bg-violet-600 text-white shadow-sm'
-                                                        : 'text-slate-400 hover:bg-white/8 hover:text-white'
+                                                        ? 'bg-blue-600 text-white shadow-sm shadow-blue-600/25'
+                                                        : 'text-slate-600 hover:bg-blue-50/90 hover:text-blue-950'
                                                 )}
                                             >
                                                 <Icon className="h-4 w-4 shrink-0" />
@@ -251,16 +250,16 @@ export default function AppLayout() {
                 </div>
 
                 {/* Bottom Navigation */}
-                <div className="shrink-0 border-t border-white/10 px-3 py-3 space-y-1">
+                <div className="shrink-0 space-y-1 border-t border-blue-100/80 px-3 py-3">
                     <Link
                         to="/settings/profile"
                         title={isCompact ? 'My Profile' : undefined}
                         className={cn(
-                            'flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors',
+                            'flex items-center gap-3 rounded-full px-3.5 py-2 text-sm font-medium transition-colors',
                             isCompact && 'justify-center px-2',
                             isRouteActive(location.pathname, '/settings/profile')
-                                ? 'bg-violet-600 text-white'
-                                : 'text-slate-300 hover:bg-white/8 hover:text-white'
+                                ? 'bg-blue-600 text-white shadow-sm shadow-blue-600/25'
+                                : 'text-slate-700 hover:bg-blue-50/90 hover:text-blue-950'
                         )}
                     >
                         <UserRound className="h-4 w-4 shrink-0" />
@@ -271,11 +270,11 @@ export default function AppLayout() {
                         to="/settings/password"
                         title={isCompact ? 'Settings' : undefined}
                         className={cn(
-                            'flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors',
+                            'flex items-center gap-3 rounded-full px-3.5 py-2 text-sm font-medium transition-colors',
                             isCompact && 'justify-center px-2',
                             isRouteActive(location.pathname, '/settings/password')
-                                ? 'bg-violet-600 text-white'
-                                : 'text-slate-300 hover:bg-white/8 hover:text-white'
+                                ? 'bg-blue-600 text-white shadow-sm shadow-blue-600/25'
+                                : 'text-slate-700 hover:bg-blue-50/90 hover:text-blue-950'
                         )}
                     >
                         <Settings className="h-4 w-4 shrink-0" />
@@ -287,7 +286,7 @@ export default function AppLayout() {
                         onClick={() => setHelpOpen(true)}
                         title={isCompact ? 'Help & Support' : undefined}
                         className={cn(
-                            'flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-slate-300 transition-colors hover:bg-white/8 hover:text-white',
+                            'flex w-full items-center gap-3 rounded-full px-3.5 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-blue-50/90 hover:text-blue-950',
                             isCompact && 'justify-center px-2'
                         )}
                     >
@@ -300,7 +299,7 @@ export default function AppLayout() {
                         onClick={handleLogout}
                         title={isCompact ? 'Logout' : undefined}
                         className={cn(
-                            'flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-rose-300 transition-colors hover:bg-rose-500/15 hover:text-rose-200',
+                            'flex w-full items-center gap-3 rounded-full px-3.5 py-2 text-sm font-medium text-rose-700 transition-colors hover:bg-rose-50',
                             isCompact && 'justify-center px-2'
                         )}
                     >
@@ -313,7 +312,7 @@ export default function AppLayout() {
     };
 
     return (
-        <div className="flex min-h-screen bg-[#F5F7FB] text-slate-900">
+        <div className="fixora-workspace-bg flex min-h-screen text-slate-900">
             {/* Desktop Persistent Left Sidebar */}
             <aside
                 className={cn(
@@ -328,7 +327,7 @@ export default function AppLayout() {
             {mobileOpen && (
                 <div className="fixed inset-0 z-50 flex lg:hidden">
                     <div
-                        className="fixed inset-0 bg-slate-950/50 backdrop-blur-xs"
+                        className="fixed inset-0 bg-blue-950/30 backdrop-blur-xs"
                         onClick={() => setMobileOpen(false)}
                         aria-hidden="true"
                     />
@@ -340,22 +339,20 @@ export default function AppLayout() {
 
             {/* Right Main Workspace */}
             <div className="flex min-w-0 flex-1 flex-col">
-                {/* Compact Mobile / Utility Top Bar */}
-                <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-slate-200/80 bg-white/90 px-4 backdrop-blur-md sm:px-6 lg:hidden">
+                {/* Compact Mobile Top Bar */}
+                <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-blue-100/80 bg-white/85 px-4 backdrop-blur-md sm:px-6 lg:hidden">
                     <div className="flex items-center gap-3">
                         <button
                             type="button"
                             onClick={() => setMobileOpen(true)}
                             aria-label="Open navigation menu"
-                            className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-blue-100 bg-white text-blue-950 hover:bg-blue-50"
                         >
                             <Menu className="h-5 w-5" />
                         </button>
                         <Link to="/dashboard" className="flex items-center gap-2">
-                            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-violet-600 text-xs font-bold text-white">
-                                F
-                            </div>
-                            <span className="font-serif text-lg text-slate-900">Fixora</span>
+                            <LogoMark className="h-7 w-7 text-blue-600" />
+                            <span className="font-serif text-xl text-blue-950">fixora</span>
                         </Link>
                     </div>
 
@@ -363,14 +360,14 @@ export default function AppLayout() {
                         <Link
                             to="/notifications"
                             aria-label="Notifications"
-                            className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-blue-100 bg-white text-slate-600 hover:bg-blue-50"
                         >
                             <Bell className="h-4 w-4" />
                         </Link>
                         <Link
                             to="/settings/profile"
                             aria-label="My Profile"
-                            className="flex h-8 w-8 items-center justify-center rounded-full bg-violet-600 text-xs font-semibold text-white"
+                            className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-600 text-xs font-semibold text-white"
                         >
                             {displayName.charAt(0).toUpperCase()}
                         </Link>
@@ -378,22 +375,22 @@ export default function AppLayout() {
                 </header>
 
                 {/* Single Main Content Scroll Area */}
-                <main className="flex-1 min-w-0">
+                <main className="min-w-0 flex-1">
                     <Outlet />
                 </main>
             </div>
 
             {/* Help & Support Modal */}
             {helpOpen && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-xs">
-                    <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-blue-950/35 p-4 backdrop-blur-xs">
+                    <div className="w-full max-w-md rounded-3xl border border-white/85 bg-white p-6 shadow-2xl">
                         <div className="flex items-center justify-between">
-                            <h2 className="font-serif text-2xl text-slate-900">Help & Support</h2>
+                            <h2 className="font-serif text-2xl text-blue-950">Help & Support</h2>
                             <button
                                 type="button"
                                 onClick={() => setHelpOpen(false)}
                                 aria-label="Close help dialog"
-                                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                                className="rounded-full p-1.5 text-slate-400 hover:bg-blue-50 hover:text-blue-900"
                             >
                                 <X className="h-4 w-4" />
                             </button>
@@ -402,14 +399,14 @@ export default function AppLayout() {
                             Need assistance navigating Fixora or reporting a civic issue?
                         </p>
                         <div className="mt-4 space-y-2.5 text-sm text-slate-700">
-                            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
-                                <p className="font-semibold text-slate-900">Report & Track Issues</p>
+                            <div className="rounded-2xl border border-blue-100 bg-blue-50/50 p-3.5">
+                                <p className="font-semibold text-blue-950">Report & Track Issues</p>
                                 <p className="mt-0.5 text-xs text-slate-600">
                                     Use the <strong>Issues</strong> workspace to submit public or private reports, upvote community concerns, and follow updates.
                                 </p>
                             </div>
-                            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
-                                <p className="font-semibold text-slate-900">Ask Fixora AI</p>
+                            <div className="rounded-2xl border border-blue-100 bg-blue-50/50 p-3.5">
+                                <p className="font-semibold text-blue-950">Ask Fixora AI</p>
                                 <p className="mt-0.5 text-xs text-slate-600">
                                     Open the <strong>AI Assistant</strong> to explore local civic trends or draft project plans.
                                 </p>
@@ -419,14 +416,14 @@ export default function AppLayout() {
                             <Link
                                 to="/chat"
                                 onClick={() => setHelpOpen(false)}
-                                className="rounded-xl bg-violet-600 px-4 py-2 text-xs font-semibold text-white hover:bg-violet-700"
+                                className="rounded-full bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700"
                             >
                                 Open AI Assistant
                             </Link>
                             <button
                                 type="button"
                                 onClick={() => setHelpOpen(false)}
-                                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                                className="rounded-full border border-blue-200 px-4 py-2 text-xs font-medium text-blue-950 hover:bg-blue-50"
                             >
                                 Close
                             </button>

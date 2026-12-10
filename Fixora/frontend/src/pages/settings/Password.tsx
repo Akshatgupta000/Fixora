@@ -33,9 +33,16 @@ export default function PasswordPage() {
     };
 
     return (
-        <div className="p-8 max-w-lg">
-            <h1 className="text-2xl font-bold mb-6">Change Password</h1>
-            <div className="bg-card border rounded-xl p-6">
+        <div className="mx-auto max-w-xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+            <div className="border-b border-blue-200/50 pb-4">
+                <h1 className="font-serif text-3xl tracking-tight text-blue-950 sm:text-4xl">
+                    Account Security
+                </h1>
+                <p className="mt-1 text-sm text-slate-600">
+                    Update your Fixora account password.
+                </p>
+            </div>
+            <div className="rounded-3xl border border-white/85 bg-white/90 p-6 shadow-[0_12px_36px_-14px_rgba(30,64,175,0.15)] backdrop-blur-sm">
                 <form onSubmit={handleSubmit} className="space-y-4">
                     {[
                         { id: 'current_password', label: 'Current Password', key: 'current_password' },
@@ -43,21 +50,21 @@ export default function PasswordPage() {
                         { id: 'password_confirmation', label: 'Confirm New Password', key: 'password_confirmation' },
                     ].map(({ id, label, key }) => (
                         <div key={id}>
-                            <label htmlFor={id} className="block text-sm font-medium mb-1">{label}</label>
+                            <label htmlFor={id} className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">{label}</label>
                             <input
                                 id={id}
                                 type="password"
                                 required
                                 value={form[key as keyof typeof form]}
                                 onChange={(e) => setForm({ ...form, [key]: e.target.value })}
-                                className="w-full border rounded-md px-3 py-2 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-ring"
+                                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                             />
                         </div>
                     ))}
                     <button
                         type="submit"
                         disabled={saving}
-                        className="bg-primary text-primary-foreground px-4 py-2 rounded-md text-sm font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors"
+                        className="rounded-full bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-blue-700 disabled:opacity-50"
                     >
                         {saving ? 'Changing…' : 'Change password'}
                     </button>

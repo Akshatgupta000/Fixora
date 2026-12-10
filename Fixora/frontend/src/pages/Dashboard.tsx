@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import {
-  AlertCircle,
   ArrowRight,
   Bell,
   Clock,
@@ -18,6 +17,17 @@ import {
 } from "lucide-react";
 import api from "@/services/api";
 import { useAuthStore } from "@/store/auth";
+import {
+  EmptyState,
+  ErrorState,
+  MetricCard,
+  PageHeader,
+  StatusBadge,
+  fixoraCardClass,
+  fixoraCardHoverClass,
+  fixoraPrimaryBtnClass,
+  fixoraSecondaryBtnClass,
+} from "@/components/ui/FixoraUI";
 import type { CommunityHomeResponse, DashboardSummary } from "./dashboard/types";
 
 function getGreeting(): string {
@@ -112,7 +122,6 @@ export default function DashboardPage() {
   const communitiesJoined =
     contrib?.communities_joined ?? community?.my_communities?.length ?? 0;
 
-  // Combine up to 5 recent relevant activities (issues + project updates)
   const activityFeed: ActivityEntry[] = [
     ...(summary?.recent_feedback ?? []).map((fb) => ({
       key: `issue-${fb.id}`,
@@ -141,56 +150,52 @@ export default function DashboardPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
-      {/* A. Compact Welcome Header */}
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200/80 pb-5">
-        <div>
-          <p className="text-xs font-medium text-slate-500">{todayLabel}</p>
-          <h1 className="mt-1 font-serif text-3xl text-slate-900 sm:text-4xl">
-            {getGreeting()}, {firstName}.
-          </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Your civic overview — track your impact, recent activity, and local
-            opportunities.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => void fetchHome(true)}
-            disabled={refreshing}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 shadow-2xs hover:bg-slate-50 disabled:opacity-60"
-          >
-            <RefreshCw
-              className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`}
-            />
-            Refresh
-          </button>
-
-          <Link
-            to="/notifications"
-            aria-label="Notifications"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 shadow-2xs hover:bg-slate-50 hover:text-slate-900"
-          >
-            <Bell className="h-4 w-4" />
-          </Link>
-
-          <Link
-            to="/settings/profile"
-            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 shadow-2xs hover:bg-slate-50"
-          >
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-violet-600 text-[11px] font-semibold text-white">
-              {firstName.charAt(0).toUpperCase()}
-            </span>
-            <span className="hidden sm:inline">{user?.name || "Profile"}</span>
-          </Link>
-        </div>
-      </header>
+      {/* A. Welcome Header */}
+      <PageHeader
+        eyebrow={todayLabel}
+        title={`${getGreeting()}, ${firstName}.`}
+        subtitle="Your civic overview — track your impact, recent activity, and local opportunities."
+        actions={
+          <>
+            <Link to="/feedback" className={fixoraPrimaryBtnClass}>
+              <Plus className="h-4 w-4" />
+              Report an Issue
+            </Link>
+            <button
+              type="button"
+              onClick={() => void fetchHome(true)}
+              disabled={refreshing}
+              className={fixoraSecondaryBtnClass}
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`}
+              />
+              Refresh
+            </button>
+            <Link
+              to="/notifications"
+              aria-label="Notifications"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-blue-200/80 bg-white/90 text-blue-900 shadow-2xs hover:bg-blue-50"
+            >
+              <Bell className="h-4 w-4" />
+            </Link>
+            <Link
+              to="/settings/profile"
+              className="inline-flex items-center gap-2 rounded-full border border-blue-200/80 bg-white/90 py-1 pl-1 pr-3 text-xs font-medium text-blue-950 shadow-2xs hover:bg-blue-50"
+            >
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-blue-600 text-[11px] font-semibold text-white">
+                {firstName.charAt(0).toUpperCase()}
+              </span>
+              <span className="hidden sm:inline">{user?.name || "Profile"}</span>
+            </Link>
+          </>
+        }
+      />
 
       {isAdmin && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-violet-200 bg-violet-50/70 px-4 py-3 text-xs text-violet-950">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-blue-200/80 bg-white/85 px-5 py-3 text-xs text-blue-950 shadow-2xs">
           <div className="flex items-center gap-2">
-            <Shield className="h-4 w-4 text-violet-700" />
+            <Shield className="h-4 w-4 text-blue-600" />
             <span>
               <strong>Platform Admin:</strong> Governance tools, group
               verifications, and AI analytics are available in the sidebar.
@@ -198,7 +203,7 @@ export default function DashboardPage() {
           </div>
           <Link
             to="/analytics"
-            className="font-semibold text-violet-700 hover:text-violet-900"
+            className="font-semibold text-blue-700 hover:text-blue-900"
           >
             Open Admin AI Analytics →
           </Link>
@@ -211,128 +216,104 @@ export default function DashboardPage() {
           {[1, 2, 3, 4].map((i) => (
             <div
               key={i}
-              className="h-24 animate-pulse rounded-2xl border border-slate-200 bg-white"
+              className="h-28 animate-pulse rounded-3xl border border-white/70 bg-white/75"
             />
           ))}
         </div>
       ) : (
-        <section aria-label="Personal overview" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Link
-            to="/feedback"
-            className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs transition-colors hover:border-violet-300"
-          >
-            <div className="flex items-center justify-between text-xs text-slate-500">
-              <span>Issues Reported</span>
-              <MessageSquare className="h-4 w-4 text-violet-600" />
-            </div>
-            <p className="mt-2 text-2xl font-semibold text-slate-900">
-              {issuesReported.toLocaleString()}
-            </p>
+        <section
+          aria-label="Personal overview"
+          className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+        >
+          <Link to="/feedback" className="block">
+            <MetricCard
+              label="Issues Reported"
+              value={issuesReported.toLocaleString()}
+              icon={MessageSquare}
+              className={fixoraCardHoverClass}
+            />
           </Link>
-
-          <Link
-            to="/community-projects"
-            className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs transition-colors hover:border-violet-300"
-          >
-            <div className="flex items-center justify-between text-xs text-slate-500">
-              <span>Projects Joined</span>
-              <FolderKanban className="h-4 w-4 text-violet-600" />
-            </div>
-            <p className="mt-2 text-2xl font-semibold text-slate-900">
-              {projectsJoined.toLocaleString()}
-            </p>
+          <Link to="/community-projects" className="block">
+            <MetricCard
+              label="Projects Joined"
+              value={projectsJoined.toLocaleString()}
+              icon={FolderKanban}
+              className={fixoraCardHoverClass}
+            />
           </Link>
-
-          <Link
-            to="/groups"
-            className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs transition-colors hover:border-violet-300"
-          >
-            <div className="flex items-center justify-between text-xs text-slate-500">
-              <span>Communities Joined</span>
-              <Users className="h-4 w-4 text-violet-600" />
-            </div>
-            <p className="mt-2 text-2xl font-semibold text-slate-900">
-              {communitiesJoined.toLocaleString()}
-            </p>
+          <Link to="/groups" className="block">
+            <MetricCard
+              label="Communities Joined"
+              value={communitiesJoined.toLocaleString()}
+              icon={Users}
+              className={fixoraCardHoverClass}
+            />
           </Link>
-
-          <Link
-            to="/volunteer"
-            className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs transition-colors hover:border-violet-300"
-          >
-            <div className="flex items-center justify-between text-xs text-slate-500">
-              <span>Volunteer Hours</span>
-              <Clock className="h-4 w-4 text-amber-600" />
-            </div>
-            <p className="mt-2 text-sm font-semibold text-slate-800">
-              Not yet tracked
-            </p>
-            <p className="mt-0.5 text-[11px] text-slate-500">
-              {contrib?.volunteer_applications ?? 0} application(s) submitted
-            </p>
+          <Link to="/volunteer" className="block">
+            <MetricCard
+              label="Volunteer Hours"
+              value={<span className="text-base font-semibold">Not yet tracked</span>}
+              hint={`${contrib?.volunteer_applications ?? 0} application(s) submitted`}
+              icon={Clock}
+              accent="amber"
+              className={fixoraCardHoverClass}
+            />
           </Link>
         </section>
       )}
 
-      {/* C. Quick Actions (3 Prominent Actions) */}
+      {/* C. Quick Actions (3 Clear Actions) */}
       <section aria-label="Quick actions" className="grid gap-3 sm:grid-cols-3">
         <Link
           to="/feedback"
-          className="flex items-center justify-between rounded-2xl bg-yellow-300/95 px-4 py-3.5 text-sm font-semibold text-slate-900 shadow-xs transition-colors hover:bg-yellow-300"
+          className="group flex items-center justify-between rounded-full bg-amber-300 px-5 py-3.5 text-sm font-semibold text-slate-900 shadow-sm transition hover:-translate-y-0.5 hover:bg-amber-200"
         >
           <span className="inline-flex items-center gap-2">
             <Plus className="h-4 w-4" />
             Report an Issue
           </span>
-          <ArrowRight className="h-4 w-4" />
+          <span className="grid h-7 w-7 place-items-center rounded-full bg-white transition-transform group-hover:translate-x-0.5">
+            <ArrowRight className="h-3.5 w-3.5" />
+          </span>
         </Link>
 
         <Link
           to="/groups"
-          className="flex items-center justify-between rounded-2xl border border-slate-200/80 bg-white px-4 py-3.5 text-sm font-semibold text-slate-900 shadow-2xs transition-colors hover:border-violet-300 hover:bg-violet-50/40"
+          className={`${fixoraCardClass} ${fixoraCardHoverClass} flex items-center justify-between px-5 py-3.5 text-sm font-semibold text-blue-950`}
         >
           <span className="inline-flex items-center gap-2">
-            <Users className="h-4 w-4 text-violet-600" />
+            <Users className="h-4 w-4 text-blue-600" />
             Create a Community
           </span>
-          <ArrowRight className="h-4 w-4 text-slate-400" />
+          <ArrowRight className="h-4 w-4 text-blue-500" />
         </Link>
 
         <Link
           to="/community-projects"
-          className="flex items-center justify-between rounded-2xl border border-slate-200/80 bg-white px-4 py-3.5 text-sm font-semibold text-slate-900 shadow-2xs transition-colors hover:border-violet-300 hover:bg-violet-50/40"
+          className={`${fixoraCardClass} ${fixoraCardHoverClass} flex items-center justify-between px-5 py-3.5 text-sm font-semibold text-blue-950`}
         >
           <span className="inline-flex items-center gap-2">
-            <FolderKanban className="h-4 w-4 text-violet-600" />
+            <FolderKanban className="h-4 w-4 text-blue-600" />
             Start a Project
           </span>
-          <ArrowRight className="h-4 w-4 text-slate-400" />
+          <ArrowRight className="h-4 w-4 text-blue-500" />
         </Link>
       </section>
 
       {loadFailed && !summary && !community && (
-        <div className="flex items-center justify-between rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800">
-          <span className="inline-flex items-center gap-2">
-            <AlertCircle className="h-4 w-4" />
-            Could not load workspace updates.
-          </span>
-          <button
-            type="button"
-            onClick={() => void fetchHome(false)}
-            className="font-semibold underline"
-          >
-            Retry
-          </button>
-        </div>
+        <ErrorState
+          message="Could not load workspace updates."
+          onRetry={() => void fetchHome(false)}
+        />
       )}
 
       {/* D & E: Recent Community Activity + Recommended Opportunities */}
       <div className="grid gap-6 lg:grid-cols-12">
         {/* D. Recent Community Activity (Max 5) */}
-        <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs lg:col-span-7">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+        <section className={`${fixoraCardClass} p-5 sm:p-6 lg:col-span-7`}>
+          <div className="flex items-center justify-between border-b border-blue-100/80 pb-3">
             <div>
-              <h2 className="font-serif text-2xl text-slate-900">
+              <h2 className="font-serif text-2xl text-blue-950">
                 Recent Community Activity
               </h2>
               <p className="text-xs text-slate-500">
@@ -341,7 +322,7 @@ export default function DashboardPage() {
             </div>
             <Link
               to="/feedback"
-              className="text-xs font-semibold text-violet-700 hover:text-violet-900"
+              className="text-xs font-semibold text-blue-700 hover:text-blue-900"
             >
               View All →
             </Link>
@@ -352,42 +333,36 @@ export default function DashboardPage() {
               {[1, 2, 3].map((i) => (
                 <div
                   key={i}
-                  className="h-14 animate-pulse rounded-xl bg-slate-100"
+                  className="h-14 animate-pulse rounded-2xl bg-blue-50/70"
                 />
               ))}
             </div>
           ) : activityFeed.length > 0 ? (
-            <div className="mt-3 divide-y divide-slate-100">
+            <div className="mt-3 divide-y divide-blue-100/60">
               {activityFeed.map((item) => (
                 <Link
                   key={item.key}
                   to={item.href}
-                  className="flex items-center justify-between gap-3 py-3 transition-colors hover:bg-slate-50/70"
+                  className="flex items-center justify-between gap-3 rounded-2xl px-2 py-3 transition-colors hover:bg-blue-50/60"
                 >
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-slate-900">
+                    <p className="truncate text-sm font-medium text-blue-950">
                       {item.title}
                     </p>
                     <p className="mt-0.5 truncate text-xs text-slate-500">
                       {item.subtitle}
                     </p>
                   </div>
-                  {item.badge && (
-                    <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-700">
-                      {item.badge}
-                    </span>
-                  )}
+                  {item.badge && <StatusBadge status={item.badge} />}
                 </Link>
               ))}
             </div>
           ) : (
-            <div className="py-8 text-center">
-              <p className="text-sm font-medium text-slate-700">
-                No recent community activity yet.
-              </p>
-              <p className="mt-1 text-xs text-slate-500">
-                Report an issue or start a project to kick things off.
-              </p>
+            <div className="pt-4">
+              <EmptyState
+                title="No recent community activity yet"
+                description="Report an issue or start a project to kick things off."
+              />
             </div>
           )}
         </section>
@@ -395,15 +370,15 @@ export default function DashboardPage() {
         {/* E. Recommended Opportunities */}
         <section className="space-y-4 lg:col-span-5">
           {/* Recommended Communities */}
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs">
+          <div className={`${fixoraCardClass} p-5`}>
             <div className="flex items-center justify-between">
-              <h2 className="flex items-center gap-2 font-serif text-xl text-slate-900">
-                <Sparkles className="h-4 w-4 text-violet-600" />
+              <h2 className="flex items-center gap-2 font-serif text-xl text-blue-950">
+                <Sparkles className="h-4 w-4 text-blue-600" />
                 Recommended Communities
               </h2>
               <Link
                 to="/groups"
-                className="text-xs font-medium text-violet-700 hover:text-violet-900"
+                className="text-xs font-semibold text-blue-700 hover:text-blue-900"
               >
                 Explore →
               </Link>
@@ -415,10 +390,10 @@ export default function DashboardPage() {
                   <Link
                     key={g.id}
                     to={`/groups/${g.id}`}
-                    className="block rounded-xl border border-slate-100 bg-slate-50/70 px-3.5 py-2.5 transition-colors hover:border-violet-200 hover:bg-violet-50/40"
+                    className="block rounded-2xl border border-blue-100/80 bg-blue-50/45 px-3.5 py-2.5 transition-colors hover:border-blue-300 hover:bg-blue-50"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="truncate text-sm font-medium text-slate-900">
+                      <span className="truncate text-sm font-medium text-blue-950">
                         {g.name}
                       </span>
                       <span className="shrink-0 text-[11px] text-slate-500">
@@ -426,7 +401,7 @@ export default function DashboardPage() {
                       </span>
                     </div>
                     <p className="mt-0.5 flex items-center gap-1 text-[11px] text-slate-500">
-                      <MapPin className="h-3 w-3" />
+                      <MapPin className="h-3 w-3 text-blue-600" />
                       {g.location || g.category}
                     </p>
                   </Link>
@@ -440,15 +415,15 @@ export default function DashboardPage() {
           </div>
 
           {/* Projects Accepting Volunteers */}
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs">
+          <div className={`${fixoraCardClass} p-5`}>
             <div className="flex items-center justify-between">
-              <h2 className="flex items-center gap-2 font-serif text-xl text-slate-900">
-                <HandHelping className="h-4 w-4 text-violet-600" />
+              <h2 className="flex items-center gap-2 font-serif text-xl text-blue-950">
+                <HandHelping className="h-4 w-4 text-blue-600" />
                 Volunteer Opportunities
               </h2>
               <Link
                 to="/volunteer"
-                className="text-xs font-medium text-violet-700 hover:text-violet-900"
+                className="text-xs font-semibold text-blue-700 hover:text-blue-900"
               >
                 View all →
               </Link>
@@ -460,13 +435,13 @@ export default function DashboardPage() {
                   <Link
                     key={p.id}
                     to={`/community-projects/${p.id}`}
-                    className="block rounded-xl border border-slate-100 bg-slate-50/70 px-3.5 py-2.5 transition-colors hover:border-violet-200 hover:bg-violet-50/40"
+                    className="block rounded-2xl border border-blue-100/80 bg-blue-50/45 px-3.5 py-2.5 transition-colors hover:border-blue-300 hover:bg-blue-50"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="truncate text-sm font-medium text-slate-900">
+                      <span className="truncate text-sm font-medium text-blue-950">
                         {p.title}
                       </span>
-                      <span className="shrink-0 rounded-full bg-violet-100 px-2 py-0.5 text-[11px] font-medium text-violet-800">
+                      <span className="shrink-0 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-medium text-amber-800">
                         {p.required_volunteers} needed
                       </span>
                     </div>

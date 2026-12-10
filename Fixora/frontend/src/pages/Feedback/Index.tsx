@@ -83,17 +83,22 @@ export default function FeedbackPage() {
     };
 
     return (
-        <div className="p-4 sm:p-8 space-y-6 max-w-6xl mx-auto">
-            <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+            <div className="flex flex-wrap items-end justify-between gap-4 border-b border-blue-200/50 pb-5">
                 <div>
-                    <h1 className="text-2xl font-bold">Feedback &amp; Issue Reports</h1>
-                    <p className="text-muted-foreground text-sm">{meta.total} submissions</p>
+                    <span className="mb-1.5 inline-flex items-center gap-1.5 rounded-full bg-white/85 px-3 py-1 text-xs font-medium text-blue-800 shadow-2xs ring-1 ring-white">
+                        Public &amp; Personal Issues
+                    </span>
+                    <h1 className="font-serif text-3xl tracking-tight text-blue-950 sm:text-4xl">
+                        Feedback &amp; Issue Reports
+                    </h1>
+                    <p className="mt-1 text-sm text-slate-600">{meta.total} submissions</p>
                 </div>
                 {user && (
                     <button
                         type="button"
                         onClick={() => setShowForm((v) => !v)}
-                        className="flex items-center gap-2 bg-primary text-primary-foreground px-4 py-2 rounded-md text-sm font-medium hover:bg-primary/90 transition-colors focus:outline-none focus:ring-2 focus:ring-ring"
+                        className="inline-flex items-center gap-2 rounded-full bg-amber-300 px-5 py-2.5 text-sm font-semibold text-slate-900 shadow-xs transition hover:-translate-y-0.5 hover:bg-amber-200 focus:outline-none focus:ring-2 focus:ring-blue-600"
                     >
                         <Plus className="h-4 w-4" />
                         {showForm ? 'Hide Form' : 'Report a Problem'}
