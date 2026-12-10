@@ -812,3 +812,65 @@ def test_three_user_cross_account_community_and_project_discovery(client, db_ses
     ]
 
 
+def test_legacy_projects_endpoint_auth_and_private_visibility(client, db_session):
+    from app.models.community import ProjectMember
+
+    def _auth(email: str, name: str) -> tuple[dict, int]:
+        r = client.post(
+            "/api/v1/auth/register",
+            json={"name": name, "email": email, "password": "Password123!"},
+        )
+        assert r.status_code == 201
+        login = client.post(
+            "/api/v1/auth/login",
+            json={"email": email, "password": "Password123!"},
+        )
+        assert login.status_code == 200
+        return {"Authorization": f"Bearer {login.json()['access_token']}"}, r.json()["user"]["id"]
+
+    headers_a, _uid_a = _auth("leg_a@example.com", "Leg A")
+    headers_b, uid_b = _auth("leg_b@example.com", "Leg B")
+    headers_c, _uid_c = _auth("leg_c@example.com", "Leg C")
+
+    pub_p = client.post(
+        "/api/v1/projects/community",
+        headers=headers_a,
+        json={"title": "Legacy Public Project", "visibility": "public"},
+    )
+    assert pub_p.status_code == 201
+    pub_id = pub_p.json()["id"]
+
+    priv_p = client.post(
+        "/api/v1/projects/community",
+        headers=headers_a,
+        json={"title": "Legacy Private Project", "visibility": "private"},
+    )
+    assert priv_p.status_code == 201
+    priv_id = priv_p.json()["id"]
+
+    # 1. Unauthenticated rejected (clear login cookie set by _auth helper)
+    client.cookies.clear()
+    assert client.get("/api/v1/projects").status_code == 401
+    assert client.get(f"/api/v1/projects/{pub_id}").status_code == 401
+
+    # 2. User B and C see public project, NOT private project
+    for h in (headers_b, headers_c):
+        res_list = client.get("/api/v1/projects", headers=h)
+        assert res_list.status_code == 200
+        titles = [p["title"] for p in res_list.json()]
+        assert "Legacy Public Project" in titles
+        assert "Legacy Private Project" not in titles
+        assert client.get(f"/api/v1/projects/{pub_id}", headers=h).status_code == 200
+        assert client.get(f"/api/v1/projects/{priv_id}", headers=h).status_code == 403
+
+    # 3. Owner (User A) can access private project
+    assert client.get(f"/api/v1/projects/{priv_id}", headers=headers_a).status_code == 200
+
+    # 4. Authorized member (User B) can access private project; User C still blocked
+    db_session.add(ProjectMember(project_id=priv_id, user_id=uid_b, role="volunteer"))
+    db_session.commit()
+    assert client.get(f"/api/v1/projects/{priv_id}", headers=headers_b).status_code == 200
+    assert client.get(f"/api/v1/projects/{priv_id}", headers=headers_c).status_code == 403
+
+
+

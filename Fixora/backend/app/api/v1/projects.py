@@ -1,11 +1,12 @@
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import desc
+from sqlalchemy import desc, func, or_
 from sqlalchemy.orm import Session, joinedload
 
 from app.api.deps import OFFICER_ROLES, get_current_user, require_officer_or_admin
 from app.database.session import get_db
+from app.models.community import GroupMembership, ProjectMember
 from app.models.models import (
     Collaboration,
     Deployment,
@@ -48,8 +49,31 @@ def get_irl_definitions() -> dict[str, object]:
 def list_projects(
     status_filter: str | None = None,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ) -> list[ProjectOut]:
     q = db.query(Project)
+    if current_user.role != "admin":
+        member_proj_ids = [
+            pm.project_id
+            for pm in db.query(ProjectMember.project_id)
+            .filter(ProjectMember.user_id == current_user.id)
+            .all()
+        ]
+        if member_proj_ids:
+            q = q.filter(
+                or_(
+                    func.lower(Project.visibility) == "public",
+                    Project.owner_user_id == current_user.id,
+                    Project.id.in_(member_proj_ids),
+                )
+            )
+        else:
+            q = q.filter(
+                or_(
+                    func.lower(Project.visibility) == "public",
+                    Project.owner_user_id == current_user.id,
+                )
+            )
     if status_filter:
         q = q.filter(Project.status == status_filter)
     return [ProjectOut.model_validate(p) for p in q.order_by(desc(Project.created_at)).all()]
@@ -127,6 +151,28 @@ def get_project_detail(
     )
     if not project:
         raise HTTPException(status_code=404, detail="Project not found")
+    if (project.visibility or "public").lower() == "private" and current_user.role != "admin":
+        is_member = (
+            db.query(ProjectMember)
+            .filter(ProjectMember.project_id == project.id, ProjectMember.user_id == current_user.id)
+            .first()
+            is not None
+        )
+        is_group_leader = False
+        if project.owner_group_id is not None:
+            is_group_leader = (
+                db.query(GroupMembership)
+                .filter(
+                    GroupMembership.group_id == project.owner_group_id,
+                    GroupMembership.user_id == current_user.id,
+                    GroupMembership.status == "active",
+                    GroupMembership.role.in_(["owner", "admin", "project_lead"]),
+                )
+                .first()
+                is not None
+            )
+        if project.owner_user_id != current_user.id and not is_member and not is_group_leader:
+            raise HTTPException(status_code=403, detail="This project is private.")
     return {
         "project": ProjectOut.model_validate(project),
         "irl_definitions": IRL_DEFINITIONS,
@@ -212,6 +258,28 @@ def add_milestone(
     project = db.query(Project).filter(Project.id == project_id).first()
     if not project:
         raise HTTPException(status_code=404, detail="Project not found")
+    if (project.visibility or "public").lower() == "private" and current_user.role != "admin":
+        is_member = (
+            db.query(ProjectMember)
+            .filter(ProjectMember.project_id == project.id, ProjectMember.user_id == current_user.id)
+            .first()
+            is not None
+        )
+        is_group_leader = False
+        if project.owner_group_id is not None:
+            is_group_leader = (
+                db.query(GroupMembership)
+                .filter(
+                    GroupMembership.group_id == project.owner_group_id,
+                    GroupMembership.user_id == current_user.id,
+                    GroupMembership.status == "active",
+                    GroupMembership.role.in_(["owner", "admin", "project_lead"]),
+                )
+                .first()
+                is not None
+            )
+        if project.owner_user_id != current_user.id and not is_member and not is_group_leader:
+            raise HTTPException(status_code=403, detail="This project is private.")
     ms = ProjectMilestone(project_id=project.id, **payload.model_dump())
     db.add(ms)
     db.commit()
@@ -280,6 +348,28 @@ def add_collaboration(
     project = db.query(Project).filter(Project.id == project_id).first()
     if not project:
         raise HTTPException(status_code=404, detail="Project not found")
+    if (project.visibility or "public").lower() == "private" and current_user.role != "admin":
+        is_member = (
+            db.query(ProjectMember)
+            .filter(ProjectMember.project_id == project.id, ProjectMember.user_id == current_user.id)
+            .first()
+            is not None
+        )
+        is_group_leader = False
+        if project.owner_group_id is not None:
+            is_group_leader = (
+                db.query(GroupMembership)
+                .filter(
+                    GroupMembership.group_id == project.owner_group_id,
+                    GroupMembership.user_id == current_user.id,
+                    GroupMembership.status == "active",
+                    GroupMembership.role.in_(["owner", "admin", "project_lead"]),
+                )
+                .first()
+                is not None
+            )
+        if project.owner_user_id != current_user.id and not is_member and not is_group_leader:
+            raise HTTPException(status_code=403, detail="This project is private.")
     collab = Collaboration(
         project_id=project.id,
         challenge_id=payload.challenge_id or project.challenge_id,
@@ -304,6 +394,28 @@ def create_pilot(
     project = db.query(Project).filter(Project.id == project_id).first()
     if not project:
         raise HTTPException(status_code=404, detail="Project not found")
+    if (project.visibility or "public").lower() == "private" and current_user.role != "admin":
+        is_member = (
+            db.query(ProjectMember)
+            .filter(ProjectMember.project_id == project.id, ProjectMember.user_id == current_user.id)
+            .first()
+            is not None
+        )
+        is_group_leader = False
+        if project.owner_group_id is not None:
+            is_group_leader = (
+                db.query(GroupMembership)
+                .filter(
+                    GroupMembership.group_id == project.owner_group_id,
+                    GroupMembership.user_id == current_user.id,
+                    GroupMembership.status == "active",
+                    GroupMembership.role.in_(["owner", "admin", "project_lead"]),
+                )
+                .first()
+                is not None
+            )
+        if project.owner_user_id != current_user.id and not is_member and not is_group_leader:
+            raise HTTPException(status_code=403, detail="This project is private.")
     pilot = Pilot(project_id=project.id, **payload.model_dump())
     db.add(pilot)
     db.commit()
@@ -321,6 +433,28 @@ def create_deployment(
     project = db.query(Project).filter(Project.id == project_id).first()
     if not project:
         raise HTTPException(status_code=404, detail="Project not found")
+    if (project.visibility or "public").lower() == "private" and current_user.role != "admin":
+        is_member = (
+            db.query(ProjectMember)
+            .filter(ProjectMember.project_id == project.id, ProjectMember.user_id == current_user.id)
+            .first()
+            is not None
+        )
+        is_group_leader = False
+        if project.owner_group_id is not None:
+            is_group_leader = (
+                db.query(GroupMembership)
+                .filter(
+                    GroupMembership.group_id == project.owner_group_id,
+                    GroupMembership.user_id == current_user.id,
+                    GroupMembership.status == "active",
+                    GroupMembership.role.in_(["owner", "admin", "project_lead"]),
+                )
+                .first()
+                is not None
+            )
+        if project.owner_user_id != current_user.id and not is_member and not is_group_leader:
+            raise HTTPException(status_code=403, detail="This project is private.")
     dep = Deployment(project_id=project.id, **payload.model_dump())
     db.add(dep)
     db.commit()
@@ -338,6 +472,28 @@ def create_impact_assessment(
     project = db.query(Project).filter(Project.id == project_id).first()
     if not project:
         raise HTTPException(status_code=404, detail="Project not found")
+    if (project.visibility or "public").lower() == "private" and current_user.role != "admin":
+        is_member = (
+            db.query(ProjectMember)
+            .filter(ProjectMember.project_id == project.id, ProjectMember.user_id == current_user.id)
+            .first()
+            is not None
+        )
+        is_group_leader = False
+        if project.owner_group_id is not None:
+            is_group_leader = (
+                db.query(GroupMembership)
+                .filter(
+                    GroupMembership.group_id == project.owner_group_id,
+                    GroupMembership.user_id == current_user.id,
+                    GroupMembership.status == "active",
+                    GroupMembership.role.in_(["owner", "admin", "project_lead"]),
+                )
+                .first()
+                is not None
+            )
+        if project.owner_user_id != current_user.id and not is_member and not is_group_leader:
+            raise HTTPException(status_code=403, detail="This project is private.")
     calc = calculate_impact(
         target_population=payload.target_population,
         verified_beneficiaries_count=payload.verified_beneficiaries_count,
