@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
+import { Outlet, Link, useLocation } from 'react-router-dom';
 import api from '@/services/api';
 import { useAuthStore } from '@/store/auth';
 import { cn } from '@/lib/utils';
@@ -66,7 +66,6 @@ function isRouteActive(pathname: string, href: string): boolean {
 export default function AppLayout() {
     const { user, logout } = useAuthStore();
     const location = useLocation();
-    const navigate = useNavigate();
     const displayName = user?.name || 'Guest';
     const isAdmin = user?.role === 'admin';
 
@@ -96,8 +95,8 @@ export default function AppLayout() {
         } catch {
             // Clear local auth state even if network fails
         } finally {
-            navigate('/', { replace: true });
             logout();
+            window.location.replace('/');
         }
     };
 
@@ -105,7 +104,14 @@ export default function AppLayout() {
         const isCompact = !isMobileDrawer && collapsed;
 
         return (
-            <div className="flex h-full flex-col border-r border-blue-100/90 bg-white/90 text-slate-700 backdrop-blur-md">
+            <div
+                className={cn(
+                    'flex h-full flex-col overflow-hidden bg-white/95 text-slate-700 backdrop-blur-md',
+                    isMobileDrawer
+                        ? 'rounded-r-3xl border-r border-blue-100/90'
+                        : 'rounded-3xl border border-blue-100/90 shadow-[0_12px_36px_-14px_rgba(30,64,175,0.18)]'
+                )}
+            >
                 {/* Brand + Collapse Toggle */}
                 <div
                     className={cn(
@@ -316,8 +322,8 @@ export default function AppLayout() {
             {/* Desktop Persistent Left Sidebar */}
             <aside
                 className={cn(
-                    'hidden shrink-0 transition-[width] duration-200 lg:sticky lg:top-0 lg:block lg:h-screen',
-                    collapsed ? 'w-20' : 'w-64'
+                    'hidden shrink-0 transition-[width] duration-200 lg:sticky lg:top-0 lg:block lg:h-screen lg:py-3 lg:pl-3',
+                    collapsed ? 'w-[5.5rem]' : 'w-[17rem]'
                 )}
             >
                 {renderNavContent(false)}
