@@ -11,6 +11,10 @@ const api = axios.create({
 });
 
 api.interceptors.request.use((config) => {
+    const token = useAuthStore.getState().token;
+    if (token && config.headers) {
+        config.headers.Authorization = `Bearer ${token}`;
+    }
     if (config.data instanceof FormData && config.headers) {
         delete config.headers['Content-Type'];
     }
@@ -22,7 +26,12 @@ api.interceptors.response.use(
     (error) => {
         if (error.response?.status === 401) {
             const url: string = error.config?.url ?? '';
-            if (!url.includes('/auth/me') && !url.includes('/auth/login') && !url.includes('/auth/register')) {
+            if (
+                !url.includes('/auth/me') &&
+                !url.includes('/auth/login') &&
+                !url.includes('/auth/register') &&
+                !url.includes('/auth/logout')
+            ) {
                 useAuthStore.getState().logout();
             }
         }

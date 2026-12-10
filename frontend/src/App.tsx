@@ -69,16 +69,30 @@ function RequireGuest({ children }: { children: React.ReactNode }) {
 
 export default function App() {
     const setUser = useAuthStore((s) => s.setUser);
+    const setToken = useAuthStore((s) => s.setToken);
     const setAuthReady = useAuthStore((s) => s.setAuthReady);
 
     useEffect(() => {
         let active = true;
+        const token = useAuthStore.getState().token;
+
+        if (!token) {
+            setUser(null);
+            setAuthReady(true);
+            return () => {
+                active = false;
+            };
+        }
+
         api.get('/api/v1/auth/me')
             .then((res) => {
                 if (active) setUser(res.data);
             })
             .catch(() => {
-                if (active) setUser(null);
+                if (active) {
+                    setToken(null);
+                    setUser(null);
+                }
             })
             .finally(() => {
                 if (active) setAuthReady(true);
@@ -86,7 +100,7 @@ export default function App() {
         return () => {
             active = false;
         };
-    }, [setUser, setAuthReady]);
+    }, [setUser, setToken, setAuthReady]);
 
     return (
         <BrowserRouter>

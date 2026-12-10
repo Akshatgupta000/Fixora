@@ -18,6 +18,7 @@ const cardSurface =
 
 export default function LoginPage() {
     const setUser = useAuthStore((s) => s.setUser);
+    const setToken = useAuthStore((s) => s.setToken);
     const navigate = useNavigate();
 
     const [selectedRole, setSelectedRole] = useState<LoginRole | null>(null);
@@ -78,6 +79,7 @@ export default function LoginPage() {
                 return;
             }
 
+            setToken(data.access_token);
             setUser(data.user);
             toast.success(
                 selectedRole === 'admin' ? 'Welcome back, Administrator.' : 'Welcome back!',

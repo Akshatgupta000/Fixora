@@ -1,15 +1,22 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, Users } from 'lucide-react';
-import { useAuthStore } from '@/store/auth';
+import { useAuthStore, type AuthUser } from '@/store/auth';
 import api from '@/services/api';
 import { toast } from 'sonner';
+
+interface RegisterResponse {
+    access_token: string;
+    token_type: string;
+    user: AuthUser;
+}
 
 const cardSurface =
     'rounded-3xl border border-white/80 bg-white/90 shadow-[0_12px_36px_-12px_rgba(30,64,175,0.20)] backdrop-blur-sm';
 
 export default function RegisterPage() {
     const setUser = useAuthStore((s) => s.setUser);
+    const setToken = useAuthStore((s) => s.setToken);
     const navigate = useNavigate();
     const [name, setName] = useState('');
     const [email, setEmail] = useState('');
@@ -43,11 +50,12 @@ export default function RegisterPage() {
 
         setLoading(true);
         try {
-            const { data } = await api.post('/api/v1/auth/register', {
+            const { data } = await api.post<RegisterResponse>('/api/v1/auth/register', {
                 name: name.trim(),
                 email: email.trim().toLowerCase(),
                 password,
             });
+            setToken(data.access_token);
             setUser(data.user);
             toast.success('Account created! Welcome to Fixora.');
             navigate('/dashboard', { replace: true });
