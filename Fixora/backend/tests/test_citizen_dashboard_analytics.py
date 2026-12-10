@@ -319,3 +319,192 @@ def test_dashboard_summary_sentiment_coverage_filtering_and_null_handling(
     assert res_empty.status_code == 200
     assert res_empty.json()["community_response_rate"]["percentage"] is None
     assert res_empty.json()["community_activity"] == {"resolved": 0, "reports": 0, "citizens": 0}
+
+
+def test_community_home_personal_metrics_rbac_and_limits(
+    client, db_session, citizen_user, citizen_headers
+):
+    from app.models.community import (
+        Group,
+        GroupMembership,
+        ProjectMember,
+        ProjectUpdate,
+        ResourceContribution,
+        ResourceRequirement,
+        VolunteerApplication,
+    )
+    from app.models.models import Project
+
+    # 1. New user with zero activity
+    empty_home = client.get("/api/v1/community/home", headers=citizen_headers)
+    assert empty_home.status_code == 200
+    mc0 = empty_home.json()["my_contributions"]
+    assert mc0["issues_reported"] == 0
+    assert mc0["issues_supported"] == 0
+    assert mc0["projects_joined"] == 0
+    assert mc0["communities_joined"] == 0
+    assert mc0["volunteer_applications"] == 0
+    assert mc0["resource_contributions"] == 0
+    assert mc0["confirmed_resource_contributions"] == 0
+
+    # 2. RBAC: citizen cannot access admin analytics endpoints
+    assert client.get("/api/v1/analytics", headers=citizen_headers).status_code == 403
+    assert client.get("/api/v1/dashboard/admin-summary", headers=citizen_headers).status_code == 403
+
+    # 3. Create 7 active communities (>6 limit) and 5 joined projects (>4 limit) + 1 pending volunteer app
+    other_user = User(
+        name="Other Citizen",
+        email="other_c@example.com",
+        password=hash_password("password123"),
+        role="citizen",
+    )
+    db_session.add(other_user)
+    db_session.commit()
+    db_session.refresh(other_user)
+
+    for i in range(7):
+        grp = Group(
+            name=f"Public Group {i}",
+            slug=f"public-group-{i}",
+            category="local_community",
+            visibility="public",
+            creator_id=citizen_user.id,
+            member_count=1,
+        )
+        db_session.add(grp)
+        db_session.commit()
+        db_session.refresh(grp)
+        db_session.add(
+            GroupMembership(group_id=grp.id, user_id=citizen_user.id, role="owner", status="active")
+        )
+
+    # Private group owned by other_user must NOT appear in recommended_groups
+    priv_grp = Group(
+        name="Secret Private Group",
+        slug="secret-private-group",
+        category="local_community",
+        visibility="private",
+        creator_id=other_user.id,
+        member_count=1,
+    )
+    db_session.add(priv_grp)
+
+    joined_projects = []
+    for i in range(5):
+        p = Project(
+            title=f"Joined Project {i}",
+            description="Community project",
+            owner_user_id=citizen_user.id,
+            visibility="public",
+            status="in_progress",
+        )
+        db_session.add(p)
+        db_session.commit()
+        db_session.refresh(p)
+        joined_projects.append(p)
+        db_session.add(ProjectMember(project_id=p.id, user_id=citizen_user.id, role="owner"))
+
+    # Pending volunteer app on another user's public project must NOT increment projects_joined
+    pending_proj = Project(
+        title="Pending Volunteer Project",
+        description="Open for volunteers",
+        owner_user_id=other_user.id,
+        visibility="public",
+        status="open_for_volunteers",
+        required_volunteers=5,
+    )
+    priv_proj = Project(
+        title="Secret Private Project",
+        description="Private project",
+        owner_user_id=other_user.id,
+        visibility="private",
+        status="in_progress",
+    )
+    db_session.add_all([pending_proj, priv_proj])
+    db_session.commit()
+    db_session.refresh(pending_proj)
+    db_session.refresh(priv_proj)
+
+    db_session.add(
+        VolunteerApplication(
+            project_id=pending_proj.id,
+            user_id=citizen_user.id,
+            status="pending",
+            message="I want to help",
+        )
+    )
+    db_session.add(
+        ProjectUpdate(
+            project_id=priv_proj.id,
+            author_id=other_user.id,
+            title="Secret update",
+            body="Should not leak",
+        )
+    )
+
+    # 1 pledged + 1 confirmed resource contribution
+    req = ResourceRequirement(
+        project_id=joined_projects[0].id,
+        name="Saplings",
+        resource_type="materials",
+        quantity_needed=10,
+        quantity_fulfilled=2,
+    )
+    db_session.add(req)
+    db_session.commit()
+    db_session.refresh(req)
+    db_session.add_all(
+        [
+            ResourceContribution(
+                requirement_id=req.id,
+                project_id=joined_projects[0].id,
+                contributor_user_id=citizen_user.id,
+                quantity=3,
+                status="pledged",
+            ),
+            ResourceContribution(
+                requirement_id=req.id,
+                project_id=joined_projects[0].id,
+                contributor_user_id=citizen_user.id,
+                quantity=2,
+                status="confirmed",
+            ),
+        ]
+    )
+
+    # 1 reported issue + 1 supported issue
+    fb_own = Feedback(
+        user_id=citizen_user.id,
+        title="My reported issue",
+        body="Streetlight broken",
+        is_public=True,
+    )
+    fb_other = Feedback(
+        user_id=other_user.id,
+        title="Other issue",
+        body="Park bench broken",
+        is_public=True,
+    )
+    db_session.add_all([fb_own, fb_other])
+    db_session.commit()
+    db_session.refresh(fb_other)
+    db_session.add(FeedbackVote(feedback_id=fb_other.id, user_id=citizen_user.id, vote="upvote"))
+    db_session.commit()
+
+    res = client.get("/api/v1/community/home", headers=citizen_headers)
+    assert res.status_code == 200
+    data = res.json()
+    mc = data["my_contributions"]
+    assert mc["issues_reported"] == 1
+    assert mc["issues_supported"] == 1
+    assert mc["projects_joined"] == 5
+    assert mc["communities_joined"] == 7
+    assert mc["volunteer_applications"] == 1
+    assert mc["resource_contributions"] == 2
+    assert mc["confirmed_resource_contributions"] == 1
+
+    # Private group & private project & private update must NOT leak
+    assert all(g["name"] != "Secret Private Group" for g in data["recommended_groups"])
+    assert all(p["title"] != "Secret Private Project" for p in data["active_projects"])
+    assert all(a["title"] != "Secret update" for a in data["recent_activity"])
+

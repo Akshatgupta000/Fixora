@@ -1,480 +1,355 @@
-# Fixora 🏛️
+# Fixora
 
-> **AI-powered civic feedback and engagement platform.**
-> Citizens report issues, government responds, AI bridges the gap.
+**An AI-powered, community-driven platform for civic collaboration and real-world impact.**
 
-[![FastAPI](https://img.shields.io/badge/Backend-FastAPI-009688)](https://fastapi.tiangolo.com)
-[![React](https://img.shields.io/badge/Frontend-React_19-61DAFB)](https://react.dev)
-[![TypeScript](https://img.shields.io/badge/Language-TypeScript-3178C6)](https://typescriptlang.org)
-[![PostgreSQL](https://img.shields.io/badge/Database-PostgreSQL_16-336791)](https://postgresql.org)
+> *"People identify problems. Communities organize themselves. Organizations contribute resources. Together, they create real-world impact."*
 
 ---
 
-## Overview
+## Documentation Navigation
 
-Fixora is a full-stack civic engagement platform that enables:
-
-- 📝 **Citizen feedback** — complaints, suggestions, questions, praise
-- 🤖 **AI analysis** — sentiment, urgency, department routing, spam detection
-- 🗳️ **Community voting** — upvotes/downvotes, threaded comments
-- 🗺️ **Geographic visualization** — interactive map of geolocated feedback
-- 📊 **Government dashboards** — analytics, resolution tracking, status updates
-- 💬 **AI Chat** — conversational interface over civic data
-
----
-
-## Stack
-
-| Layer | Technology |
+| Document | Description |
 |---|---|
-| Frontend | React 19 + TypeScript + Vite + Tailwind CSS v4 |
-| Backend | Python 3.12 + FastAPI + Pydantic v2 |
-| Database | PostgreSQL 16 (`postgresql+psycopg` locally; Supabase PostgreSQL in production; in-memory SQLite for pytest only) |
-| ORM | SQLAlchemy 2.x + Alembic migrations |
-| Auth | JWT (python-jose + bcrypt, Laravel `$2y$` compatible) |
-| AI | Gemini 2.0 Flash / OpenAI GPT-4o / Mock (configurable) |
-| Cache | In-memory (default) or Redis |
-| Background | FastAPI BackgroundTasks (Celery + Redis optional) |
-| State | Zustand (frontend) |
-| Maps | Leaflet + react-leaflet |
-| Charts | Recharts |
+| [Project Overview](docs/PROJECT_OVERVIEW.md) | Vision, mission, problem statement, target users, and module summary |
+| [Architecture](docs/ARCHITECTURE.md) | System architecture, frontend/backend layers, auth flow, AI & DB diagrams |
+| [Features](docs/FEATURES.md) | Feature-by-feature breakdown with routes, APIs, permissions, and status |
+| [Database](docs/DATABASE.md) | SQLAlchemy models, foreign keys, constraints, enums, and Alembic migrations |
+| [API Reference](docs/API_REFERENCE.md) | Route groups, HTTP methods, authentication, and RBAC requirements |
+| [Setup Guide](docs/SETUP.md) | Local development, Docker Compose, database migrations, and admin CLI |
+| [Security](docs/SECURITY.md) | JWT HttpOnly cookies, RBAC, privacy isolation, uploads, and limitations |
+| [Analytics](docs/ANALYTICS.md) | Personal vs community metrics, formulas, AI sentiment coverage, and filters |
+| [Roadmap](docs/ROADMAP.md) | Implemented, partially implemented, and planned capabilities |
 
 ---
 
-## Project Structure
+## Project Overview
 
+Fixora is a full-stack civic engagement and community collaboration platform built with **FastAPI**, **SQLAlchemy**, **PostgreSQL**, **React 19**, **TypeScript**, and **Tailwind CSS v4**.
+
+Conventional civic complaint portals often stop at ticket submission, leaving residents disconnected from how issues are prioritized or resolved. Fixora connects **issue reporting**, **public/private community groups**, **community-led projects**, **volunteer coordination**, **resource pledges & confirmations**, **AI-assisted triage**, and **impact reporting** inside one unified workspace.
+
+Standard users (`citizen` role) share a single unified account model and can report issues, join or create communities, start projects, apply as volunteers, and contribute resources without needing separate account types for each affiliation. Platform administrators (`admin` role) oversee moderation, group verification, AISHE university/partner matching, and AI analytics.
+
+---
+
+## Problem Statement
+
+Civic engagement efforts frequently stall due to:
+- **Isolated reporting:** Residents submit complaints with little visibility into follow-up or collective action.
+- **Unorganized collaboration:** Local groups, student clubs, NGOs, and residential societies lack shared project workspaces.
+- **Volunteer & resource friction:** Matching skilled volunteers and physical/material resources to local initiatives is manual and fragmented.
+- **Opaque outcomes:** Distinguishing unverified pledges or self-reported updates from confirmed contributions and verified outcomes is difficult.
+
+---
+
+## Our Solution
+
+Fixora supports an end-to-end **Issue-to-Impact** workflow:
+
+```text
+Identify an Issue ──▶ Discover/Create Community ──▶ Organize a Project ──▶ Recruit Volunteers ──▶ Coordinate Resources ──▶ Track Outcomes & Impact
 ```
-fixora/
-├── frontend/                  # React + TypeScript SPA
+
+- **Implemented end-to-end:** Issue reporting/voting/following/commenting, public & private groups with role-based permissions and admin verification, standalone/group-owned projects, volunteer applications & review, resource requirements with pledged vs. confirmed tracking, group collaborations, project discussions, impact reports, notifications, and live community/personal analytics.
+- **Advisory / Assisted:** AI issue analysis (sentiment, urgency, department suggestion), AI chat assistant, and university/industry smart matching (with deterministic fallback when external AI providers are disabled).
+
+---
+
+## Key Features
+
+- **Civic Issue Management:** Submit public or private issues with optional geolocation, image uploads (JPG/PNG/WebP), upvotes/downvotes, threaded comments, status history, and issue-following.
+- **Community & Group Management:** Create public or private communities across categories (local community, university, NGO, residential society, etc.), manage membership requests, assign group roles (`owner`, `admin`, `project_lead`, `coordinator`, `member`), and request platform verification.
+- **Community Project Management:** Launch projects owned by individuals or groups, link multiple issues without auto-closing them, manage tasks, post updates, host threaded project discussions, invite collaborating groups, and publish impact reports.
+- **Volunteer Coordination:** Browse open volunteer opportunities, submit applications with offered skills, withdraw or review applications, and assign responsibilities to accepted project members.
+- **Resource Management:** Define project resource needs (materials, equipment, transport, venue, skills, volunteer hours, etc.), accept pledges, and require manager confirmation before pledges count as fulfilled.
+- **AI-Powered Assistance:** Automatic/on-demand issue analysis (Gemini, OpenAI, or deterministic mock fallback), conversational AI Assistant (`/chat`), issue clustering, and AISHE university/industry capability matching.
+- **Analytics & Impact Tracking:** Personal impact overview (`/dashboard`, `/community-analytics`), database-accurate community response rate, category breakdown, AI sentiment coverage with low-sample warnings, and timeframe filtering (`All Time`, `30 Days`, `7 Days`).
+- **Administration & Moderation:** Role-protected admin workspace for user status/role management, group verification approvals/rejections, AI analytics generation, AISHE university directory management, and audit logging.
+
+---
+
+## User Roles and Permissions
+
+| Scope | Role | Capabilities |
+|---|---|---|
+| **Platform** | `citizen` (standard user) | Report/vote/follow issues, create/join communities, create/join projects, apply to volunteer, pledge resources, view public community analytics & personal impact. Cannot access `/analytics` (Admin AI) or admin endpoints. |
+| **Platform** | `admin` | All platform capabilities plus user management, group verification decisions, issue status/priority overrides, AISHE/organization matching, admin AI analytics, and audit log access. |
+| **Group** | `owner` | Full control of a group: edit/delete group, manage roles, approve/reject requests, request verification. |
+| **Group** | `admin` | Manage members, approve/reject join requests, edit group details, respond to project collaboration invites. |
+| **Group** | `project_lead` | Create and manage group-affiliated projects and execution. |
+| **Group** | `coordinator` | Coordinate volunteers and community activities. |
+| **Group** | `member` | Participate in group discussions and join eligible projects. |
+
+A single `citizen` account can hold different group roles across multiple communities simultaneously.
+
+---
+
+## Application Screenshots
+
+Legacy UI screenshots from July 2025 are stored in [`screenshots/`](screenshots/) (predating the dark-sidebar layout and Community Collaboration modules). Updated screenshots of the redesigned sidebar Citizen Portal, Community Projects workspace, and Citizen Analytics view can be added to [`screenshots/`](screenshots/) as needed.
+
+---
+
+## Technology Stack
+
+| Layer | Technologies (Verified in Repository) |
+|---|---|
+| **Frontend** | React 19, TypeScript 5.7, Vite 6.1, Tailwind CSS v4, React Router DOM v7, Zustand 5, Axios, Lucide React, Sonner, React Markdown + `remark-gfm` |
+| **Maps** | Leaflet, React Leaflet 5, OpenStreetMap Nominatim geocoding |
+| **Backend** | Python 3.12+, FastAPI, Uvicorn, Pydantic v2, `pydantic-settings`, SQLAlchemy 2.0, Alembic 1.14 |
+| **Database** | PostgreSQL (via `psycopg[binary]`, Supabase-hosted PostgreSQL supported) and SQLite (local dev/tests) |
+| **Auth & Security** | JWT (`python-jose`), `bcrypt`, HttpOnly cookie + Bearer token support |
+| **AI Integrations** | `google-genai` (Gemini), `openai` (GPT), plus built-in deterministic `mock` provider |
+| **Background / Cache** | FastAPI `BackgroundTasks`, optional Celery + Redis (`pyproject.toml` `[workers]` extra), in-memory TTL cache |
+| **Containers** | Docker & Docker Compose (`postgres:16-alpine`, Python backend, Nginx frontend) |
+| **Testing & Tooling** | `pytest` / FastAPI `TestClient`, Vitest, `@testing-library/react`, ESLint 9, `tsc` |
+
+---
+
+## Architecture
+
+### System Architecture
+
+```mermaid
+flowchart LR
+    Browser["Citizen / Admin Browser"] -->|"HTTPS / Vite Proxy"| FE["React 19 + Vite SPA (Zustand + Axios)"]
+    FE -->|"/api/v1/* (JWT Cookie / Bearer)"| API["FastAPI Backend"]
+    API --> Auth["RBAC & JWT Security"]
+    API --> ORM["SQLAlchemy 2.0 ORM"]
+    ORM --> DB[("PostgreSQL / SQLite")]
+    API --> Storage["Local Upload Storage (/uploads)"]
+    API --> AI["AI Service (Gemini / OpenAI / Mock)"]
+    API --> Geo["Nominatim Geocoding"]
+```
+
+### Issue-to-Impact Workflow
+
+```mermaid
+flowchart LR
+    Issue["Public Issue Reported"] --> Project["Community Project Linked"]
+    Group["Public/Private Group"] -->|"Invited / Owns"| Project
+    Project --> Volunteers["Volunteer Applications & Approval"]
+    Project --> Resources["Resource Pledges -> Confirmed"]
+    Volunteers --> Impact["Project Completion & Impact Report"]
+    Resources --> Impact
+```
+
+---
+
+## Database Design
+
+Core SQLAlchemy entities are defined in [`backend/app/models/models.py`](backend/app/models/models.py), [`backend/app/models/community.py`](backend/app/models/community.py), and [`backend/app/models/aishe.py`](backend/app/models/aishe.py):
+
+- **Users & Auth:** `User`, `AuditEvent`
+- **Issues & Feedback:** `Feedback`, `Category`, `FeedbackCategory`, `FeedbackComment`, `FeedbackVote`, `FeedbackStatus`, `FeedbackFollow`, `IssueCluster`, `ClusterMember`
+- **Communities & Groups:** `Group`, `GroupMembership`, `GroupVerificationRequest`
+- **Projects & Execution:** `Project`, `ProjectIssueLink`, `ProjectMember`, `ProjectTask`, `ProjectUpdate`, `ProjectComment`, `ProjectMilestone`, `GroupProjectCollaboration`, `ImpactReport`
+- **Volunteers & Resources:** `VolunteerApplication`, `ResourceRequirement`, `ResourceContribution`
+- **AI & Intelligence:** `AIAnalysis`, `AIModelMetrics`, `PriorityAssessment`, `PriorityDecision`, `ChatConversation`, `ChatMessage`
+- **Organizations & AISHE:** `Organization`, `Department`, `Faculty`, `Laboratory`, `IndustryCapability`, `InnovationChallenge`, `Team`, `TeamMember`, `SolutionProposal`, `SmartMatchRecommendation`, `Collaboration`, `PilotDeployment`, `AISHEInstitution`
+- **Notifications:** `Notification`
+
+See [docs/DATABASE.md](docs/DATABASE.md) for table relationships, constraints, and migrations.
+
+---
+
+## Project Directory Structure
+
+```text
+Fixora/
+├── backend/
+│   ├── app/
+│   │   ├── api/v1/          # FastAPI route modules (auth, feedback, groups, community_projects, analytics, etc.)
+│   │   ├── core/            # Settings, JWT/bcrypt security, logging
+│   │   ├── database/        # SQLAlchemy base and session management
+│   │   ├── models/          # ORM models (models.py, community.py, aishe.py, enums.py)
+│   │   ├── schemas/         # Pydantic v2 request/response schemas
+│   │   ├── scripts/         # CLI utilities (create_admin.py, import_aishe.py)
+│   │   ├── services/        # AI, clustering, geocoding, matching, storage, audit services
+│   │   ├── tasks/           # Background tasks and optional Celery app
+│   │   └── main.py          # FastAPI application entrypoint
+│   ├── migrations/          # Alembic configuration and versioned migrations
+│   ├── tests/               # Backend RBAC, community collaboration, and analytics tests
+│   ├── alembic.ini
+│   ├── Dockerfile
+│   ├── pyproject.toml
+│   └── .env.example
+├── frontend/
 │   ├── src/
-│   │   ├── pages/             # Dashboard, Feedback, Analytics, Chat, Map, Auth
-│   │   ├── layouts/           # AppLayout (sidebar), AuthLayout
-│   │   ├── services/api.ts    # Axios client + interceptors
-│   │   ├── store/auth.ts      # Zustand auth store (persisted)
-│   │   └── lib/utils.ts       # Shared helpers
+│   │   ├── components/      # Reusable UI, feedback, map, and landing components
+│   │   ├── layouts/         # AppLayout (sidebar shell) and AuthLayout
+│   │   ├── pages/           # Citizen & Admin pages (Dashboard, CommunityAnalytics, Groups, etc.)
+│   │   ├── services/        # Axios API client
+│   │   ├── store/           # Zustand auth store
+│   │   ├── types/           # TypeScript domain interfaces
+│   │   ├── App.tsx          # React Router route definitions and guards
+│   │   └── index.css        # Global Tailwind v4 + Cormorant Garamond / DM Sans typography
 │   ├── Dockerfile
 │   ├── nginx.conf
-│   └── vite.config.ts         # /api proxy → localhost:8000
-│
-├── backend/                   # FastAPI application
-│   ├── app/
-│   │   ├── main.py            # FastAPI app + CORS + middleware
-│   │   ├── api/v1/            # Route handlers (auth, feedback, comments, votes, analytics, map, chat)
-│   │   ├── core/              # config.py, security.py, logging.py
-│   │   ├── database/          # SQLAlchemy engine + session factory
-│   │   ├── models/            # SQLAlchemy ORM models
-│   │   ├── schemas/           # Pydantic request/response schemas
-│   │   ├── services/          # Business logic (ai_service, chat_service, cache_service)
-│   │   ├── integrations/ai/   # AIProvider base + Gemini, OpenAI, Mock implementations
-│   │   └── tasks/             # BackgroundTasks + Celery app
-│   ├── migrations/            # Alembic migration scripts
-│   ├── tests/                 # Pytest suite (4 integration tests, all passing)
-│   ├── Dockerfile
-│   ├── alembic.ini
-│   └── pyproject.toml
-│
-├── docker-compose.yml
-├── run_all.ps1                # Supported Windows PowerShell launcher (validates local PostgreSQL, checks ports 8000 & 5174, runs migrations)
-├── run_all.sh                 # Linux/macOS local development launcher
+│   ├── package.json
+│   └── .env.example
+├── docs/                    # Technical documentation suite
+├── docker-compose.yml       # Local PostgreSQL + backend + frontend stack
 └── README.md
 ```
 
 ---
 
-## Quick Start
+## Installation and Setup
 
 ### Prerequisites
+- **Python 3.12+**
+- **Node.js 20+** and **npm**
+- **PostgreSQL 16+** (or Supabase PostgreSQL connection URI; SQLite is also supported for local dev/testing)
 
-- Python 3.12+
-- Node.js 20+
-- PostgreSQL 16+ running locally on `localhost:5432` (local development uses PostgreSQL, not SQLite)
-
-### Run the project
-
-#### Linux (Backend + Frontend)
-
-Start the FastAPI backend from the project root:
+### 1. Clone the repository
 
 ```bash
+git clone <your-repository-url>
+cd Fixora
+```
+
+### 2. Backend Setup
+
+```bash
+python3 -m venv .venv
 source .venv/bin/activate
+pip install -e ./backend
+cp backend/.env.example backend/.env
+```
+
+Edit `backend/.env` to set `DATABASE_URL`, `SECRET_KEY`, and `AI_PROVIDER` (`mock` for offline local dev, or `gemini`/`openai` with an API key).
+
+Run database migrations and start the backend:
+
+```bash
 cd backend
+alembic -c alembic.ini upgrade head
 uvicorn app.main:app --reload --port 8000
 ```
 
-In a second terminal, start the Vite React frontend from the project root:
+### 3. Frontend Setup
 
 ```bash
 cd frontend
+npm install
+cp .env.example .env
 npm run dev
 ```
 
-| Service | URL |
-|---|---|
-| Frontend | http://localhost:5174 |
-| Backend API | http://localhost:8000 |
-| API Docs | http://localhost:8000/api/docs |
+The Vite dev server runs on `http://localhost:5174` (or `5173` depending on `vite.config.ts`) and proxies `/api` requests to the backend.
 
-#### Windows (PowerShell — Supported)
-
-```powershell
-.\run_all.ps1
-```
-
-> `run_all.ps1` is the currently supported Windows development launcher. If PowerShell blocks script execution, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once and retry. Pass `-ReinstallDeps` to explicitly reinstall backend/frontend dependencies.
-
-*`run_all.ps1` uses the project-root `.venv`, verifies `backend\.env` exists (never modifying `.env` files), checks that ports `8000` and `5174` are free (aborting if either is occupied without killing unrelated processes), validates that `get_settings().DATABASE_URL` targets local PostgreSQL (`postgresql+psycopg`, `localhost:5432`, database `fixora`, user `fixora`), runs a `SELECT 1` check, applies `alembic upgrade head`, starts FastAPI on **http://127.0.0.1:8000**, and launches Vite on **http://localhost:5174**. Press **Ctrl+C** to stop both frontend and backend servers.*
-
-> **Note on `run_all.sh`:** `run_all.sh` is a legacy, unverified Linux/macOS script that does not include `run_all.ps1`'s local PostgreSQL safety checks, port checks, or `.env` protection, and is **not recommended** for use. On Linux/macOS, use the manual setup steps below.
-
-### Manual Setup (Step-by-Step)
-
-#### 1. Clone & configure
-
-```powershell
-git clone https://github.com/Akshatgupta000/Fixora.git
-cd Fixora
-
-# Backend env (configure local PostgreSQL; never commit .env files)
-Copy-Item backend\.env.example backend\.env
-```
-
-Edit `backend\.env` (and ensure any root `.env` or shell `$env:DATABASE_URL` does not override it with a remote URL):
-
-```env
-DATABASE_URL=postgresql+psycopg://fixora:<your-local-password>@localhost:5432/fixora
-SECRET_KEY=<your-random-secret-key>
-AI_PROVIDER=gemini
-GEMINI_API_KEY=<your-gemini-api-key>
-```
-
-> **Production separation:** Production uses Supabase PostgreSQL. Keep production credentials out of local `.env` files; local scripts and migrations must never target Supabase.
-
-#### 2. Backend (FastAPI, using project-root `.venv`)
-
-```powershell
-# From project root (D:\Capstone\Fix\Fixora\Fixora)
-.\.venv\Scripts\Activate.ps1
-
-# Install dependencies if creating a fresh venv
-.\.venv\Scripts\python.exe -m pip install -e ".\backend[dev]"
-
-# Run database migrations from backend\
-Set-Location backend
-..\.venv\Scripts\python.exe -m alembic -c alembic.ini upgrade head
-
-# Create the first local Admin account (interactive, never promotes existing Citizens)
-..\.venv\Scripts\python.exe -m app.scripts.create_admin
-
-# Start the backend
-..\.venv\Scripts\uvicorn.exe app.main:app --reload --port 8000
-```
-
-Backend available at: **http://localhost:8000**  
-API docs: **http://localhost:8000/api/docs**  
-Press **Ctrl+C** in the terminal to stop the backend.
-
-#### 3. Frontend (React)
-
-```powershell
-Set-Location frontend
-npm install   # first run only
-npm run dev
-```
-
-Frontend available at: **http://localhost:5174** (Press **Ctrl+C** to stop).
-
-Vite auto-proxies `/api/*` → `http://localhost:8000` (configured in `frontend/vite.config.ts`).
-
----
-
-## Docker Setup
-
-```bash
-# Copy and configure environment
-cp backend/.env.example backend/.env
-# Edit backend/.env with your values
-
-# Build and start all services
-docker compose up --build
-```
-
-| Service | URL |
-|---|---|
-| Frontend | http://localhost:5173 |
-| Backend API | http://localhost:8001 |
-| API Docs | http://localhost:8001/api/docs |
-| PostgreSQL | localhost:5432 |
-
----
-
-## Database
-
-Local development uses **PostgreSQL 16** (`localhost:5432`, database `fixora`, user `fixora`, SQLAlchemy driver `postgresql+psycopg`). SQLite is used **only** as an in-memory database inside automated `pytest` unit tests.
-
-### Local PostgreSQL 16
-
-```powershell
-# In backend/.env:
-DATABASE_URL=postgresql+psycopg://fixora:<your-local-password>@localhost:5432/fixora
-
-Set-Location backend
-..\.venv\Scripts\python.exe -m alembic -c alembic.ini upgrade head
-```
-
-### Production (Supabase PostgreSQL)
-
-Production deployments use Supabase PostgreSQL and must be configured separately in production environment variables. Never point local `.env` files or `run_all.ps1` at Supabase.
-
-### Alembic commands
-
-```powershell
-Set-Location backend
-..\.venv\Scripts\python.exe -m alembic -c alembic.ini current          # check current revision
-..\.venv\Scripts\python.exe -m alembic -c alembic.ini upgrade head     # apply all migrations
-..\.venv\Scripts\python.exe -m alembic -c alembic.ini downgrade -1     # roll back one step
-..\.venv\Scripts\python.exe -m alembic -c alembic.ini revision --autogenerate -m "description"
-```
-
----
-
-## AI Configuration
-
-Gemini is the default AI provider. Set `GEMINI_API_KEY` in `backend/.env` to enable live Gemini responses:
-
-```bash
-AI_PROVIDER=gemini
-GEMINI_API_KEY=your-gemini-api-key
-```
-
-`GEMINI_API_KEY` can be created in Google AI Studio. Keep it private and do not commit it.
-
-To select a different provider, set `AI_PROVIDER` in `backend/.env`:
-
-| Value | Description |
-|---|---|
-| `gemini` | Google Gemini 3.8 Flash — requires `GEMINI_API_KEY` |
-| `mock` | Deterministic fake responses — no API key needed |
-| `openai` | OpenAI GPT-4o — requires `OPENAI_API_KEY` |
-
-AI analyzes feedback for: sentiment, urgency, department routing, spam/toxicity detection, keyword extraction, and duplicate detection.
-
-> **Note:** AI suggestions never automatically override government decisions. Human review is always required.
-
----
-
-## API Endpoints
-
-All endpoints are versioned under `/api/v1/`.
-
-| Resource | Endpoints |
-|---|---|
-| Auth | `POST /auth/register`, `/auth/login`, `/auth/logout`, `GET /auth/me` |
-| Profile | `PATCH /auth/profile`, `PUT /auth/password`, `DELETE /auth/profile` |
-| Feedback | `GET/POST /feedback`, `GET/PUT/DELETE /feedback/{id}` |
-| AI Analysis | `POST /feedback/{id}/analyze`, `GET /feedback/{id}/similar` |
-| Status | `POST /feedback/status` (admin) |
-| Comments | `GET/POST /feedback/{id}/comments`, `PUT/DELETE /feedback/comments/{id}` |
-| Votes | `POST /feedback/vote`, `GET /feedback/{id}/votes` |
-| Dashboard | `GET /dashboard/summary`, `GET /dashboard/feedback-stats` (admin) |
-| Analytics | `GET /analytics`, `POST /analytics/generate-ai`, `POST /analytics/clear-cache` |
-| Map | `GET /map/feedback` |
-| Chat | `GET/POST /chat/conversations`, `POST /chat/conversations/{id}/messages` |
-| Health | `GET /health` |
-
-Full interactive docs: **http://localhost:8000/api/docs**
-
----
-
-## Running Tests
-
-```powershell
-Set-Location backend
-..\.venv\Scripts\python.exe -m pytest tests/ -v
-```
-
-Tests use an in-memory SQLite database (`tests/conftest.py`) and mock AI provider — no external database or API key required.
-
----
-
-## Frontend Build
-
-```bash
-cd frontend
-npm run build      # production build → dist/
-npm run types      # TypeScript type check
-npm run lint       # ESLint
-```
-
----
-
-## Background Workers (Optional)
-
-For heavy AI workloads, Redis + Celery workers can be enabled:
+### 4. Create a Platform Admin (CLI)
 
 ```bash
 cd backend
-# Start Redis first
-docker run -d -p 6379:6379 redis:7-alpine
-
-# Install optional worker dependencies
-pip install -e ".[workers]"
-
-# Start Celery worker
-celery -A app.tasks.celery_app worker --loglevel=info --concurrency=2
+../.venv/bin/python -m app.scripts.create_admin
 ```
+
+See [docs/SETUP.md](docs/SETUP.md) for Docker Compose and troubleshooting details.
 
 ---
 
-## User Roles
+## Environment Variables
 
-Currently active roles:
+### Backend (`backend/.env.example`)
 
-| Role | Capabilities |
-|---|---|
-| `citizen` | Public registration, submit/view/vote/comment on feedback, Map, AI Chat, Notifications |
-| `admin` | Full platform administration, User Management, AI Analytics generation, Clusters, Challenges, Partners, Projects & IRL, AISHE import audit |
+| Variable | Required | Default | Description |
+|---|---|---|---|
+| `APP_ENV` | No | `local` | Runtime environment (`local`, `development`, `production`). Non-local enforces strong `SECRET_KEY` and `AUTH_DISABLED=false`. |
+| `DATABASE_URL` | Yes | `postgresql+psycopg://...` | PostgreSQL or SQLite connection URI. |
+| `SECRET_KEY` | Yes (prod) | dev placeholder | HS256 JWT signing key (min 32 chars in non-local). |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | No | `1440` | JWT expiration in minutes. |
+| `CORS_ORIGINS` | No | `http://localhost:5173,...` | Comma-separated allowed origins. |
+| `AI_PROVIDER` | No | `gemini` | `gemini`, `openai`, or `mock`. |
+| `GEMINI_API_KEY` / `GEMINI_MODEL` | If Gemini | `""` / `gemini-3.8-flash` | Google Gemini credentials and model. |
+| `OPENAI_API_KEY` / `OPENAI_MODEL` | If OpenAI | `""` / `gpt-4o` | OpenAI credentials and model. |
+| `UPLOAD_DIR` / `UPLOAD_BASE_URL` | No | `uploads` / `/uploads` | Local image attachment storage directory and URL prefix. |
+| `MAX_IMAGE_UPLOAD_BYTES` | No | `5242880` | Max upload size (5 MB). |
+| `GEOCODING_PROVIDER` | No | `nominatim` | Geocoding provider (OpenStreetMap Nominatim). |
 
-See [docs/RBAC_AND_ADMIN_GUIDE.md](docs/RBAC_AND_ADMIN_GUIDE.md) for Admin bootstrap instructions and deferred future roles.
+### Frontend (`frontend/.env.example`)
 
----
-
-## Troubleshooting
-
-**Backend fails to start — `DATABASE_URL` error**
-- Verify PostgreSQL is running and credentials match `backend/.env`
-- Run `python -m alembic upgrade head` before starting the backend
-
-**Frontend shows blank or 401 errors**
-- Ensure the Fixora backend is running on port 8000
-- Vite proxy (`/api` → `localhost:8000`) is configured in `vite.config.ts`
-
-**AI analysis does nothing / mock responses**
-- Check `AI_PROVIDER` and corresponding API key in `backend/.env`
-- With `AI_PROVIDER=mock` all analysis returns deterministic placeholder data
-
-**Tests fail with import errors**
-- Activate the virtual environment: `source backend/.venv/bin/activate`
-- Ensure dependencies are installed: `pip install -e ".[dev]"`
+| Variable | Required | Default | Description |
+|---|---|---|---|
+| `VITE_API_URL` | No | `""` | Backend base URL. Leave empty in dev to use Vite proxy. |
 
 ---
 
-## Migration History
+## API Documentation
 
-This application was migrated from Laravel 12 / PHP to React + TypeScript + FastAPI + PostgreSQL.
-See `MIGRATION_REPORT.md` for the full migration inventory and status.
+All API routes are mounted under `/api/v1` (with `/health` at root). When running the backend, interactive OpenAPI docs are available at:
+- **Swagger UI:** `http://localhost:8000/api/docs`
+- **ReDoc:** `http://localhost:8000/api/redoc`
 
-## Updated Project Structure
+See [docs/API_REFERENCE.md](docs/API_REFERENCE.md) for the complete endpoint reference.
 
-```text
-fixora/
-├── frontend/                  # React + TypeScript SPA
-│   ├── src/
-│   │   ├── pages/             # Dashboard, Feedback, Analytics, Chat, Map, Auth
-│   │   ├── layouts/           # AppLayout (sidebar), AuthLayout
-│   │   ├── services/api.ts    # Axios client + interceptors
-│   │   ├── store/auth.ts      # Zustand auth store (persisted)
-│   │   └── lib/utils.ts       # Shared helpers
-│   ├── Dockerfile
-│   ├── nginx.conf
-│   └── vite.config.ts         # /api proxy → localhost:8000
-│
-├── backend/                   # FastAPI application
-│   ├── app/
-│   │   ├── main.py            # FastAPI app + CORS + middleware
-│   │   ├── api/v1/            # Route handlers (auth, feedback, comments, votes, analytics, map, chat)
-│   │   ├── core/              # config.py, security.py, logging.py
-│   │   ├── database/          # SQLAlchemy engine + session factory
-│   │   ├── models/            # SQLAlchemy ORM models
-│   │   ├── schemas/           # Pydantic request/response schemas
-│   │   ├── services/          # Business logic (ai_service, chat_service, cache_service, storage_service)
-│   │   ├── integrations/ai/   # AIProvider base + Gemini, OpenAI, Mock implementations
-│   │   └── tasks/             # BackgroundTasks + Celery app
-│   ├── migrations/            # Alembic migration scripts
-│   ├── tests/                 # Pytest suite (integration tests)
-│   ├── Dockerfile
-│   ├── alembic.ini
-│   └── pyproject.toml
-│
-├── uploads/                   # Uploaded feedback images (generated at runtime, ignored by git)
-│
-├── run_all.ps1                # Supported Windows PowerShell launcher (checks ports 8000 & 5174 and aborts if occupied, validates local PostgreSQL, runs migrations, starts backend & frontend)
-├── run_all.sh                 # Legacy Linux/macOS script (unverified; lacks local PostgreSQL safety checks — not recommended)
-└── README.md
+---
+
+## Security
+
+- **Password Hashing:** `bcrypt` via `app/core/security.py`.
+- **Session & Token Auth:** HS256 JWT stored in HttpOnly cookie and/or `Authorization: Bearer` header.
+- **Role-Based Access Control:** `citizen` accounts are always assigned on public `/auth/register`; `admin` accounts are provisioned via the trusted `create_admin.py` CLI. Backend dependencies (`require_admin`, `require_officer_or_admin`) enforce role checks independently of frontend UI.
+- **Privacy Isolation:** Private feedback (`is_public=False`), private groups (`visibility="private"`), and private project discussions are restricted on the backend.
+- **Upload Validation:** Magic-byte inspection + extension/MIME checks + 5 MB size limit in `storage_service.py`.
+
+See [docs/SECURITY.md](docs/SECURITY.md) for details and known security limitations.
+
+---
+
+## Testing
+
+### Backend Integration Tests
+
+```bash
+cd backend
+AI_PROVIDER=mock DATABASE_URL=sqlite:///:memory: ../.venv/bin/python -m pytest
 ```
 
-> [!NOTE] The `uploads/` directory is created at runtime to store optional feedback images. It is added to `.gitignore`.
+If `pytest` is not installed in `.venv`, tests can also be executed directly via FastAPI `TestClient` against in-memory SQLite (see [docs/SETUP.md](docs/SETUP.md)). Currently **26 backend test cases** across `test_rbac_and_admin.py`, `test_community_collaboration.py`, and `test_citizen_dashboard_analytics.py` verify RBAC, group/project lifecycles, and dashboard analytics accuracy.
 
-## Feedback Submission Flow
+### Frontend TypeScript & Build Checks
 
-```mermaid
-flowchart TD
-    A[User fills Feedback form] --> B{Is photo attached?}
-    B -- Yes --> C[FormData with image]
-    B -- No --> D[JSON payload]
-    C --> E[POST /api/v1/feedback (multipart/form-data)]
-    D --> E
-    E --> F[FastAPI endpoint validates data]
-    F --> G[Save image via storage_service (if any)]
-    G --> H[Create Feedback ORM object & persist]
-    H --> I[Trigger AI analysis background task]
-    I --> J[Return Feedback response (incl. image_url)]
-    J --> K[Frontend shows success toast and displays new feedback]
+```bash
+cd frontend
+./node_modules/.bin/tsc --noEmit
+./node_modules/.bin/vite build
 ```
 
-## Updated Project Structure
+> **Note:** `frontend/src/test/App.test.tsx` requires `@testing-library/react` and `vitest` to be installed in `frontend/node_modules`, and `npm run lint` requires `eslint-plugin-react-hooks`.
 
-```text
-fixora/
-├── frontend/                  # React + TypeScript SPA
-│   ├── src/
-│   │   ├── pages/             # Dashboard, Feedback, Analytics, Chat, Map, Auth
-│   │   ├── layouts/           # AppLayout (sidebar), AuthLayout
-│   │   ├── services/api.ts    # Axios client + interceptors
-│   │   ├── store/auth.ts      # Zustand auth store (persisted)
-│   │   └── lib/utils.ts       # Shared helpers
-│   ├── Dockerfile
-│   ├── nginx.conf
-│   └── vite.config.ts         # /api proxy → localhost:8000
-│
-├── backend/                   # FastAPI application
-│   ├── app/
-│   │   ├── main.py            # FastAPI app + CORS + middleware
-│   │   ├── api/v1/            # Route handlers (auth, feedback, comments, votes, analytics, map, chat)
-│   │   ├── core/              # config.py, security.py, logging.py
-│   │   ├── database/          # SQLAlchemy engine + session factory
-│   │   ├── models/            # SQLAlchemy ORM models
-│   │   ├── schemas/           # Pydantic request/response schemas
-│   │   ├── services/          # Business logic (ai_service, chat_service, cache_service, storage_service)
-│   │   ├── integrations/ai/   # AIProvider base + Gemini, OpenAI, Mock implementations
-│   │   └── tasks/             # BackgroundTasks + Celery app
-│   ├── migrations/            # Alembic migration scripts
-│   ├── tests/                 # Pytest suite (integration tests)
-│   ├── Dockerfile
-│   ├── alembic.ini
-│   └── pyproject.toml
-│
-├── uploads/                   # Uploaded feedback images (generated at runtime, ignored by git)
-│
-├── run_all.ps1                # Supported Windows PowerShell launcher (checks ports 8000 & 5174 and aborts if occupied, validates local PostgreSQL, runs migrations, starts backend & frontend)
-├── run_all.sh                 # Legacy Linux/macOS script (unverified; lacks local PostgreSQL safety checks — not recommended)
-└── README.md
-```
+---
 
-> [!NOTE] The `uploads/` directory is created at runtime to store optional feedback images. It is added to `.gitignore`.
+## Deployment
 
-## Feedback Submission Flow
+- `docker-compose.yml` defines a 3-service stack: `postgres:16-alpine`, FastAPI `backend` (running `alembic upgrade head` on startup), and Nginx-served `frontend`.
+- Production deployments should set `APP_ENV=production`, a strong `SECRET_KEY`, managed PostgreSQL (`DATABASE_URL`), and object storage for `/uploads` if multi-instance scaling is required.
 
-```mermaid
-flowchart TD
-    A[User fills Feedback form] --> B{Is photo attached?}
-    B -- Yes --> C[FormData with image]
-    B -- No --> D[JSON payload]
-    C --> E[POST /api/v1/feedback (multipart/form-data)]
-    D --> E
-    E --> F[FastAPI endpoint validates data]
-    F --> G[Save image via storage_service (if any)]
-    G --> H[Create Feedback ORM object & persist]
-    H --> I[Trigger AI analysis background task]
-    I --> J[Return Feedback response (incl. image_url)]
-    J --> K[Frontend shows success toast and displays new feedback]
-```
+---
+
+## Current Development Status
+
+- **Implemented:** Unified citizen/admin auth & RBAC, issue reporting/voting/following/commenting, public/private communities with group roles & admin verification, standalone/group projects, volunteer applications/review, resource pledges/confirmations, group collaborations, project discussions, impact reports, notifications, interactive Leaflet map, AI chat & issue analysis (with mock fallback), and personal/community analytics.
+- **Partially Implemented:** Confirmed volunteer hours tracking (currently displays `"Not yet tracked"` in UI rather than fabricating hours); AISHE university intelligence depends on imported dataset files.
+- **Known Limitations:** Live Chrome browser E2E tests are not automated in CI; local file uploads in `uploads/` are single-node disk storage.
+
+---
+
+## Future Roadmap
+
+See [docs/ROADMAP.md](docs/ROADMAP.md) for the breakdown of completed, in-progress, and planned enhancements (such as verified volunteer time-logging, automated CI test pipelines, and cloud object storage).
+
+---
+
+## Contributing
+
+1. Fork the repository and create a feature branch (`git checkout -b feat/your-feature`).
+2. Keep backend and frontend changes covered by tests and type checks.
+3. Run `tsc --noEmit`, `vite build`, and backend tests before opening a pull request.
+
+---
+
+## License and Acknowledgements
+
+No `LICENSE` file is currently specified in this repository. Please check with the repository owner before redistributing or using this code in production.

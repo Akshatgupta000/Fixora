@@ -1,7 +1,7 @@
 from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import desc
+from sqlalchemy import desc, func
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_optional_user
@@ -17,7 +17,7 @@ from app.models.community import (
     ResourceRequirement,
     VolunteerApplication,
 )
-from app.models.models import Feedback, Project, User
+from app.models.models import Feedback, FeedbackVote, Project, User
 from app.schemas.community import CommunityProfileUpdate
 
 router = APIRouter(tags=["Community Profile & Home Feed"])
@@ -319,16 +319,50 @@ def get_community_home(
         .limit(4)
         .all()
     )
-    issues_reported_count = db.query(Feedback).filter(Feedback.user_id == current_user.id).count()
+    issues_reported_count = (
+        db.query(func.count(func.distinct(Feedback.id)))
+        .filter(Feedback.user_id == current_user.id)
+        .scalar()
+        or 0
+    )
+    issues_supported_count = (
+        db.query(func.count(func.distinct(FeedbackVote.feedback_id)))
+        .filter(FeedbackVote.user_id == current_user.id, FeedbackVote.vote == "upvote")
+        .scalar()
+        or 0
+    )
+    projects_joined_count = (
+        db.query(func.count(func.distinct(ProjectMember.project_id)))
+        .filter(ProjectMember.user_id == current_user.id)
+        .scalar()
+        or 0
+    )
+    communities_joined_count = (
+        db.query(func.count(func.distinct(GroupMembership.group_id)))
+        .filter(GroupMembership.user_id == current_user.id, GroupMembership.status == "active")
+        .scalar()
+        or 0
+    )
     contributions_count = (
-        db.query(ResourceContribution)
+        db.query(func.count(func.distinct(ResourceContribution.id)))
         .filter(ResourceContribution.contributor_user_id == current_user.id)
-        .count()
+        .scalar()
+        or 0
+    )
+    confirmed_contributions_count = (
+        db.query(func.count(func.distinct(ResourceContribution.id)))
+        .filter(
+            ResourceContribution.contributor_user_id == current_user.id,
+            ResourceContribution.status == "confirmed",
+        )
+        .scalar()
+        or 0
     )
     volunteer_apps_count = (
-        db.query(VolunteerApplication)
+        db.query(func.count(func.distinct(VolunteerApplication.id)))
         .filter(VolunteerApplication.user_id == current_user.id)
-        .count()
+        .scalar()
+        or 0
     )
 
     ai_suggestions: list[dict[str, Any]] = []
@@ -433,9 +467,12 @@ def get_community_home(
         ],
         "my_contributions": {
             "issues_reported": issues_reported_count,
-            "projects_joined": len(my_projects),
+            "issues_supported": issues_supported_count,
+            "projects_joined": projects_joined_count,
+            "communities_joined": communities_joined_count,
             "volunteer_applications": volunteer_apps_count,
             "resource_contributions": contributions_count,
+            "confirmed_resource_contributions": confirmed_contributions_count,
             "recent_projects": [
                 {"id": p.id, "title": p.title, "status": p.status, "my_role": role}
                 for p, role in my_projects

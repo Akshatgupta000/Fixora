@@ -9,6 +9,7 @@ import LandingPage from '@/pages/Landing';
 import LoginPage from '@/pages/auth/Login';
 import RegisterPage from '@/pages/auth/Register';
 import DashboardPage from '@/pages/Dashboard';
+import CommunityAnalyticsPage from '@/pages/CommunityAnalytics';
 import FeedbackPage from '@/pages/Feedback/Index';
 import FeedbackShowPage from '@/pages/Feedback/Show';
 import AnalyticsPage from '@/pages/Analytics';
@@ -103,6 +104,7 @@ export default function App() {
                 {/* Protected app routes */}
                 <Route element={<RequireAuth><AppLayout /></RequireAuth>}>
                     <Route path="/dashboard" element={<DashboardPage />} />
+                    <Route path="/community-analytics" element={<CommunityAnalyticsPage />} />
                     <Route path="/feedback" element={<FeedbackPage />} />
                     <Route path="/feedback/:id" element={<FeedbackShowPage />} />
                     <Route path="/groups" element={<GroupsPage />} />

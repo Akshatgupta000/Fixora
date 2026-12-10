@@ -138,9 +138,12 @@ export interface CommunityHomeResponse {
   }>;
   my_contributions: {
     issues_reported: number;
+    issues_supported?: number;
     projects_joined: number;
+    communities_joined?: number;
     volunteer_applications: number;
     resource_contributions: number;
+    confirmed_resource_contributions?: number;
     recent_projects: Array<{
       id: number;
       title: string;
