@@ -211,6 +211,7 @@ cd Fixora
 
 ### 2. Backend Setup
 
+**Linux / macOS (Bash):**
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
@@ -218,18 +219,36 @@ pip install -e ./backend
 cp backend/.env.example backend/.env
 ```
 
+**Windows (PowerShell):**
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -e .\backend
+Copy-Item backend\.env.example backend\.env
+```
+*(If PowerShell blocks script activation, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once, or invoke `.venv\Scripts\python.exe` directly.)*
+
 Edit `backend/.env` to set `DATABASE_URL`, `SECRET_KEY`, and `AI_PROVIDER` (`mock` for offline local dev, or `gemini`/`openai` with an API key).
 
 Run database migrations and start the backend:
 
+**Linux / macOS:**
 ```bash
 cd backend
 alembic -c alembic.ini upgrade head
 uvicorn app.main:app --reload --port 8000
 ```
 
+**Windows (PowerShell):**
+```powershell
+cd backend
+..\.venv\Scripts\alembic.exe -c alembic.ini upgrade head
+..\.venv\Scripts\uvicorn.exe app.main:app --reload --port 8000
+```
+
 ### 3. Frontend Setup
 
+**Linux / macOS:**
 ```bash
 cd frontend
 npm install
@@ -237,13 +256,30 @@ cp .env.example .env
 npm run dev
 ```
 
+**Windows (PowerShell — in a second terminal):**
+```powershell
+cd frontend
+npm install
+Copy-Item .env.example .env
+npm run dev
+```
+
 The Vite dev server runs on `http://localhost:5174` (or `5173` depending on `vite.config.ts`) and proxies `/api` requests to the backend.
+
+> **Windows One-Command Launcher (Local PostgreSQL only):** If you are using a local PostgreSQL instance on `localhost:5432` with database `fixora` and user `fixora`, you can also run `.\run_all.ps1` from the project root after creating `.venv` and `backend\.env`.
 
 ### 4. Create a Platform Admin (CLI)
 
+**Linux / macOS:**
 ```bash
 cd backend
 ../.venv/bin/python -m app.scripts.create_admin
+```
+
+**Windows (PowerShell):**
+```powershell
+cd backend
+..\.venv\Scripts\python.exe -m app.scripts.create_admin
 ```
 
 See [docs/SETUP.md](docs/SETUP.md) for Docker Compose and troubleshooting details.

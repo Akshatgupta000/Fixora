@@ -517,9 +517,9 @@ class ProjectOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
-    challenge_id: int
+    challenge_id: Optional[int] = None
     proposal_id: Optional[int] = None
-    team_id: int
+    team_id: Optional[int] = None
     title: str
     description: Optional[str] = None
     department: Optional[str] = None
