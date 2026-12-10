@@ -37,6 +37,7 @@ const cardSurface =
 export default function GroupsPage() {
     const userId = useAuthStore((s) => s.user?.id);
     const [groups, setGroups] = useState<GroupItem[]>([]);
+    const [joinedGroupIds, setJoinedGroupIds] = useState<Set<number>>(new Set());
     const [loading, setLoading] = useState(true);
     const [search, setSearch] = useState('');
     const [category, setCategory] = useState('');
@@ -69,6 +70,14 @@ export default function GroupsPage() {
             if (mineOnly) params.mine = true;
             const { data } = await api.get<GroupItem[]>('/api/v1/groups', { params });
             setGroups(data);
+            if (userId) {
+                const { data: myGroups } = await api.get<GroupItem[]>('/api/v1/groups', {
+                    params: { mine: true, page_size: 100 },
+                });
+                setJoinedGroupIds(new Set(myGroups.map((g) => g.id)));
+            } else {
+                setJoinedGroupIds(new Set());
+            }
         } catch {
             toast.error('Could not load communities.');
         } finally {
@@ -354,13 +363,19 @@ export default function GroupsPage() {
                                         )}
                                     </div>
                                     <div className="flex items-center gap-2">
-                                        <button
-                                            type="button"
-                                            onClick={() => handleJoin(g.id)}
-                                            className="rounded-full bg-yellow-400 px-3 py-1 font-semibold text-slate-900 hover:bg-yellow-300"
-                                        >
-                                            {g.visibility === 'public' ? 'Join' : 'Request'}
-                                        </button>
+                                        {joinedGroupIds.has(g.id) ? (
+                                            <span className="rounded-full bg-emerald-100 px-3 py-1 font-semibold text-emerald-800">
+                                                Joined
+                                            </span>
+                                        ) : (
+                                            <button
+                                                type="button"
+                                                onClick={() => handleJoin(g.id)}
+                                                className="rounded-full bg-yellow-400 px-3 py-1 font-semibold text-slate-900 hover:bg-yellow-300"
+                                            >
+                                                {g.visibility === 'public' ? 'Join' : 'Request'}
+                                            </button>
+                                        )}
                                         <Link
                                             to={`/groups/${g.id}`}
                                             className="rounded-full border border-blue-200 px-3 py-1 font-medium text-blue-800 hover:bg-blue-50"
