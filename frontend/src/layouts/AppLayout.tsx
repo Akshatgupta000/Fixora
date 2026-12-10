@@ -30,6 +30,9 @@ import {
     UserRound,
     HelpCircle,
     ChevronDown,
+    ChevronRight,
+    Folder,
+    FolderOpen,
 } from 'lucide-react';
 
 interface NavItem {
@@ -64,13 +67,14 @@ function isRouteActive(pathname: string, href: string): boolean {
 }
 
 export default function AppLayout() {
-    const { user, logout } = useAuthStore();
+    const { user, setToken } = useAuthStore();
     const location = useLocation();
     const displayName = user?.name || 'Guest';
     const isAdmin = user?.role === 'admin';
 
     const [collapsed, setCollapsed] = useState(false);
     const [mobileOpen, setMobileOpen] = useState(false);
+    const [workspaceOpen, setWorkspaceOpen] = useState(true);
     const [adminOpen, setAdminOpen] = useState(true);
     const [helpOpen, setHelpOpen] = useState(false);
     const [aiDrawerOpen, setAiDrawerOpen] = useState(false);
@@ -97,7 +101,7 @@ export default function AppLayout() {
             // Clear local auth state even if network fails
         } finally {
             invalidateApiCache();
-            logout();
+            setToken(null);
             window.location.replace('/');
         }
     };
@@ -179,49 +183,111 @@ export default function AppLayout() {
 
                 {/* Scrollable Main + Admin Navigation */}
                 <div className="flex-1 overflow-y-auto px-3 py-4">
-                    {!isCompact && (
-                        <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                            Workspace
-                        </p>
-                    )}
-                    <nav aria-label="Main navigation" className="space-y-1">
-                        {mainNavItems.map(({ href, label, icon: Icon }) => {
-                            const active = isRouteActive(location.pathname, href);
-                            return (
-                                <Link
-                                    key={href}
-                                    to={href}
-                                    title={isCompact ? label : undefined}
-                                    className={cn(
-                                        'flex items-center gap-3 rounded-full px-3.5 py-2.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-blue-600',
-                                        isCompact && 'justify-center px-2',
-                                        active
-                                            ? 'bg-blue-600 text-white shadow-sm shadow-blue-600/25'
-                                            : 'text-slate-700 hover:bg-blue-50/90 hover:text-blue-950'
+                    {/* Workspace Folder Group */}
+                    <div>
+                        {!isCompact ? (
+                            <button
+                                type="button"
+                                onClick={() => setWorkspaceOpen((v) => !v)}
+                                className={cn(
+                                    'mb-1.5 flex w-full items-center justify-between rounded-2xl px-3 py-2 text-xs font-semibold transition-colors',
+                                    mainNavItems.some((item) => isRouteActive(location.pathname, item.href))
+                                        ? 'bg-blue-600 text-white shadow-sm shadow-blue-600/20'
+                                        : 'bg-blue-50/70 text-blue-950 hover:bg-blue-100/70'
+                                )}
+                            >
+                                <span className="flex items-center gap-2.5">
+                                    {workspaceOpen ? (
+                                        <FolderOpen className="h-4 w-4 shrink-0" />
+                                    ) : (
+                                        <Folder className="h-4 w-4 shrink-0" />
                                     )}
-                                >
-                                    <Icon className="h-4 w-4 shrink-0" />
-                                    {!isCompact && <span className="truncate">{label}</span>}
-                                </Link>
-                            );
-                        })}
-                    </nav>
+                                    <span>Workspace</span>
+                                </span>
+                                {workspaceOpen ? (
+                                    <ChevronDown className="h-3.5 w-3.5 shrink-0" />
+                                ) : (
+                                    <ChevronRight className="h-3.5 w-3.5 shrink-0" />
+                                )}
+                            </button>
+                        ) : null}
+
+                        {(workspaceOpen || isCompact) && (
+                            <nav
+                                aria-label="Main navigation"
+                                className={cn(
+                                    'space-y-0.5',
+                                    !isCompact && 'ml-4 border-l border-blue-200/80 pl-3 pt-1'
+                                )}
+                            >
+                                {mainNavItems.map(({ href, label, icon: Icon }) => {
+                                    const active = isRouteActive(location.pathname, href);
+                                    return (
+                                        <Link
+                                            key={href}
+                                            to={href}
+                                            title={isCompact ? label : undefined}
+                                            className={cn(
+                                                'group relative flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-blue-600',
+                                                isCompact && 'justify-center rounded-full px-2 py-2.5',
+                                                active
+                                                    ? 'bg-blue-50 text-blue-700 font-semibold'
+                                                    : 'text-slate-600 hover:bg-blue-50/70 hover:text-blue-950'
+                                            )}
+                                        >
+                                            {!isCompact && (
+                                                <span
+                                                    aria-hidden="true"
+                                                    className="pointer-events-none absolute -left-3 top-1/2 h-3 w-2.5 -translate-y-full rounded-bl-lg border-b border-l border-blue-200/80"
+                                                />
+                                            )}
+                                            <span className="flex min-w-0 items-center gap-2.5">
+                                                <Icon className="h-4 w-4 shrink-0" />
+                                                {!isCompact && <span className="truncate">{label}</span>}
+                                            </span>
+                                            {!isCompact && (
+                                                <ChevronRight
+                                                    className={cn(
+                                                        'h-3.5 w-3.5 shrink-0 transition-opacity',
+                                                        active
+                                                            ? 'text-blue-600 opacity-100'
+                                                            : 'text-slate-400 opacity-0 group-hover:opacity-100'
+                                                    )}
+                                                />
+                                            )}
+                                        </Link>
+                                    );
+                                })}
+                            </nav>
+                        )}
+                    </div>
 
                     {isAdmin && (
-                        <div className="mt-6 border-t border-blue-100/80 pt-4">
+                        <div className="mt-4 border-t border-blue-100/80 pt-4">
                             {!isCompact ? (
                                 <button
                                     type="button"
                                     onClick={() => setAdminOpen((v) => !v)}
-                                    className="mb-2 flex w-full items-center justify-between px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500 hover:text-blue-900"
+                                    className={cn(
+                                        'mb-1.5 flex w-full items-center justify-between rounded-2xl px-3 py-2 text-xs font-semibold transition-colors',
+                                        adminNavItems.some((item) => isRouteActive(location.pathname, item.href))
+                                            ? 'bg-blue-600 text-white shadow-sm shadow-blue-600/20'
+                                            : 'text-slate-700 hover:bg-blue-50/80 hover:text-blue-950'
+                                    )}
                                 >
-                                    <span>Administration</span>
-                                    <ChevronDown
-                                        className={cn(
-                                            'h-3.5 w-3.5 transition-transform',
-                                            adminOpen && 'rotate-180'
+                                    <span className="flex items-center gap-2.5">
+                                        {adminOpen ? (
+                                            <FolderOpen className="h-4 w-4 shrink-0" />
+                                        ) : (
+                                            <Folder className="h-4 w-4 shrink-0" />
                                         )}
-                                    />
+                                        <span>Administration</span>
+                                    </span>
+                                    {adminOpen ? (
+                                        <ChevronDown className="h-3.5 w-3.5 shrink-0" />
+                                    ) : (
+                                        <ChevronRight className="h-3.5 w-3.5 shrink-0" />
+                                    )}
                                 </button>
                             ) : (
                                 <div className="mb-2 text-center text-[10px] font-semibold uppercase text-slate-400">
@@ -230,7 +296,13 @@ export default function AppLayout() {
                             )}
 
                             {(adminOpen || isCompact) && (
-                                <nav aria-label="Admin navigation" className="space-y-1">
+                                <nav
+                                    aria-label="Admin navigation"
+                                    className={cn(
+                                        'space-y-0.5',
+                                        !isCompact && 'ml-4 border-l border-blue-200/80 pl-3 pt-1'
+                                    )}
+                                >
                                     {adminNavItems.map(({ href, label, icon: Icon }) => {
                                         const active = isRouteActive(location.pathname, href);
                                         return (
@@ -239,15 +311,33 @@ export default function AppLayout() {
                                                 to={href}
                                                 title={isCompact ? label : undefined}
                                                 className={cn(
-                                                    'flex items-center gap-3 rounded-full px-3.5 py-2 text-xs font-medium transition-colors',
-                                                    isCompact && 'justify-center px-2',
+                                                    'group relative flex items-center justify-between gap-2 rounded-xl px-3 py-1.5 text-xs font-medium transition-colors',
+                                                    isCompact && 'justify-center rounded-full px-2 py-2',
                                                     active
-                                                        ? 'bg-blue-600 text-white shadow-sm shadow-blue-600/25'
-                                                        : 'text-slate-600 hover:bg-blue-50/90 hover:text-blue-950'
+                                                        ? 'bg-blue-50 text-blue-700 font-semibold'
+                                                        : 'text-slate-600 hover:bg-blue-50/70 hover:text-blue-950'
                                                 )}
                                             >
-                                                <Icon className="h-4 w-4 shrink-0" />
-                                                {!isCompact && <span className="truncate">{label}</span>}
+                                                {!isCompact && (
+                                                    <span
+                                                        aria-hidden="true"
+                                                        className="pointer-events-none absolute -left-3 top-1/2 h-3 w-2.5 -translate-y-full rounded-bl-lg border-b border-l border-blue-200/80"
+                                                    />
+                                                )}
+                                                <span className="flex min-w-0 items-center gap-2.5">
+                                                    <Icon className="h-4 w-4 shrink-0" />
+                                                    {!isCompact && <span className="truncate">{label}</span>}
+                                                </span>
+                                                {!isCompact && (
+                                                    <ChevronRight
+                                                        className={cn(
+                                                            'h-3 w-3 shrink-0 transition-opacity',
+                                                            active
+                                                                ? 'text-blue-600 opacity-100'
+                                                                : 'text-slate-400 opacity-0 group-hover:opacity-100'
+                                                        )}
+                                                    />
+                                                )}
                                             </Link>
                                         );
                                     })}
@@ -258,19 +348,19 @@ export default function AppLayout() {
                 </div>
 
                 {/* Bottom Navigation */}
-                <div className="shrink-0 space-y-1 border-t border-blue-100/80 px-3 py-3">
+                <div className="shrink-0 space-y-0.5 border-t border-blue-100/80 px-3 py-2">
                     <Link
                         to="/settings/profile"
                         title={isCompact ? 'My Profile' : undefined}
                         className={cn(
-                            'flex items-center gap-3 rounded-full px-3.5 py-2 text-sm font-medium transition-colors',
+                            'flex items-center gap-2.5 rounded-xl px-3 py-1.5 text-xs font-medium transition-colors',
                             isCompact && 'justify-center px-2',
                             isRouteActive(location.pathname, '/settings/profile')
                                 ? 'bg-blue-600 text-white shadow-sm shadow-blue-600/25'
                                 : 'text-slate-700 hover:bg-blue-50/90 hover:text-blue-950'
                         )}
                     >
-                        <UserRound className="h-4 w-4 shrink-0" />
+                        <UserRound className="h-3.5 w-3.5 shrink-0" />
                         {!isCompact && <span className="truncate">My Profile</span>}
                     </Link>
 
@@ -278,14 +368,14 @@ export default function AppLayout() {
                         to="/settings/password"
                         title={isCompact ? 'Settings' : undefined}
                         className={cn(
-                            'flex items-center gap-3 rounded-full px-3.5 py-2 text-sm font-medium transition-colors',
+                            'flex items-center gap-2.5 rounded-xl px-3 py-1.5 text-xs font-medium transition-colors',
                             isCompact && 'justify-center px-2',
                             isRouteActive(location.pathname, '/settings/password')
                                 ? 'bg-blue-600 text-white shadow-sm shadow-blue-600/25'
                                 : 'text-slate-700 hover:bg-blue-50/90 hover:text-blue-950'
                         )}
                     >
-                        <Settings className="h-4 w-4 shrink-0" />
+                        <Settings className="h-3.5 w-3.5 shrink-0" />
                         {!isCompact && <span className="truncate">Settings</span>}
                     </Link>
 
@@ -294,11 +384,11 @@ export default function AppLayout() {
                         onClick={() => setHelpOpen(true)}
                         title={isCompact ? 'Help & Support' : undefined}
                         className={cn(
-                            'flex w-full items-center gap-3 rounded-full px-3.5 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-blue-50/90 hover:text-blue-950',
+                            'flex w-full items-center gap-2.5 rounded-xl px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-blue-50/90 hover:text-blue-950',
                             isCompact && 'justify-center px-2'
                         )}
                     >
-                        <HelpCircle className="h-4 w-4 shrink-0" />
+                        <HelpCircle className="h-3.5 w-3.5 shrink-0" />
                         {!isCompact && <span className="truncate">Help & Support</span>}
                     </button>
 
@@ -307,11 +397,11 @@ export default function AppLayout() {
                         onClick={handleLogout}
                         title={isCompact ? 'Logout' : undefined}
                         className={cn(
-                            'flex w-full items-center gap-3 rounded-full px-3.5 py-2 text-sm font-medium text-rose-700 transition-colors hover:bg-rose-50',
+                            'flex w-full items-center gap-2.5 rounded-xl px-3 py-1.5 text-xs font-medium text-rose-700 transition-colors hover:bg-rose-50',
                             isCompact && 'justify-center px-2'
                         )}
                     >
-                        <LogOut className="h-4 w-4 shrink-0" />
+                        <LogOut className="h-3.5 w-3.5 shrink-0" />
                         {!isCompact && <span className="truncate">Logout</span>}
                     </button>
                 </div>

@@ -305,9 +305,10 @@ export default function MapPage() {
     }
 
     return (
+        <div className="h-[calc(100vh-3.5rem)] w-full max-w-full p-2 sm:p-3 lg:h-screen lg:p-3">
         <div
             ref={stageRef}
-            className="flex h-[calc(100vh-3.5rem)] w-full max-w-full flex-col overflow-hidden bg-slate-50 lg:h-screen dark:bg-slate-950"
+            className="flex h-full w-full flex-col overflow-hidden rounded-3xl border border-blue-200/60 bg-slate-50 shadow-sm dark:border-slate-800 dark:bg-slate-950"
         >
             {/* Compact Top Intelligence Header & Analytics Strip */}
             <header className="border-b border-blue-200/60 bg-white/90 px-4 py-3 backdrop-blur-md sm:px-6 dark:border-slate-800 dark:bg-slate-900/90">
@@ -643,6 +644,7 @@ export default function MapPage() {
                     </div>
                 )}
             </div>
+        </div>
         </div>
     );
 }

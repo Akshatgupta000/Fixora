@@ -18,9 +18,9 @@ export function HowItWorks() {
             <div className="mx-auto max-w-6xl">
                 <h2 className="landing-serif max-w-2xl text-5xl leading-none text-blue-950 sm:text-7xl">From a bent signpost to a fixed street.</h2>
                 <ol className="relative mt-16 grid gap-10 md:grid-cols-4 md:gap-6">
-                    <div aria-hidden className="absolute left-5 top-5 hidden h-px w-[calc(100%-2.5rem)] border-t-2 border-dashed border-blue-300 md:block" />
+                    <div aria-hidden className="absolute left-5 right-[calc(25%-1.25rem)] top-5 hidden h-px border-t-2 border-dashed border-blue-300 md:block" />
                     {steps.map((s, i) => (
-                        <li key={s.title} className="relative flex gap-5 md:block" style={{ marginTop: `${(i % 2) * 2.5}rem` }}>
+                        <li key={s.title} className="relative flex gap-5 md:block">
                             <span className="relative z-10 grid size-10 shrink-0 place-items-center rounded-full bg-blue-600 text-sm font-semibold text-white ring-8 ring-[#e9f2ff]">{i + 1}</span>
                             <div className="md:mt-6">
                                 <h3 className="text-xl font-semibold text-blue-950">{s.title}</h3>
