@@ -151,20 +151,20 @@ export function FinalCta() {
 export function Footer() {
     return (
         <footer className="bg-blue-950 px-5 py-14 text-blue-100/80 sm:px-10">
-            <div className="mx-auto flex max-w-6xl flex-col justify-between gap-10 md:flex-row">
+            <div className="mx-auto flex max-w-6xl flex-col justify-between gap-10 md:flex-row md:items-center">
                 <div className="max-w-xs">
                     <div className="flex items-center gap-2 text-white"><LogoMark className="size-7" /><span className="landing-serif text-3xl">fixora</span></div>
                     <p className="mt-3 text-sm">An AI-powered civic platform that connects citizens with the authorities who serve them.</p>
                 </div>
-                <nav aria-label="Footer" className="flex flex-wrap gap-x-8 gap-y-3 text-sm">
-                    <button onClick={() => scrollToId('home')} className="hover:text-white">Home</button>
-                    <button onClick={() => scrollToId('how')} className="hover:text-white">How it works</button>
+                <nav aria-label="Footer" className="flex flex-wrap items-center gap-x-8 gap-y-3 text-sm">
+                    <button type="button" onClick={() => scrollToId('home')} className="cursor-pointer hover:text-white">Home</button>
+                    <button type="button" onClick={() => scrollToId('how')} className="cursor-pointer hover:text-white">How it works</button>
                     <Link to="/feedback" className="hover:text-white">Explore issues</Link>
                     <Link to="/login" className="hover:text-white">Sign in</Link>
                     <Link to="/register" className="hover:text-white">Get started</Link>
                 </nav>
             </div>
-            <p className="mx-auto mt-10 max-w-6xl text-xs">© {new Date().getFullYear()} Fixora. All rights reserved.</p>
+            <p className="mx-auto mt-10 max-w-6xl border-t border-white/10 pt-6 text-xs">© {new Date().getFullYear()} Fixora. All rights reserved.</p>
         </footer>
     );
 }

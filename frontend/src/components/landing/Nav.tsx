@@ -18,7 +18,15 @@ function scrollToId(id: string) {
 export default function Nav() {
     const [active, setActive] = useState<string>('home');
     const [open, setOpen] = useState(false);
+    const [scrolled, setScrolled] = useState(false);
     const user = useAuthStore((s) => s.user);
+
+    useEffect(() => {
+        const onScroll = () => setScrolled(window.scrollY > 24);
+        onScroll();
+        window.addEventListener('scroll', onScroll, { passive: true });
+        return () => window.removeEventListener('scroll', onScroll);
+    }, []);
 
     useEffect(() => {
         const obs = new IntersectionObserver(
@@ -38,7 +46,13 @@ export default function Nav() {
     };
 
     return (
-        <header className="absolute inset-x-0 top-0 z-30 px-5 pt-5 sm:px-10">
+        <header
+            className={`fixed inset-x-0 top-0 z-50 px-5 transition-all duration-200 sm:px-10 ${
+                scrolled
+                    ? 'bg-blue-950/85 py-3 shadow-lg shadow-blue-950/15 backdrop-blur-md'
+                    : 'pt-5 pb-2'
+            }`}
+        >
             <div className="mx-auto flex max-w-7xl items-center justify-between text-white">
                 <Link to="/" className="flex items-center gap-2 rounded-full focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
                     <LogoMark className="size-8 text-white" />
