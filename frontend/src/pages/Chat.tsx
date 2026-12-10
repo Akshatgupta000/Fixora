@@ -165,7 +165,7 @@ export default function ChatPage() {
             <div className="flex-1 flex flex-col min-w-0">
                 {!current ? (
                     <div className="flex-1 flex flex-col items-center justify-center text-center p-8">
-                        <Bot className="h-16 w-16 text-muted-foreground/30 mb-4" />
+                        <img src="/logo.png" alt="Fixora AI" className="h-16 w-16 mb-4 rounded-full object-contain" />
                         <h2 className="text-xl font-semibold mb-2">Fixora AI Assistant</h2>
                         <p className="text-muted-foreground text-sm max-w-sm">
                             Ask questions about civic feedback, trends, department performance, or get insights about community issues.
@@ -193,7 +193,7 @@ export default function ChatPage() {
                                 >
                                     {msg.role === 'assistant' && (
                                         <div className="w-7 h-7 rounded-full bg-primary flex items-center justify-center shrink-0 mt-0.5">
-                                            <Bot className="h-4 w-4 text-primary-foreground" />
+                                            <img src="/logo.png" alt="Fixora AI" className="h-5 w-5 rounded-full object-contain" />
                                         </div>
                                     )}
                                     <div
@@ -223,7 +223,7 @@ export default function ChatPage() {
                             {sending && (
                                 <div className="flex gap-3 justify-start">
                                     <div className="w-7 h-7 rounded-full bg-primary flex items-center justify-center shrink-0">
-                                        <Bot className="h-4 w-4 text-primary-foreground" />
+                                        <img src="/logo.png" alt="Fixora AI" className="h-5 w-5 rounded-full object-contain" />
                                     </div>
                                     <div className="bg-muted rounded-xl px-4 py-3">
                                         <div className="flex gap-1">

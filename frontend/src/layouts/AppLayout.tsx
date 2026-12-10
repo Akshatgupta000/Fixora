@@ -3,6 +3,7 @@ import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import api from '@/services/api';
 import { useAuthStore } from '@/store/auth';
 import { cn } from '@/lib/utils';
+import { FixoraAIDrawer } from '@/components/FixoraAIDrawer';
 import { LogoMark } from '@/components/landing/art';
 import {
     LayoutDashboard,
@@ -44,7 +45,6 @@ const mainNavItems: NavItem[] = [
     { href: '/community-projects', label: 'Projects', icon: FolderKanban },
     { href: '/volunteer', label: 'Volunteer', icon: HandHelping },
     { href: '/map', label: 'Map', icon: Map },
-    { href: '/chat', label: 'AI Assistant', icon: Bot },
     { href: '/community-analytics', label: 'Analytics', icon: BarChart3 },
 ];
 
@@ -74,6 +74,7 @@ export default function AppLayout() {
     const [mobileOpen, setMobileOpen] = useState(false);
     const [adminOpen, setAdminOpen] = useState(true);
     const [helpOpen, setHelpOpen] = useState(false);
+    const [aiDrawerOpen, setAiDrawerOpen] = useState(false);
 
     useEffect(() => {
         setMobileOpen(false);
@@ -431,6 +432,29 @@ export default function AppLayout() {
                     </div>
                 </div>
             )}
+            {/* Floating Notion AI-style Fixora AI Launcher */}
+            {!aiDrawerOpen && (
+                <div className="group fixed bottom-5 right-5 z-40">
+                    <div className="pointer-events-none absolute bottom-full right-0 mb-2.5 w-52 translate-y-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-left opacity-0 shadow-lg transition-all duration-150 group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:opacity-100">
+                        <div className="text-xs font-semibold text-slate-900">Ask Fixora AI</div>
+                        <div className="text-[11px] text-slate-500">Ask, search, or make anything</div>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={() => setAiDrawerOpen(true)}
+                        aria-label="Ask Fixora AI"
+                        className="flex h-12 w-12 items-center justify-center rounded-full border border-slate-200 bg-white p-1.5 shadow-lg transition-all duration-150 hover:scale-105 hover:shadow-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 active:scale-95"
+                    >
+                        <img
+                            src="/logo.png"
+                            alt="Fixora AI"
+                            className="h-full w-full rounded-full object-contain"
+                        />
+                    </button>
+                </div>
+            )}
+
+            <FixoraAIDrawer open={aiDrawerOpen} onClose={() => setAiDrawerOpen(false)} />
         </div>
     );
 }
