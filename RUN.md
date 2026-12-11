@@ -1,6 +1,13 @@
 # How to Run Fixora (Linux & Windows)
 
-This guide covers only how to set up and run **Fixora** locally on **Linux** and **Windows**.
+This guide covers how to set up and run **Fixora** locally on **Linux** and **Windows**.
+
+> [!IMPORTANT]
+> **Quick Start (One-Command Launch)**
+> - **Windows (PowerShell):** `.\run_all.ps1` *(expects existing `.venv`, `backend\.env` with local PostgreSQL, and `frontend\node_modules`)*
+> - **Linux / macOS (Bash):** `chmod +x run_all.sh && ./run_all.sh` *(auto-creates `.venv` and default SQLite `backend/.env` if missing)*
+>
+> **URLs:** Frontend `http://localhost:5174` · Backend `http://localhost:8000` · Swagger Docs `http://localhost:8000/api/docs`
 
 ---
 

@@ -78,7 +78,7 @@ class Feedback(Base):
     longitude: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     address: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     image_url: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
-    # JanSamadhan civic intelligence fields
+    # Fixora civic intelligence fields
     domain: Mapped[Optional[str]] = mapped_column(String(120), nullable=True, index=True)
     subdomain: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
     district: Mapped[Optional[str]] = mapped_column(String(120), nullable=True, index=True)
@@ -157,7 +157,7 @@ class AIAnalysis(Base):
     suggested_tags: Mapped[Any] = mapped_column(JSON, nullable=False, default=list)
     summary: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     department_suggestion: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
-    # JanSamadhan civic intelligence fields
+    # Fixora civic intelligence fields
     severity: Mapped[Optional[str]] = mapped_column(String(50), nullable=True, default="medium")
     urgency: Mapped[Optional[str]] = mapped_column(String(50), nullable=True, default="medium")
     estimated_affected_population: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
@@ -327,7 +327,7 @@ class Changelog(Base):
 
 
 # ============================================================================
-# JanSamadhan Civic Intelligence, Clustering, Priority & Innovation Models
+# Fixora Civic Intelligence, Clustering, Priority & Innovation Models
 # ============================================================================
 
 

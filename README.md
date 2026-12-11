@@ -1,391 +1,624 @@
 # Fixora
 
-**An AI-powered, community-driven platform for civic collaboration and real-world impact.**
+**AI-Assisted Civic Feedback, Community Collaboration, and Impact Platform**
 
-> *"People identify problems. Communities organize themselves. Organizations contribute resources. Together, they create real-world impact."*
+Fixora is a full-stack civic engagement platform built with **FastAPI**, **SQLAlchemy 2.0**, **PostgreSQL**, **React 19**, **TypeScript**, and **Tailwind CSS v4**. It connects citizen issue reporting, AI-assisted triage, deterministic priority scoring, community groups, volunteer and resource coordination, and an AISHE-backed university/industry innovation ecosystem in a single web application.
 
 ---
 
-## Documentation Navigation
+## Table of Contents
 
-| Document | Description |
-|---|---|
-| [Project Overview](docs/PROJECT_OVERVIEW.md) | Vision, mission, problem statement, target users, and module summary |
-| [Architecture](docs/ARCHITECTURE.md) | System architecture, frontend/backend layers, auth flow, AI & DB diagrams |
-| [Features](docs/FEATURES.md) | Feature-by-feature breakdown with routes, APIs, permissions, and status |
-| [Database](docs/DATABASE.md) | SQLAlchemy models, foreign keys, constraints, enums, and Alembic migrations |
-| [API Reference](docs/API_REFERENCE.md) | Route groups, HTTP methods, authentication, and RBAC requirements |
-| [Setup Guide](docs/SETUP.md) | Local development, Docker Compose, database migrations, and admin CLI |
-| [Security](docs/SECURITY.md) | JWT HttpOnly cookies, RBAC, privacy isolation, uploads, and limitations |
-| [Analytics](docs/ANALYTICS.md) | Personal vs community metrics, formulas, AI sentiment coverage, and filters |
-| [Roadmap](docs/ROADMAP.md) | Implemented, partially implemented, and planned capabilities |
+- [Quick Start (Windows & Linux)](#quick-start-windows--linux)
+- [Project Overview](#project-overview)
+- [Problem Statement](#problem-statement)
+- [Solution](#solution)
+- [Key Features](#key-features)
+- [Feature Implementation Status](#feature-implementation-status)
+- [Screenshots](#screenshots)
+- [Architecture Overview](#architecture-overview)
+- [Architecture Diagrams](#architecture-diagrams)
+- [Technology Stack](#technology-stack)
+- [Frontend Structure](#frontend-structure)
+- [Backend Structure](#backend-structure)
+- [Database Architecture](#database-architecture)
+- [AI Architecture](#ai-architecture)
+- [API Overview](#api-overview)
+- [Authentication and Security](#authentication-and-security)
+- [Local Installation](#local-installation)
+- [Environment Setup](#environment-setup)
+- [Database Migrations](#database-migrations)
+- [Running the Application](#running-the-application)
+- [Docker Setup](#docker-setup)
+- [Testing](#testing)
+- [Deployment Information](#deployment-information)
+- [Known Limitations](#known-limitations)
+- [Future Improvements](#future-improvements)
+- [Contribution Guidelines](#contribution-guidelines)
+- [Author and Repository Information](#author-and-repository-information)
+
+---
+
+## Quick Start (Windows & Linux)
+
+> [!IMPORTANT]
+> **One-Command Launch (Requires Python 3.12+ & Node.js 20+)**
+> - **Linux (`run_all.sh`):** Auto-creates `.venv`, installs dependencies, creates a default SQLite `backend/.env` if missing, runs Alembic migrations, and starts Backend (`http://localhost:8000`) + Frontend (`http://localhost:5174`).
+> - **Windows (`run_all.ps1`):** Validates existing `.venv`, `backend\.env` (local PostgreSQL), and `frontend\node_modules`, runs Alembic migrations, and starts Backend (`http://localhost:8000`) + Frontend (`http://localhost:5174`).
+
+### Windows (PowerShell)
+
+```powershell
+git clone https://github.com/Akshatgupta000/Fixora.git
+cd Fixora
+.\run_all.ps1
+```
+
+*(If PowerShell blocks script execution, run `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` first.)*
+
+### Linux / macOS (Bash)
+
+```bash
+git clone https://github.com/Akshatgupta000/Fixora.git
+cd Fixora
+chmod +x run_all.sh
+./run_all.sh
+```
+
+> [!TIP]
+> Once running, open **Frontend:** `http://localhost:5174` | **API Docs:** `http://localhost:8000/api/docs`. For manual setup or PostgreSQL/Supabase configuration, see [Local Installation](#local-installation) and [Environment Setup](#environment-setup).
 
 ---
 
 ## Project Overview
 
-Fixora is a full-stack civic engagement and community collaboration platform built with **FastAPI**, **SQLAlchemy**, **PostgreSQL**, **React 19**, **TypeScript**, and **Tailwind CSS v4**.
+Conventional civic complaint portals stop at ticket submission, leaving residents disconnected from triage, prioritization, and local resolution. Fixora unifies three connected workflows:
 
-Conventional civic complaint portals often stop at ticket submission, leaving residents disconnected from how issues are prioritized or resolved. Fixora connects **issue reporting**, **public/private community groups**, **community-led projects**, **volunteer coordination**, **resource pledges & confirmations**, **AI-assisted triage**, and **impact reporting** inside one unified workspace.
-
-Standard users (`citizen` role) share a single unified account model and can report issues, join or create communities, start projects, apply as volunteers, and contribute resources without needing separate account types for each affiliation. Platform administrators (`admin` role) oversee moderation, group verification, AISHE university/partner matching, and AI analytics.
+1. **Civic Feedback & Triage:** Citizens submit public or private issues with optional geolocation and images (`JPG`/`PNG`/`WebP`). Background tasks run AI analysis (sentiment, urgency, severity, department suggestion, spam/toxicity flags) and compute a deterministic 5-factor priority score.
+2. **Community Collaboration (`Issue-to-Impact`):** Citizens form public or private groups, launch community projects linked to reported issues, recruit volunteers, manage tasks, pledge and confirm resources, and publish impact reports.
+3. **Fixora Civic Innovation & AISHE Directory:** Administrators cluster related issues, publish innovation challenges, run an 8-dimension smart matching engine against verified organizations and AISHE-imported Indian universities/colleges, and track projects through Investment Readiness Levels (`IRL_0`–`IRL_9`), pilots, deployments, and verified impact assessments.
 
 ---
 
 ## Problem Statement
 
-Civic engagement efforts frequently stall due to:
-- **Isolated reporting:** Residents submit complaints with little visibility into follow-up or collective action.
-- **Unorganized collaboration:** Local groups, student clubs, NGOs, and residential societies lack shared project workspaces.
-- **Volunteer & resource friction:** Matching skilled volunteers and physical/material resources to local initiatives is manual and fragmented.
-- **Opaque outcomes:** Distinguishing unverified pledges or self-reported updates from confirmed contributions and verified outcomes is difficult.
+Civic issue resolution and community-driven problem solving often break down due to:
+
+- **Isolated Reporting:** Citizens submit complaints without visibility into duplicate reports, priority rationale, or department routing.
+- **Unstructured Collaboration:** Local groups, NGOs, student clubs, and residential societies lack shared workspaces to organize projects, volunteers, and material resources around civic issues.
+- **Manual Partner Discovery:** Matching complex civic challenges to capable university departments, laboratories, or industry partners is manual and opaque.
+- **Unverified Impact:** Distinguishing unconfirmed resource pledges or informal updates from confirmed contributions and measured outcomes is difficult.
 
 ---
 
-## Our Solution
+## Solution
 
-Fixora supports an end-to-end **Issue-to-Impact** workflow:
+Fixora implements an end-to-end **Issue-to-Impact** architecture backed by a single PostgreSQL (or SQLite for local dev) database:
 
-```text
-Identify an Issue ──▶ Discover/Create Community ──▶ Organize a Project ──▶ Recruit Volunteers ──▶ Coordinate Resources ──▶ Track Outcomes & Impact
-```
-
-- **Implemented end-to-end:** Issue reporting/voting/following/commenting, public & private groups with role-based permissions and admin verification, standalone/group-owned projects, volunteer applications & review, resource requirements with pledged vs. confirmed tracking, group collaborations, project discussions, impact reports, notifications, and live community/personal analytics.
-- **Advisory / Assisted:** AI issue analysis (sentiment, urgency, department suggestion), AI chat assistant, and university/industry smart matching (with deterministic fallback when external AI providers are disabled).
+- **Role-Scoped Platform:** Active platform roles are `citizen` and `admin` (`backend/app/models/enums.py`, `backend/app/api/deps.py`). Future roles (`government_officer`, `university_admin`, `faculty`, `student`, `industry_partner`) are defined in `UserRole` for Phase 2+ expansion, while `OFFICER_ROLES = {"admin"}` currently governs triage and administrative endpoints.
+- **Explainable Prioritization & Matching:** Priority scoring (`priority-v1.0.0`) and partner matching (`smart-match-v2.0.0`) use transparent weighted formulas with stored factor breakdowns and human override/review audit trails.
+- **Multi-Provider AI with Deterministic Fallback:** Supports Google Gemini (`google-genai`), OpenAI (`openai`), a local NLP/ML provider (`LocalNLPProvider`), and a zero-dependency keyword-based `MockAIProvider` fallback.
 
 ---
 
 ## Key Features
 
-- **Civic Issue Management:** Submit public or private issues with optional geolocation, image uploads (JPG/PNG/WebP), upvotes/downvotes, threaded comments, status history, and issue-following.
-- **Community & Group Management:** Create public or private communities across categories (local community, university, NGO, residential society, etc.), manage membership requests, assign group roles (`owner`, `admin`, `project_lead`, `coordinator`, `member`), and request platform verification.
-- **Community Project Management:** Launch projects owned by individuals or groups, link multiple issues without auto-closing them, manage tasks, post updates, host threaded project discussions, invite collaborating groups, and publish impact reports.
-- **Volunteer Coordination:** Browse open volunteer opportunities, submit applications with offered skills, withdraw or review applications, and assign responsibilities to accepted project members.
-- **Resource Management:** Define project resource needs (materials, equipment, transport, venue, skills, volunteer hours, etc.), accept pledges, and require manager confirmation before pledges count as fulfilled.
-- **AI-Powered Assistance:** Automatic/on-demand issue analysis (Gemini, OpenAI, or deterministic mock fallback), conversational AI Assistant (`/chat`), issue clustering, and AISHE university/industry capability matching.
-- **Analytics & Impact Tracking:** Personal impact overview (`/dashboard`, `/community-analytics`), database-accurate community response rate, category breakdown, AI sentiment coverage with low-sample warnings, and timeframe filtering (`All Time`, `30 Days`, `7 Days`).
-- **Administration & Moderation:** Role-protected admin workspace for user status/role management, group verification approvals/rejections, AI analytics generation, AISHE university directory management, and audit logging.
+- **Civic Issue Management:** Public/private feedback creation, 10-character tracking codes, image uploads (max 5 MB, magic-byte validated), status lifecycle (`submitted` → `under_review` → `verified` → `assigned` → `in_progress` → `resolved` / `implemented` / `rejected` / `reopened`), and citizen reopening.
+- **Community Participation:** Upvotes/downvotes with toggle support, nested threaded comments with official pinning, issue following, public/private groups with 5 group roles (`owner`, `admin`, `project_lead`, `coordinator`, `member`), and admin group verification.
+- **Community Projects, Volunteers & Resources:** Standalone or group-owned projects, issue linking, task boards (`todo`, `in_progress`, `done`), volunteer applications & review, resource requirements with `pledged` → `confirmed` → `delivered` tracking, group collaborations, and project discussions.
+- **Interactive Mapping & Geocoding:** Leaflet map (`/map`) with India-bounded OpenStreetMap Nominatim search and reverse geocoding (`backend/app/services/geocoding_service.py`).
+- **AI Triage & Civic Chat:** Asynchronous feedback analysis via FastAPI `BackgroundTasks`, duplicate/similar issue detection, admin AI analytics generation with progress polling, and a hybrid AI Civic Chat (`/chat` and `FixoraAIDrawer`) combining FAQ matching, two-layer response caching, TF-IDF documentation retrieval, read-only SQL tools (`AIDataTools`), and LLM/local-NLP generation.
+- **AISHE & Fixora Innovation Admin Suite:** AISHE university/college directory import and quality tracking, issue clustering with deduplicated population estimation, innovation challenges, 8-dimension smart matching, IRL lifecycle tracking, pilots, deployments, impact verification, notifications, and audit logs.
 
 ---
 
-## User Roles and Permissions
+## Feature Implementation Status
 
-| Scope | Role | Capabilities |
+| Module | Status | Summary |
 |---|---|---|
-| **Platform** | `citizen` (standard user) | Report/vote/follow issues, create/join communities, create/join projects, apply to volunteer, pledge resources, view public community analytics & personal impact. Cannot access `/analytics` (Admin AI) or admin endpoints. |
-| **Platform** | `admin` | All platform capabilities plus user management, group verification decisions, issue status/priority overrides, AISHE/organization matching, admin AI analytics, and audit log access. |
-| **Group** | `owner` | Full control of a group: edit/delete group, manage roles, approve/reject requests, request verification. |
-| **Group** | `admin` | Manage members, approve/reject join requests, edit group details, respond to project collaboration invites. |
-| **Group** | `project_lead` | Create and manage group-affiliated projects and execution. |
-| **Group** | `coordinator` | Coordinate volunteers and community activities. |
-| **Group** | `member` | Participate in group discussions and join eligible projects. |
+| Core Platform (Auth, JWT, Feedback CRUD, Status Lifecycle) | **Fully Implemented** | End-to-end React + FastAPI + SQLAlchemy implementation |
+| Community Engagement (Votes, Nested Comments, Groups, Projects, Volunteers, Resources) | **Fully Implemented** | Full UI, API, and RBAC across `groups` and `community_projects` |
+| AI Feedback Analysis & Priority Scoring | **Fully Implemented** | Background analysis + 5-factor deterministic scoring + admin override |
+| AI Civic Chat & Documentation/DB Retrieval | **Fully Implemented** | Hybrid FAQ + TF-IDF DocRAG + `AIDataTools` + streaming/non-streaming chat |
+| Interactive Map & Geocoding | **Fully Implemented** | Leaflet map + Nominatim India search/reverse-geocode with caching |
+| Dashboards & Analytics (Citizen & Admin) | **Fully Implemented** | Live DB summaries + background AI topic/recommendation generation |
+| Fixora Civic Innovation Ecosystem (Clusters, Challenges, Matching, AISHE, IRL Projects) | **Fully Implemented** | Admin-gated UI (`/clusters`, `/challenges`, `/matching`, `/universities`, `/projects`) + backend APIs |
+| Dedicated `government_officer` / University / Industry Logins | **Not Implemented** | Deferred to Phase 2+ (`OFFICER_ROLES = {"admin"}`) |
+| `InstitutionAutocomplete` Component (`/institutions/search`) | **Partially Implemented** | Backend `/api/v1/institutions` exists; frontend component is unused and omits `/api/v1` prefix |
+| Distributed Celery + Redis Workers | **Backend Implemented (Optional)** | `celery_app.py` and tasks exist under `[workers]` extra; FastAPI `BackgroundTasks` is used by default |
 
-A single `citizen` account can hold different group roles across multiple communities simultaneously.
-
----
-
-## Application Screenshots
-
-Legacy UI screenshots from July 2025 are stored in [`screenshots/`](screenshots/) (predating the dark-sidebar layout and Community Collaboration modules). Updated screenshots of the redesigned sidebar Citizen Portal, Community Projects workspace, and Citizen Analytics view can be added to [`screenshots/`](screenshots/) as needed.
+For a granular module-by-module audit, see [`docs/FEATURE_STATUS.md`](docs/FEATURE_STATUS.md).
 
 ---
 
-## Technology Stack
+## Screenshots
 
-| Layer | Technologies (Verified in Repository) |
+> Legacy UI screenshots from July 2025 are stored in [`screenshots/`](screenshots/). They predate the current sidebar workspace layout and Community Collaboration pages.
+
+| View | File |
 |---|---|
-| **Frontend** | React 19, TypeScript 5.7, Vite 6.1, Tailwind CSS v4, React Router DOM v7, Zustand 5, Axios, Lucide React, Sonner, React Markdown + `remark-gfm` |
-| **Maps** | Leaflet, React Leaflet 5, OpenStreetMap Nominatim geocoding |
-| **Backend** | Python 3.12+, FastAPI, Uvicorn, Pydantic v2, `pydantic-settings`, SQLAlchemy 2.0, Alembic 1.14 |
-| **Database** | PostgreSQL (via `psycopg[binary]`, Supabase-hosted PostgreSQL supported) and SQLite (local dev/tests) |
-| **Auth & Security** | JWT (`python-jose`), `bcrypt`, HttpOnly cookie + Bearer token support |
-| **AI Integrations** | `google-genai` (Gemini), `openai` (GPT), plus built-in deterministic `mock` provider |
-| **Background / Cache** | FastAPI `BackgroundTasks`, optional Celery + Redis (`pyproject.toml` `[workers]` extra), in-memory TTL cache |
-| **Containers** | Docker & Docker Compose (`postgres:16-alpine`, Python backend, Nginx frontend) |
-| **Testing & Tooling** | `pytest` / FastAPI `TestClient`, Vitest, `@testing-library/react`, ESLint 9, `tsc` |
+| Dashboard | [`screenshots/dashboard.png`](screenshots/dashboard.png) |
+| Analytics | [`screenshots/analytics.png`](screenshots/analytics.png) |
+| Map | [`screenshots/Maps.png`](screenshots/Maps.png) |
+| Admin Chat | [`screenshots/admin-chat.png`](screenshots/admin-chat.png) |
+| Feedback Light / Dark | [`screenshots/feedback-lightmodepng.png`](screenshots/feedback-lightmodepng.png), [`screenshots/feedback-darkmode.png`](screenshots/feedback-darkmode.png) |
 
 ---
 
-## Architecture
+## Architecture Overview
+
+Fixora follows a layered client-server architecture:
+
+- **Frontend (`frontend/`):** React 19 SPA built with Vite 6.1 and TypeScript 5.7. State is managed via Zustand (`useAuthStore`) and component state. `frontend/src/services/api.ts` wraps Axios with Bearer token injection, `withCredentials: true` for HttpOnly cookies, a 15-second in-memory GET response cache, and automatic in-flight GET deduplication.
+- **Backend (`backend/`):** FastAPI application (`app/main.py`) exposing 18 versioned routers under `/api/v1` (`app/api/v1/router.py`), plus `/health` and static `/uploads`. Security headers (`X-Content-Type-Options`, `X-Frame-Options`, `X-XSS-Protection`), GZip compression, and CORS middleware are configured globally.
+- **Service & AI Layer (`backend/app/services/`, `backend/app/integrations/ai/`):** Encapsulates business logic for AI analysis, 5-factor priority scoring, text-cosine clustering, 8-dimension smart matching, hybrid chat, Nominatim geocoding, local file storage, and audit logging.
+- **Persistence (`backend/app/models/`, `backend/migrations/`):** SQLAlchemy 2.0 ORM with 57 models managed across 12 Alembic migrations, supporting PostgreSQL (local or Supabase) and SQLite.
+
+---
+
+## Architecture Diagrams
 
 ### System Architecture
 
 ```mermaid
 flowchart LR
-    Browser["Citizen / Admin Browser"] -->|"HTTPS / Vite Proxy"| FE["React 19 + Vite SPA (Zustand + Axios)"]
-    FE -->|"/api/v1/* (JWT Cookie / Bearer)"| API["FastAPI Backend"]
-    API --> Auth["RBAC & JWT Security"]
-    API --> ORM["SQLAlchemy 2.0 ORM"]
-    ORM --> DB[("PostgreSQL / SQLite")]
-    API --> Storage["Local Upload Storage (/uploads)"]
-    API --> AI["AI Service (Gemini / OpenAI / Mock)"]
-    API --> Geo["Nominatim Geocoding"]
+    Browser["Browser (Citizen / Admin)"] -->|"Vite Proxy / Nginx"| FE["React 19 + TypeScript SPA<br/>(Zustand + Axios Cache)"]
+    FE -->|"/api/v1/* (JWT Cookie / Bearer)"| API["FastAPI Backend<br/>(18 Routers + Middleware)"]
+    API --> Auth["RBAC & JWT Auth<br/>(python-jose + bcrypt)"]
+    API --> Services["Service Layer<br/>(Priority, Clustering, Matching, Chat, Geo)"]
+    API --> BG["FastAPI BackgroundTasks<br/>(Optional Celery/Redis)"]
+    Services --> ORM["SQLAlchemy 2.0 ORM"]
+    ORM --> DB[("PostgreSQL / Supabase / SQLite")]
+    Services --> AI["AI Providers<br/>(Gemini / OpenAI / LocalNLP / Mock)"]
+    Services --> Cache["CacheService<br/>(In-Memory TTL / Optional Redis)"]
+    API --> Uploads["Local Disk Storage (/uploads)"]
+    Services --> Nominatim["OpenStreetMap Nominatim API"]
 ```
 
-### Issue-to-Impact Workflow
+### Authentication Flow
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant FE as React SPA (Zustand)
+    participant API as FastAPI /api/v1/auth
+    participant DB as Database (users)
+
+    User->>FE: Submit credentials (email, password, expected_role)
+    FE->>API: POST /api/v1/auth/login
+    API->>DB: Query User by email & verify bcrypt hash
+    DB-->>API: User record (role, is_active)
+    API-->>FE: 200 OK { access_token, user } + Set-Cookie: fixora_access_token (HttpOnly)
+    FE->>FE: Persist token in localStorage & Zustand store
+    FE->>API: Subsequent requests (Authorization: Bearer + HttpOnly Cookie)
+    API->>API: get_optional_user() decodes JWT & checks is_active
+    API-->>FE: Protected resource or 401/403
+```
+
+### Feedback Lifecycle
+
+```mermaid
+flowchart TD
+    Submit["Citizen submits Feedback<br/>(POST /api/v1/feedback)"] --> Validate["Pydantic validation &<br/>image magic-byte check"]
+    Validate --> Persist["Persist Feedback + tracking_code<br/>+ PriorityAssessment (5-factor)"]
+    Persist --> BG["BackgroundTask:<br/>run_feedback_analysis_sync"]
+    BG --> AI["AIProvider.analyze_feedback()<br/>(Fallback: MockAIProvider)"]
+    AI --> SaveAI["Persist AIAnalysis &<br/>recompute PriorityAssessment"]
+    Persist --> Engage["Community Engagement:<br/>Votes, Comments, Follows, Project Links"]
+    SaveAI --> Triage["Admin Review:<br/>Status update / Priority override"]
+    Triage --> History["Append FeedbackStatus +<br/>AuditEvent + Notification"]
+```
+
+### AI Analysis Architecture
 
 ```mermaid
 flowchart LR
-    Issue["Public Issue Reported"] --> Project["Community Project Linked"]
-    Group["Public/Private Group"] -->|"Invited / Owns"| Project
-    Project --> Volunteers["Volunteer Applications & Approval"]
-    Project --> Resources["Resource Pledges -> Confirmed"]
-    Volunteers --> Impact["Project Completion & Impact Report"]
-    Resources --> Impact
+    Trigger["Feedback Created or<br/>POST /feedback/{id}/analyze"] --> Factory["get_ai_provider()<br/>(AI_PROVIDER env)"]
+    Factory -->|gemini| Gemini["GeminiProvider<br/>(google-genai)"]
+    Factory -->|openai| OpenAI["OpenAIProvider<br/>(openai)"]
+    Factory -->|local / local_nlp / dl| Local["LocalNLPProvider<br/>(TF-IDF + MLP / Hash Embedder)"]
+    Factory -->|mock / default| Mock["MockAIProvider<br/>(Keyword Rules)"]
+    Gemini -->|Missing key or error| Mock
+    OpenAI -->|Missing key or error| Mock
+    Gemini & OpenAI & Local & Mock --> Result["AIAnalysisResult -> AIAnalysis table"]
+    Result --> Priority["upsert_priority_assessment()<br/>(5-Factor Deterministic Formula)"]
+```
+
+### AI Civic Chat Architecture
+
+```mermaid
+flowchart TD
+    Msg["User Message<br/>(POST /chat/conversations/{id}/messages)"] --> CacheCheck{"AIResponseCache<br/>(Exact + TF-IDF Semantic)"}
+    CacheCheck -->|Hit| ReturnCached["Return cached reply"]
+    CacheCheck -->|Miss| FAQ{"FAQService<br/>(TF-IDF / Token Match)"}
+    FAQ -->|High-confidence match| ReturnFAQ["Return FAQ answer & cache"]
+    FAQ -->|No match| Context["Gather Context:<br/>1. Keyword SQL Feedback + AISHE stats<br/>2. AIDataTools (read-only allowlisted SQL)<br/>3. DocRAGService (TF-IDF over docs)<br/>4. TokenOptimizationService (6000-token cap)"]
+    Context --> Provider["AIProvider.chat() / stream_chat()<br/>(Gemini / OpenAI / LocalNLP / Mock)"]
+    Provider --> PersistMsg["Persist Message + token_count<br/>& update Conversation"]
+```
+
+### Database Entity Relationship Diagram (Core & Community)
+
+```mermaid
+erDiagram
+    users ||--o{ feedback : submits
+    users ||--o{ feedback_comments : writes
+    users ||--o{ feedback_votes : casts
+    users ||--o{ conversations : owns
+    users ||--o{ notifications : receives
+    feedback ||--o| a_i_analyses : has
+    feedback ||--o| priority_assessments : has
+    feedback ||--o{ priority_decisions : has
+    feedback ||--o{ feedback_comments : has
+    feedback ||--o{ feedback_votes : has
+    feedback ||--o{ feedback_statuses : tracks
+    feedback ||--o{ feedback_follows : followed_by
+    conversations ||--o{ messages : contains
+    groups ||--o{ group_memberships : has
+    groups ||--o{ group_verification_requests : requests
+    groups ||--o{ projects : owns
+    projects ||--o{ project_issue_links : links
+    feedback ||--o{ project_issue_links : linked_to
+    projects ||--o{ volunteer_applications : receives
+    projects ||--o{ project_tasks : tracks
+    projects ||--o{ resource_requirements : needs
+    resource_requirements ||--o{ resource_contributions : receives
 ```
 
 ---
 
-## Database Design
+## Technology Stack
 
-Core SQLAlchemy entities are defined in [`backend/app/models/models.py`](backend/app/models/models.py), [`backend/app/models/community.py`](backend/app/models/community.py), and [`backend/app/models/aishe.py`](backend/app/models/aishe.py):
-
-- **Users & Auth:** `User`, `AuditEvent`
-- **Issues & Feedback:** `Feedback`, `Category`, `FeedbackCategory`, `FeedbackComment`, `FeedbackVote`, `FeedbackStatus`, `FeedbackFollow`, `IssueCluster`, `ClusterMember`
-- **Communities & Groups:** `Group`, `GroupMembership`, `GroupVerificationRequest`
-- **Projects & Execution:** `Project`, `ProjectIssueLink`, `ProjectMember`, `ProjectTask`, `ProjectUpdate`, `ProjectComment`, `ProjectMilestone`, `GroupProjectCollaboration`, `ImpactReport`
-- **Volunteers & Resources:** `VolunteerApplication`, `ResourceRequirement`, `ResourceContribution`
-- **AI & Intelligence:** `AIAnalysis`, `AIModelMetrics`, `PriorityAssessment`, `PriorityDecision`, `ChatConversation`, `ChatMessage`
-- **Organizations & AISHE:** `Organization`, `Department`, `Faculty`, `Laboratory`, `IndustryCapability`, `InnovationChallenge`, `Team`, `TeamMember`, `SolutionProposal`, `SmartMatchRecommendation`, `Collaboration`, `PilotDeployment`, `AISHEInstitution`
-- **Notifications:** `Notification`
-
-See [docs/DATABASE.md](docs/DATABASE.md) for table relationships, constraints, and migrations.
+| Layer | Technology | Version (Verified) | Actual Usage in Fixora |
+|---|---|---|---|
+| **Frontend Core** | React, TypeScript, Vite | React `^19.0.0`, TS `^5.7.2`, Vite `^6.1.0` | SPA UI, strict TypeScript, dev server on port `5174` with `/api` proxy |
+| **Styling & UI** | Tailwind CSS, Lucide React, Sonner | Tailwind `^4.0.6`, Lucide `^0.475.0`, Sonner `^2.0.1` | Utility styling via `@tailwindcss/vite`, icons, toast notifications |
+| **Routing & State** | React Router DOM, Zustand, Axios | RRD `^7.1.5`, Zustand `^5.0.3`, Axios `^1.7.9` | Protected/admin routes, JWT token store, cached/deduped HTTP client |
+| **Maps & Markdown** | Leaflet, React Leaflet, React Markdown | Leaflet `^1.9.4`, RL `^5.0.0`, RM `^9.0.3` | Interactive civic issue map, markdown rendering in AI chat (`remark-gfm`) |
+| **Backend Core** | Python, FastAPI, Uvicorn | Python `>=3.12`, FastAPI `>=0.115.0`, Uvicorn `>=0.32.0` | Async/sync REST API under `/api/v1`, OpenAPI docs at `/api/docs` |
+| **ORM & Migrations** | SQLAlchemy, Alembic, `psycopg` | SQLAlchemy `>=2.0.35`, Alembic `>=1.14.0`, `psycopg >=3.2.0` | 57 ORM models, 12 versioned migrations, PostgreSQL & SQLite support |
+| **Validation & Config** | Pydantic, `pydantic-settings` | Pydantic `>=2.9.0`, `pydantic-settings >=2.6.0` | Request/response schemas and `.env` validation |
+| **Auth & Security** | `python-jose`, `bcrypt` | `python-jose >=3.3.0`, `bcrypt >=4.2.0` | HS256 JWT tokens (HttpOnly cookie + Bearer) and 12-round password hashing |
+| **AI & ML** | `google-genai`, `openai`, `scikit-learn` (optional) | `google-genai >=0.8.0`, `openai >=1.55.0` | Gemini/OpenAI providers + optional local TF-IDF/MLP classifiers (`[local-ai]`) |
+| **Background & Cache** | FastAPI `BackgroundTasks`, Celery/Redis (optional) | `celery >=5.4.0`, `redis >=5.2.0` (`[workers]`) | In-process background tasks + `CacheService` (memory with optional Redis) |
+| **Containers & Proxy** | Docker, Docker Compose, Nginx | `postgres:16-alpine`, `python:3.12-slim`, `node:22-alpine` | Multi-stage frontend build served by Nginx, backend + Postgres containers |
+| **Testing** | `pytest`, Vitest, Testing Library | `pytest >=8.3.0`, Vitest `^5.1.2`, RTL `^16.3.3` | 24 backend test modules (`backend/tests/`), frontend smoke tests (`frontend/src/test/`) |
 
 ---
 
-## Project Directory Structure
+## Frontend Structure
 
 ```text
-Fixora/
-├── backend/
-│   ├── app/
-│   │   ├── api/v1/          # FastAPI route modules (auth, feedback, groups, community_projects, analytics, etc.)
-│   │   ├── core/            # Settings, JWT/bcrypt security, logging
-│   │   ├── database/        # SQLAlchemy base and session management
-│   │   ├── models/          # ORM models (models.py, community.py, aishe.py, enums.py)
-│   │   ├── schemas/         # Pydantic v2 request/response schemas
-│   │   ├── scripts/         # CLI utilities (create_admin.py, import_aishe.py)
-│   │   ├── services/        # AI, clustering, geocoding, matching, storage, audit services
-│   │   ├── tasks/           # Background tasks and optional Celery app
-│   │   └── main.py          # FastAPI application entrypoint
-│   ├── migrations/          # Alembic configuration and versioned migrations
-│   ├── tests/               # Backend RBAC, community collaboration, and analytics tests
-│   ├── alembic.ini
-│   ├── Dockerfile
-│   ├── pyproject.toml
-│   └── .env.example
-├── frontend/
-│   ├── src/
-│   │   ├── components/      # Reusable UI, feedback, map, and landing components
-│   │   ├── layouts/         # AppLayout (sidebar shell) and AuthLayout
-│   │   ├── pages/           # Citizen & Admin pages (Dashboard, CommunityAnalytics, Groups, etc.)
-│   │   ├── services/        # Axios API client
-│   │   ├── store/           # Zustand auth store
-│   │   ├── types/           # TypeScript domain interfaces
-│   │   ├── App.tsx          # React Router route definitions and guards
-│   │   └── index.css        # Global Tailwind v4 + Cormorant Garamond / DM Sans typography
-│   ├── Dockerfile
-│   ├── nginx.conf
-│   ├── package.json
-│   └── .env.example
-├── docs/                    # Technical documentation suite
-├── docker-compose.yml       # Local PostgreSQL + backend + frontend stack
-└── README.md
+frontend/src/
+├── App.tsx                     # React Router routes, RequireAuth, RequireAdmin, RequireGuest
+├── main.tsx                    # React 19 entry point
+├── index.css                   # Tailwind CSS v4 styles and theme variables
+├── layouts/
+│   ├── AppLayout.tsx           # Collapsible sidebar workspace + FixoraAIDrawer trigger
+│   └── AuthLayout.tsx          # Guest authentication shell
+├── services/
+│   └── api.ts                  # Axios instance, Bearer/cookie auth, 15s GET cache & dedup
+├── store/
+│   └── auth.ts                 # Zustand auth store (user, token, isAuthReady)
+├── types/                      # Domain TypeScript interfaces (feedback.ts, civic.ts)
+├── components/
+│   ├── FixoraAIDrawer.tsx      # Slide-over AI chat drawer
+│   ├── InstitutionAutocomplete.tsx # Unused/incomplete autocomplete component
+│   ├── feedback/               # ReportProblemForm, IndiaLocationPicker, ImageAttachmentField
+│   ├── landing/                # Landing page hero, nav, sections, illustrations
+│   ├── map/                    # MapLayers, IssueSidePanel
+│   └── ui/                     # Shared FixoraUI primitives
+└── pages/
+    ├── Landing.tsx             # Public landing page (/)
+    ├── auth/                   # Login.tsx, Register.tsx
+    ├── Dashboard.tsx           # Citizen/Admin home (/dashboard)
+    ├── dashboard/              # CivicCopilot, CivicMetrics, CommunityHubSections, FeedbackCard
+    ├── Feedback/               # Index.tsx (/feedback), Show.tsx (/feedback/:id)
+    ├── Groups/                 # Index.tsx (/groups), Detail.tsx (/groups/:id)
+    ├── CommunityProjects/      # Index.tsx (/community-projects), Detail.tsx (/community-projects/:id)
+    ├── Volunteer.tsx           # Volunteer discovery (/volunteer)
+    ├── Map.tsx                 # Interactive Leaflet map (/map)
+    ├── Chat.tsx                # Full-page AI Civic Chat (/chat)
+    ├── CommunityAnalytics.tsx  # Citizen/community analytics (/community-analytics)
+    ├── Notifications.tsx       # Notifications & admin audit view (/notifications)
+    ├── settings/               # Profile.tsx, Password.tsx
+    └── [Admin-Only Pages]      # Analytics.tsx, Clusters.tsx, Challenges.tsx, Matching.tsx,
+                                # Universities.tsx, Projects.tsx, AdminUsers.tsx, AdminGroupVerifications.tsx
 ```
 
 ---
 
-## Installation and Setup
+## Backend Structure
+
+```text
+backend/
+├── alembic.ini                 # Alembic configuration
+├── pyproject.toml              # Python >=3.12 dependencies and optional extras ([workers], [dev], [local-ai])
+├── Dockerfile                  # python:3.12-slim container
+├── migrations/versions/        # 12 Alembic migration scripts
+├── tests/                      # 24 pytest test files
+└── app/
+    ├── main.py                 # FastAPI app, CORS, GZip, security headers, /health, /uploads
+    ├── api/
+    │   ├── deps.py             # get_optional_user, get_current_user, require_admin, require_officer_or_admin
+    │   └── v1/                 # 18 router modules + router.py aggregator
+    ├── core/
+    │   ├── config.py           # Pydantic BaseSettings & production security validator
+    │   ├── logging.py          # Application logger
+    │   └── security.py         # bcrypt hashing + HS256 JWT creation/decoding
+    ├── database/               # SQLAlchemy Base and SessionLocal
+    ├── integrations/ai/        # base.py, factory.py, gemini_provider.py, openai_provider.py, local_provider.py, mock_provider.py
+    ├── ml/                     # LocalIntentClassifier, CivicComplaintClassifier, intents.json, training scripts
+    ├── models/                 # models.py (39), community.py (13), aishe.py (4), institution.py (1), enums.py
+    ├── schemas/                # Pydantic v2 schemas for all domains
+    ├── scripts/                # create_admin.py, import_aishe.py, import_institutions.py
+    ├── services/               # ai_service, priority_service, clustering_service, smart_matching_service,
+    │                           # chat_service, ai_data_tools, doc_rag_service, faq_service,
+    │                           # ai_response_cache, cache_service, geocoding_service, storage_service, audit_service, etc.
+    └── tasks/                  # background.py (FastAPI sync/bg runners) & optional celery_app.py
+```
+
+---
+
+## Database Architecture
+
+Fixora defines **57 SQLAlchemy ORM models** across four modules:
+
+- **Core Platform (`backend/app/models/models.py`):** `User`, `Feedback`, `Category`, `FeedbackCategory`, `AIAnalysis`, `AIModelMetrics`, `FeedbackStatus`, `FeedbackComment`, `FeedbackVote`, `Departament`, `Conversation`, `Message`, `Changelog`, `Notification`, `AuditEvent`.
+- **Community Collaboration (`backend/app/models/community.py`):** `Group`, `GroupMembership`, `GroupVerificationRequest`, `FeedbackFollow`, `ProjectIssueLink`, `ProjectMember`, `VolunteerApplication`, `ProjectTask`, `ProjectUpdate`, `ResourceRequirement`, `ResourceContribution`, `GroupProjectCollaboration`, `ProjectComment`.
+- **Fixora Civic Intelligence (`backend/app/models/models.py`):** `PriorityAssessment`, `PriorityDecision`, `ProblemCluster`, `ClusterMember`, `Organization`, `UniversityDepartment`, `FacultyProfile`, `Laboratory`, `IndustryCapability`, `InnovationChallenge`, `UniversityRecommendation`, `IndustryRecommendation`, `SmartMatchRecommendation`, `Team`, `TeamMember`, `Proposal`, `ProposalReview`, `Project`, `ProjectMilestone`, `IRLTransition`, `Collaboration`, `Pilot`, `Deployment`, `ImpactAssessment`.
+- **AISHE & Institutions (`backend/app/models/aishe.py`, `backend/app/models/institution.py`):** `AISHEUniversity`, `AISHECollege`, `DataImportBatch`, `DataQualityIssue`, `Institution`.
+
+Both **PostgreSQL** (recommended for production/Supabase, with Row-Level Security migration `c3d4e5f6a7b8`) and **SQLite** (convenient for solo local development and `pytest`) are supported.
+
+---
+
+## AI Architecture
+
+Fixora does **not** use external vector databases (such as Pinecone or pgvector) or autonomous multi-agent loops. Instead, it uses a pragmatic, transparent hybrid architecture:
+
+1. **Provider Abstraction (`backend/app/integrations/ai/factory.py`):** Selects `GeminiProvider` (`gemini-3.8-flash` default), `OpenAIProvider` (`gpt-4o` default), `LocalNLPProvider` (`scikit-learn` TF-IDF + MLP / hashed n-gram embedder), or `MockAIProvider` (deterministic keyword rules) based on `AI_PROVIDER`. Missing API keys or runtime errors automatically fall back to `MockAIProvider`.
+2. **Feedback Analysis (`ai_service.py`):** Runs asynchronously via `BackgroundTasks` on creation (or on-demand by admins). Extracts sentiment, urgency, severity, feedback type, tags, department suggestion, summary, spam, and toxicity flags.
+3. **Deterministic 5-Factor Priority Engine (`priority_service.py`):** Computes a weighted `0–100` score (`Severity 30% + Affected Population 25% + Urgency 20% + Public Safety 15% + Recurrence 10%`) and stores an explainable `factor_breakdown` JSON array.
+4. **Similarity & Clustering (`ai_service.py`, `clustering_service.py`):** Uses `difflib.SequenceMatcher` and bag-of-words cosine similarity (`text_cosine_similarity`) with domain/location boosts—not dense neural embeddings—to detect similar issues and cluster reports.
+5. **AI Civic Chat (`chat_service.py`):** Combines `AIResponseCache` (exact + TF-IDF n-gram semantic cache), `FAQService` (static FAQ matcher), `DocRAGService` (in-memory TF-IDF over `README.md` and `docs/*.md`), `AIDataTools` (RBAC-scoped read-only SQL queries), and `TokenOptimizationService` (6,000-token history budget) before calling the active AI provider.
+
+---
+
+## API Overview
+
+All API routers are mounted under `/api/v1` (`backend/app/api/v1/router.py`). Interactive Swagger/ReDoc documentation is served at `/api/docs` and `/api/redoc`.
+
+| Router Group | Prefix | Key Capabilities | Access Level |
+|---|---|---|---|
+| `auth` | `/api/v1/auth` | Register, login, token, logout, profile, password, user management, audit logs | Public / Auth / Admin |
+| `feedback` | `/api/v1/feedback` | CRUD, image upload, similar issues, AI analyze, status updates, reopen, priority | Optional / Auth / Admin |
+| `comments` & `votes` | `/api/v1/feedback/...` | Threaded comments, pinning, upvote/downvote toggling | Public / Auth |
+| `groups` | `/api/v1/groups` | Group CRUD, join/leave, membership review, role updates, verification requests | Optional / Auth / Admin |
+| `community_projects` | `/api/v1/projects/...` | Project discovery, workspace, tasks, updates, volunteers, resources, collaborations, comments | Optional / Auth |
+| `community_profile` | `/api/v1/...` | Issue following, community profile, `/community/home` hub | Optional / Auth |
+| `map` | `/api/v1/map` | Public/scoped map markers, Nominatim geocode & reverse-geocode | Auth |
+| `chat` | `/api/v1/chat` | Conversations, message send, SSE/chunked streaming (`messages/stream`) | Auth |
+| `analytics` | `/api/v1/...` | Dashboard summaries, admin AI analytics generation, cache clear, job progress | Public / Auth / Admin |
+| `clusters` | `/api/v1/clusters` | List, auto-cluster, create, update, split clusters | Public / Admin |
+| `challenges` & `matching` | `/api/v1/challenges`, `/api/v1/matching` | Innovation challenges, teams, proposals, 8-dim smart matching, collaborations | Public / Auth / Admin |
+| `organizations` & `aishe` | `/api/v1/organizations`, `/api/v1/aishe` | Partner orgs, capabilities, CSV import, AISHE university/college lookup | Public / Optional / Admin |
+| `projects` | `/api/v1/projects` | Fixora IRL lifecycle, milestones, pilots, deployments, impact verification | Public / Auth / Admin |
+| `institutions` | `/api/v1/institutions` | Centralized AISHE institution directory search | Auth |
+| `notifications` | `/api/v1/...` | User notifications, unread count, mark read, `/audit` events | Auth / Admin |
+
+---
+
+## Authentication and Security
+
+- **Dual Token Transport:** Login/register issues an HS256 JWT (`python-jose`) both in the JSON response (`access_token`) and as an `HttpOnly`, `SameSite=Lax` cookie (`fixora_access_token`). The frontend persists the token in `localStorage` and sends `Authorization: Bearer <token>` alongside `withCredentials: true`.
+- **Password Hashing:** `bcrypt` with 12 salt rounds (`backend/app/core/security.py`), including `$2y$` normalization for legacy hashes.
+- **Rate Limiting:** In-memory IP-based rate limiting on `/auth/login` and `/auth/register` (20 attempts per 60 seconds).
+- **Production Guardrails:** `Settings.validate_production_security()` in `backend/app/core/config.py` blocks startup in non-local environments if `AUTH_DISABLED=True` or `SECRET_KEY` is weak/default (< 32 chars).
+- **Upload Validation:** `storage_service.py` enforces a 5 MB limit and inspects file magic bytes (`JPEG`, `PNG`, `WEBP`) before saving to `UPLOAD_DIR`.
+
+---
+
+## Local Installation
 
 ### Prerequisites
-- **Python 3.12+**
-- **Node.js 20+** and **npm**
-- **PostgreSQL 16+** (or Supabase PostgreSQL connection URI; SQLite is also supported for local dev/testing)
 
-### 1. Clone the repository
+- **Python:** `3.12+`
+- **Node.js:** `20+` (or `22+` as used in `frontend/Dockerfile`) and `npm`
+- **PostgreSQL:** `16+` (optional if using SQLite for quick solo development)
+
+### 1. Clone the Repository
 
 ```bash
-git clone <your-repository-url>
+git clone https://github.com/Akshatgupta000/Fixora.git
 cd Fixora
 ```
 
-### 2. Backend Setup
+### 2. Install Backend Dependencies
 
-**Linux / macOS (Bash):**
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -e ./backend
+pip install --upgrade pip setuptools wheel
+pip install -e "./backend[dev]"
+```
+
+Optional extras in `backend/pyproject.toml`:
+- `.[workers]` — installs `celery` and `redis` for distributed background workers.
+- `.[local-ai]` — installs `torch`, `sentence-transformers`, `scikit-learn`, and `numpy` for `LocalNLPProvider`.
+
+### 3. Install Frontend Dependencies
+
+```bash
+cd frontend
+npm install
+cd ..
+```
+
+---
+
+## Environment Setup
+
+Copy the example templates without committing real secrets:
+
+```bash
 cp backend/.env.example backend/.env
+cp frontend/.env.example frontend/.env
 ```
 
-**Windows (PowerShell):**
-```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -e .\backend
-Copy-Item backend\.env.example backend\.env
-```
-*(If PowerShell blocks script activation, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once, or invoke `.venv\Scripts\python.exe` directly.)*
+### Key Backend Variables (`backend/.env`)
 
-Edit `backend/.env` to set `DATABASE_URL`, `SECRET_KEY`, and `AI_PROVIDER` (`mock` for offline local dev, or `gemini`/`openai` with an API key).
+| Variable | Required | Description | Safe Example |
+|---|---|---|---|
+| `APP_ENV` | No | Environment mode (`local`, `staging`, `production`) | `local` |
+| `DATABASE_URL` | **Yes** | PostgreSQL (`postgresql+psycopg://...`) or SQLite URI | `sqlite:///./fixora.db` |
+| `SECRET_KEY` | **Yes** | JWT signing secret (>=32 chars required outside local) | `replace-with-64-char-hex-secret` |
+| `CORS_ORIGINS` | No | Comma-separated allowed frontend origins | `http://localhost:5174,http://localhost:5173` |
+| `AI_PROVIDER` | No | `gemini`, `openai`, `local`, or `mock` | `mock` |
+| `GEMINI_API_KEY` | If `gemini` | Google Gemini API key | `""` |
+| `GEMINI_MODEL` | No | Gemini model identifier | `gemini-3.8-flash` |
+| `OPENAI_API_KEY` | If `openai` | OpenAI API key | `""` |
+| `OPENAI_MODEL` | No | OpenAI model identifier | `gpt-4o` |
+| `REDIS_URL` | No | Optional Redis URL for `CacheService` / Celery | `redis://localhost:6379/0` |
+| `UPLOAD_DIR` | No | Directory for uploaded feedback images | `uploads` |
 
-Run database migrations and start the backend:
+### Key Frontend Variables (`frontend/.env`)
 
-**Linux / macOS:**
+| Variable | Required | Description | Safe Example |
+|---|---|---|---|
+| `VITE_API_URL` | No | Backend base URL; leave empty in dev to use Vite's `/api` proxy | `""` |
+
+> **Local PostgreSQL vs. Supabase:** For local PostgreSQL, use `postgresql+psycopg://fixora:fixora@localhost:5432/fixora`. For Supabase, use your pooler/direct URI with `?sslmode=require`. `Settings.normalize_database_url` automatically normalizes `postgres://` and `postgresql://` prefixes to `postgresql+psycopg://`.
+
+---
+
+## Database Migrations
+
+Run Alembic migrations from `backend/`:
+
 ```bash
 cd backend
 alembic -c alembic.ini upgrade head
-uvicorn app.main:app --reload --port 8000
 ```
 
-**Windows (PowerShell):**
-```powershell
-cd backend
-..\.venv\Scripts\alembic.exe -c alembic.ini upgrade head
-..\.venv\Scripts\uvicorn.exe app.main:app --reload --port 8000
-```
+To provision an initial admin account interactively (PostgreSQL):
 
-### 3. Frontend Setup
-
-**Linux / macOS:**
-```bash
-cd frontend
-npm install
-cp .env.example .env
-npm run dev
-```
-
-**Windows (PowerShell — in a second terminal):**
-```powershell
-cd frontend
-npm install
-Copy-Item .env.example .env
-npm run dev
-```
-
-The Vite dev server runs on `http://localhost:5174` (or `5173` depending on `vite.config.ts`) and proxies `/api` requests to the backend.
-
-> **Windows One-Command Launcher (Local PostgreSQL only):** If you are using a local PostgreSQL instance on `localhost:5432` with database `fixora` and user `fixora`, you can also run `.\run_all.ps1` from the project root after creating `.venv` and `backend\.env`.
-
-### 4. Create a Platform Admin (CLI)
-
-**Linux / macOS:**
 ```bash
 cd backend
 ../.venv/bin/python -m app.scripts.create_admin
 ```
 
-**Windows (PowerShell):**
-```powershell
-cd backend
-..\.venv\Scripts\python.exe -m app.scripts.create_admin
+---
+
+## Running the Application
+
+### Option A: One-Command Script (Linux/macOS or Windows)
+
+```bash
+chmod +x run_all.sh
+./run_all.sh
 ```
 
-See [docs/SETUP.md](docs/SETUP.md) for Docker Compose and troubleshooting details.
+Or on Windows PowerShell: `.\run_all.ps1`.
+
+### Option B: Manual Terminals
+
+**Terminal 1 — Backend (port `8000`):**
+
+```bash
+source .venv/bin/activate
+cd backend
+uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+```
+
+**Terminal 2 — Frontend (port `5174`):**
+
+```bash
+cd frontend
+npm run dev
+```
+
+- Frontend Dev URL: `http://localhost:5174` (configured in `frontend/vite.config.ts` with `strictPort: true`, proxying `/api` and `/uploads` to `http://localhost:8000`)
+- Backend API Docs: `http://localhost:8000/api/docs`
 
 ---
 
-## Environment Variables
+## Docker Setup
 
-### Backend (`backend/.env.example`)
+`docker-compose.yml` orchestrates `postgres` (`postgres:16-alpine`), `backend` (mapped to host port `8001`), and `frontend` (Nginx mapped to host port `5173`):
 
-| Variable | Required | Default | Description |
-|---|---|---|---|
-| `APP_ENV` | No | `local` | Runtime environment (`local`, `development`, `production`). Non-local enforces strong `SECRET_KEY` and `AUTH_DISABLED=false`. |
-| `DATABASE_URL` | Yes | `postgresql+psycopg://...` | PostgreSQL or SQLite connection URI. |
-| `SECRET_KEY` | Yes (prod) | dev placeholder | HS256 JWT signing key (min 32 chars in non-local). |
-| `ACCESS_TOKEN_EXPIRE_MINUTES` | No | `1440` | JWT expiration in minutes. |
-| `CORS_ORIGINS` | No | `http://localhost:5173,...` | Comma-separated allowed origins. |
-| `AI_PROVIDER` | No | `gemini` | `gemini`, `openai`, or `mock`. |
-| `GEMINI_API_KEY` / `GEMINI_MODEL` | If Gemini | `""` / `gemini-3.8-flash` | Google Gemini credentials and model. |
-| `OPENAI_API_KEY` / `OPENAI_MODEL` | If OpenAI | `""` / `gpt-4o` | OpenAI credentials and model. |
-| `UPLOAD_DIR` / `UPLOAD_BASE_URL` | No | `uploads` / `/uploads` | Local image attachment storage directory and URL prefix. |
-| `MAX_IMAGE_UPLOAD_BYTES` | No | `5242880` | Max upload size (5 MB). |
-| `GEOCODING_PROVIDER` | No | `nominatim` | Geocoding provider (OpenStreetMap Nominatim). |
+```bash
+# Ensure backend/.env exists first
+docker compose up --build
+```
 
-### Frontend (`frontend/.env.example`)
-
-| Variable | Required | Default | Description |
-|---|---|---|---|
-| `VITE_API_URL` | No | `""` | Backend base URL. Leave empty in dev to use Vite proxy. |
-
----
-
-## API Documentation
-
-All API routes are mounted under `/api/v1` (with `/health` at root). When running the backend, interactive OpenAPI docs are available at:
-- **Swagger UI:** `http://localhost:8000/api/docs`
-- **ReDoc:** `http://localhost:8000/api/redoc`
-
-See [docs/API_REFERENCE.md](docs/API_REFERENCE.md) for the complete endpoint reference.
-
----
-
-## Security
-
-- **Password Hashing:** `bcrypt` via `app/core/security.py`.
-- **Session & Token Auth:** HS256 JWT stored in HttpOnly cookie and/or `Authorization: Bearer` header.
-- **Role-Based Access Control:** `citizen` accounts are always assigned on public `/auth/register`; `admin` accounts are provisioned via the trusted `create_admin.py` CLI. Backend dependencies (`require_admin`, `require_officer_or_admin`) enforce role checks independently of frontend UI.
-- **Privacy Isolation:** Private feedback (`is_public=False`), private groups (`visibility="private"`), and private project discussions are restricted on the backend.
-- **Upload Validation:** Magic-byte inspection + extension/MIME checks + 5 MB size limit in `storage_service.py`.
-
-See [docs/SECURITY.md](docs/SECURITY.md) for details and known security limitations.
+- Frontend (Nginx): `http://localhost:5173`
+- Backend API: `http://localhost:8001`
 
 ---
 
 ## Testing
 
-### Backend Integration Tests
+### Backend (`pytest`)
 
 ```bash
 cd backend
-AI_PROVIDER=mock DATABASE_URL=sqlite:///:memory: ../.venv/bin/python -m pytest
+pytest -q
 ```
 
-If `pytest` is not installed in `.venv`, tests can also be executed directly via FastAPI `TestClient` against in-memory SQLite (see [docs/SETUP.md](docs/SETUP.md)). Currently **26 backend test cases** across `test_rbac_and_admin.py`, `test_community_collaboration.py`, and `test_citizen_dashboard_analytics.py` verify RBAC, group/project lifecycles, and dashboard analytics accuracy.
+24 test modules exist under `backend/tests/` covering auth/RBAC, feedback privacy/uploads, AI analytics/streaming, community collaboration, AISHE ETL/API, smart matching, and project lifecycles.
 
-### Frontend TypeScript & Build Checks
+### Frontend (`Vitest`, TypeScript & ESLint)
 
 ```bash
 cd frontend
-./node_modules/.bin/tsc --noEmit
-./node_modules/.bin/vite build
+npm test        # vitest run
+npm run types   # tsc --noEmit
+npm run lint    # eslint
+npm run build   # tsc && vite build
 ```
 
-> **Note:** `frontend/src/test/App.test.tsx` requires `@testing-library/react` and `vitest` to be installed in `frontend/node_modules`, and `npm run lint` requires `eslint-plugin-react-hooks`.
+---
+
+## Deployment Information
+
+- **Frontend (`frontend/vercel.json` & `frontend/Dockerfile`):** Configured for Vercel (rewriting `/api/:path*` to `https://fixora-backend-17ff.onrender.com/api/:path*`) or Nginx container serving `dist/` with SPA fallback (`frontend/nginx.conf`).
+- **Backend (`backend/Dockerfile`):** Containerized with `python:3.12-slim`, running `uvicorn app.main:app --host 0.0.0.0 --port 8000`.
+- **Database:** Supports Supabase-hosted PostgreSQL with Alembic-managed RLS policies (`c3d4e5f6a7b8_enable_rls_and_revoke_postgrest_public_grants.py`).
 
 ---
 
-## Deployment
+## Known Limitations
 
-- `docker-compose.yml` defines a 3-service stack: `postgres:16-alpine`, FastAPI `backend` (running `alembic upgrade head` on startup), and Nginx-served `frontend`.
-- Production deployments should set `APP_ENV=production`, a strong `SECRET_KEY`, managed PostgreSQL (`DATABASE_URL`), and object storage for `/uploads` if multi-instance scaling is required.
-
----
-
-## Current Development Status
-
-- **Implemented:** Unified citizen/admin auth & RBAC, issue reporting/voting/following/commenting, public/private communities with group roles & admin verification, standalone/group projects, volunteer applications/review, resource pledges/confirmations, group collaborations, project discussions, impact reports, notifications, interactive Leaflet map, AI chat & issue analysis (with mock fallback), and personal/community analytics.
-- **Partially Implemented:** Confirmed volunteer hours tracking (currently displays `"Not yet tracked"` in UI rather than fabricating hours); AISHE university intelligence depends on imported dataset files.
-- **Known Limitations:** Live Chrome browser E2E tests are not automated in CI; local file uploads in `uploads/` are single-node disk storage.
+- **Deferred Multi-Role Portal:** Only `citizen` and `admin` roles are active; `government_officer`, `university_admin`, `faculty`, `student`, and `industry_partner` are defined in `UserRole` but not yet enabled in `deps.py`.
+- **In-Memory Rate Limiting & Ephemeral Cache:** Auth rate limiting (`auth.py`) and `AIResponseCache` are process-local in-memory structures; multi-worker deployments require Redis for shared caching (`CacheService`).
+- **Local Disk Image Storage:** Uploaded feedback images are stored on local disk (`uploads/`), which is ephemeral on stateless container hosts unless replaced with object storage (S3/GCS/Supabase Storage).
+- **Unused Frontend Component:** `frontend/src/components/InstitutionAutocomplete.tsx` is not wired into any page and calls `/institutions/search` without the `/api/v1` prefix.
+- **Nested Archive Folder:** A nested `Fixora/` directory exists inside the repository containing historical AI assistant audit reports and duplicate service files; the active application lives in `backend/` and `frontend/`.
 
 ---
 
-## Future Roadmap
+## Future Improvements
 
-See [docs/ROADMAP.md](docs/ROADMAP.md) for the breakdown of completed, in-progress, and planned enhancements (such as verified volunteer time-logging, automated CI test pipelines, and cloud object storage).
-
----
-
-## Contributing
-
-1. Fork the repository and create a feature branch (`git checkout -b feat/your-feature`).
-2. Keep backend and frontend changes covered by tests and type checks.
-3. Run `tsc --noEmit`, `vite build`, and backend tests before opening a pull request.
+- Activate Phase 2+ role-specific dashboards (`government_officer`, `university_admin`, `industry_partner`).
+- Migrate local file uploads (`storage_service.py`) to S3/Supabase Storage.
+- Wire Redis-backed Celery workers (`backend/app/tasks/celery_app.py`) for production background processing.
+- Integrate `InstitutionAutocomplete.tsx` (fixing its `/api/v1/institutions/search` path) into organization/group onboarding flows.
 
 ---
 
-## License and Acknowledgements
+## Contribution Guidelines
 
-No `LICENSE` file is currently specified in this repository. Please check with the repository owner before redistributing or using this code in production.
+1. Fork the repository and create a feature branch (`git checkout -b feature/your-feature`).
+2. Keep changes scoped and follow existing code style (TypeScript strict mode / ESLint on frontend; Pydantic v2 & SQLAlchemy 2.0 patterns on backend).
+3. Run `pytest` and `npm run build` / `npm test` before opening a pull request.
+4. Never commit `.env` files, API keys, or database credentials.
+
+---
+
+## Author and Repository Information
+
+- **Author:** Akshat Gupta
+- **Repository:** [https://github.com/Akshatgupta000/Fixora.git](https://github.com/Akshatgupta000/Fixora.git)
+- **Additional Documentation:**
+  - [`docs/PROJECT_EXPLANATION.md`](docs/PROJECT_EXPLANATION.md) — Deep-dive technical & architectural guide
+  - [`docs/FEATURE_STATUS.md`](docs/FEATURE_STATUS.md) — Verified feature-by-feature implementation audit
