@@ -62,6 +62,39 @@ const adminNavItems: NavItem[] = [
     { href: '/admin/users', label: 'User Management', icon: UserCog },
 ];
 
+const ROUTE_PRELOADERS: Record<string, () => Promise<unknown>> = {
+    '/dashboard': () => import('@/pages/Dashboard'),
+    '/feedback': () => import('@/pages/Feedback/Index'),
+    '/groups': () => import('@/pages/Groups/Index'),
+    '/community-projects': () => import('@/pages/CommunityProjects/Index'),
+    '/volunteer': () => import('@/pages/Volunteer'),
+    '/map': () => import('@/pages/Map'),
+    '/community-analytics': () => import('@/pages/CommunityAnalytics'),
+    '/analytics': () => import('@/pages/Analytics'),
+    '/clusters': () => import('@/pages/Clusters'),
+    '/challenges': () => import('@/pages/Challenges'),
+    '/matching': () => import('@/pages/Matching'),
+    '/universities': () => import('@/pages/Universities'),
+    '/projects': () => import('@/pages/Projects'),
+    '/admin/group-verifications': () => import('@/pages/AdminGroupVerifications'),
+    '/admin/users': () => import('@/pages/AdminUsers'),
+    '/notifications': () => import('@/pages/Notifications'),
+    '/chat': () => import('@/pages/Chat'),
+    '/settings/profile': () => import('@/pages/settings/Profile'),
+    '/settings/password': () => import('@/pages/settings/Password'),
+};
+
+const preloadedRoutes = new Set<string>();
+
+function preloadRoute(href: string): void {
+    if (preloadedRoutes.has(href)) return;
+    const loader = ROUTE_PRELOADERS[href];
+    if (loader) {
+        preloadedRoutes.add(href);
+        void loader();
+    }
+}
+
 function isRouteActive(pathname: string, href: string): boolean {
     return pathname === href || pathname.startsWith(href + '/');
 }
@@ -227,6 +260,8 @@ export default function AppLayout() {
                                             key={href}
                                             to={href}
                                             title={isCompact ? label : undefined}
+                                            onMouseEnter={() => preloadRoute(href)}
+                                            onFocus={() => preloadRoute(href)}
                                             className={cn(
                                                 'group relative flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-blue-600',
                                                 isCompact && 'justify-center rounded-full px-2 py-2.5',
@@ -310,6 +345,8 @@ export default function AppLayout() {
                                                 key={href}
                                                 to={href}
                                                 title={isCompact ? label : undefined}
+                                                onMouseEnter={() => preloadRoute(href)}
+                                                onFocus={() => preloadRoute(href)}
                                                 className={cn(
                                                     'group relative flex items-center justify-between gap-2 rounded-xl px-3 py-1.5 text-xs font-medium transition-colors',
                                                     isCompact && 'justify-center rounded-full px-2 py-2',
