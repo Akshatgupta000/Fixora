@@ -3,6 +3,10 @@
     {
       "source": "/api/:path*",
       "destination": "https://fixora-backend-17ff.onrender.com/api/:path*"
+    },
+    {
+      "source": "/((?!api/|assets/).*)",
+      "destination": "/index.html"
     }
   ],
   "headers": [
