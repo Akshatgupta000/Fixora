@@ -529,7 +529,19 @@ def _compute_analytics_snapshot(
                 if enriched.get("recommended_action"):
                     topic["recommended_action"] = str(enriched["recommended_action"])
 
-    ai_recs = ai_parts.get("ai_recommendations") or _empty_recommendations()
+    raw_recs = ai_parts.get("ai_recommendations") or _empty_recommendations()
+    ai_recs: dict[str, list[str]] = {}
+    for rec_key in ("immediate_actions", "long_term_strategies", "resource_allocation", "communication_strategies"):
+        vals = raw_recs.get(rec_key) if isinstance(raw_recs, dict) else []
+        if not isinstance(vals, list):
+            vals = [vals] if vals else []
+        ai_recs[rec_key] = [
+            v.get("action") or v.get("description") or v.get("summary") or str(v)
+            if isinstance(v, dict)
+            else str(v)
+            for v in vals
+            if v is not None and str(v).strip()
+        ]
 
     return {
         "prioritized_topics": prioritized_topics,

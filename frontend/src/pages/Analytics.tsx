@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import api from '@/services/api';
+import api, { invalidateApiCache } from '@/services/api';
 import { useAuthStore } from '@/store/auth';
 import { toast } from 'sonner';
 import {
@@ -7,6 +7,7 @@ import {
     AlertTriangle,
     BarChart3,
     Clock,
+    Download,
     Inbox,
     MapPin,
     Minus,
@@ -152,6 +153,7 @@ export default function AnalyticsPage() {
                 if (prog.status === 'completed') {
                     stopPolling();
                     setGenerating(false);
+                    invalidateApiCache('/api/v1/analytics');
                     toast.success(prog.message || 'AI analytics report generated!');
                     await fetchAnalytics();
                     return;
@@ -220,6 +222,7 @@ export default function AnalyticsPage() {
         setClearing(true);
         try {
             const res = await api.post<{ message: string }>('/api/v1/analytics/clear-cache');
+            invalidateApiCache('/api/v1/analytics');
             toast.success(res.data?.message || 'Analytics cache cleared');
             setJobProgress(null);
             await fetchAnalytics();
@@ -267,6 +270,45 @@ export default function AnalyticsPage() {
             ? Math.round((ins.sentiment_distribution.positive / ins.analyzed_feedback) * 1000) / 10
             : 0);
 
+    const handleDownloadReport = () => {
+        if (!data) return;
+        const lines: string[] = [
+            '# Fixora — Admin AI Analytics Report',
+            `Generated: ${new Date(data.generated_at).toLocaleString()}`,
+            `Mode: ${data.ai_generated ? 'AI-Enhanced' : 'Database Snapshot'}`,
+            '',
+            '## Overview',
+            `- Total Feedback: ${ins?.total_feedback ?? 0}`,
+            `- Analyzed Feedback: ${ins?.analyzed_feedback ?? 0}`,
+            `- Positive Sentiment: ${positivePct}%`,
+            `- Resolution Rate: ${perf?.resolution_rate ?? 0}%`,
+            '',
+            '## Prioritized Topics',
+            ...(data.prioritized_topics || []).map(
+                (t, idx) =>
+                    `${idx + 1}. **${t.topic}** (${t.department}) — Priority: ${Math.round(t.priority_score * 10) / 10}, Submissions: ${t.feedback_count}\n   ${t.ai_summary || t.description || ''}`
+            ),
+            '',
+            '## Recommendations',
+            '### Immediate Actions',
+            ...(rec?.immediate_actions || []).map((a) => `- ${a}`),
+            '### Long-term Strategies',
+            ...(rec?.long_term_strategies || []).map((a) => `- ${a}`),
+            '### Resource Allocation',
+            ...(rec?.resource_allocation || []).map((a) => `- ${a}`),
+            '### Communication Strategies',
+            ...(rec?.communication_strategies || []).map((a) => `- ${a}`),
+        ];
+        const blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `fixora-ai-analytics-${new Date().toISOString().slice(0, 10)}.md`;
+        a.click();
+        URL.revokeObjectURL(url);
+        toast.success('Analytics report downloaded.');
+    };
+
     const hasFeedback = totalFeedback > 0;
 
     return (
@@ -295,6 +337,14 @@ export default function AnalyticsPage() {
                         >
                             <Trash2 className="h-4 w-4" />
                             {clearing ? 'Clearing…' : 'Clear Cache'}
+                        </button>
+                        <button
+                            onClick={handleDownloadReport}
+                            disabled={!hasFeedback || generating}
+                            className="flex items-center gap-1.5 border px-3 py-2 rounded-md text-sm hover:bg-muted disabled:opacity-50 transition-colors"
+                        >
+                            <Download className="h-4 w-4" />
+                            Export Report
                         </button>
                         <button
                             onClick={handleGenerate}
